@@ -1,3 +1,4 @@
+import { saveReceipt } from './receipt-storage';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { ExpenseCategory, Prisma } from '@prisma/client';
 import { ApprovalsService } from '../approvals/approvals.service';
@@ -185,11 +186,12 @@ export class ExpensesService implements OnModuleInit {
     }, tx);
   }
 
-  async attachReceipt(id: string, file: { path: string; originalname: string }, user: AuthUser) {
+  async attachReceipt(id: string, file: { buffer: Buffer; mimetype: string; originalname: string }, user: AuthUser) {
     const e = await this.prisma.expense.findUnique({ where: { id } });
     if (!e) throw new NotFoundException('Expense not found.');
     if (e.submittedById !== user.id && !this.isFinance(user)) throw new ForbiddenException('You can only attach receipts to your own expenses.');
-    await this.prisma.expense.update({ where: { id }, data: { receiptPath: file.path, receiptName: file.originalname.slice(0, 200) } });
+    const stored = await saveReceipt(file);
+    await this.prisma.expense.update({ where: { id }, data: { receiptPath: stored, receiptName: file.originalname.slice(0, 200) } });
     await this.audit.log({ userId: user.id, action: 'expense.receipt', entity: 'Expense', entityId: id, summary: `${user.name} attached a receipt to ${e.number}.` });
     return { ok: true, receiptName: file.originalname };
   }

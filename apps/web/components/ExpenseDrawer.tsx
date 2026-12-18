@@ -31,7 +31,7 @@ export function ExpenseDrawer({ expense, onClose, onSaved }: { expense?: any; on
     setErr(null);
     if (!x) return;
     if (!ALLOWED.includes(x.type)) return setErr('Receipts must be PDF, JPG, PNG or WebP.');
-    if (x.size > 10 * 1024 * 1024) return setErr('Receipts must be 10 MB or smaller.');
+    if (x.size > 4 * 1024 * 1024) return setErr('Receipts must be 4 MB or smaller.');
     setFile(x);
   };
   const save = async (submit: boolean) => {
@@ -74,7 +74,7 @@ export function ExpenseDrawer({ expense, onClose, onSaved }: { expense?: any; on
           <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
           <Icon name="upload" size={22} />
           <span>{file ? <strong>{file.name}</strong> : expense?.hasReceipt ? <>Receipt on file · <span className="link">replace</span></> : <>Drop a receipt or <span className="link">choose a file</span></>}</span>
-          <span className="small muted">PDF, JPG, PNG or WebP, up to 10 MB. Required before approval.</span>
+          <span className="small muted">PDF, JPG, PNG or WebP, up to 4 MB. Required before approval.</span>
         </label>
         {f.amount && f.currency !== 'NGN' && <p className="full small muted">Converted at the latest {f.currency} rate when submitted. {money(f.amount, f.currency)}</p>}
       </div>

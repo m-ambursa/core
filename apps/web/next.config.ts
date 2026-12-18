@@ -1,5 +1,8 @@
 import type { NextConfig } from 'next';
 
+if (process.env.VERCEL && !process.env.API_URL) {
+  throw new Error('Set API_URL in this Vercel project to the URL of the NexCove Ledger API deployment.');
+}
 const API_URL = (process.env.API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
 
 const nextConfig: NextConfig = {

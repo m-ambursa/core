@@ -1,0 +1,19 @@
+// Runs during `npm run vercel-build`.
+// Applies migrations on production deployments (or on previews with MIGRATE_ON_PREVIEW=true),
+// using Neon's direct connection when it is available, then seeds if SEED_ON_DEPLOY=true.
+import { execSync } from 'node:child_process';
+
+const env = process.env.VERCEL_ENV ?? 'development';
+const shouldMigrate = env === 'production' || process.env.MIGRATE_ON_PREVIEW === 'true';
+if (!shouldMigrate) {
+  console.log(`[deploy] VERCEL_ENV=${env}: skipping migrations (set MIGRATE_ON_PREVIEW=true to run them).`);
+  process.exit(0);
+}
+const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+if (!url) {
+  console.error('[deploy] DATABASE_URL is not set. Connect a Postgres database (for example Neon) to this project.');
+  process.exit(1);
+}
+const run = (cmd) => execSync(cmd, { stdio: 'inherit', env: { ...process.env, DATABASE_URL: url } });
+run('npx prisma migrate deploy');
+if (process.env.SEED_ON_DEPLOY === 'true') run('npx prisma db seed');
