@@ -1,0 +1,577 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters", "queryCompiler"]
+  engineType      = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  FOUNDER
+  PARTNER
+  FINANCE_ADMIN
+  STAFF
+}
+
+enum Currency {
+  NGN
+  USD
+  GBP
+  EUR
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum MilestoneStatus {
+  SCHEDULED
+  INVOICED
+  PAID
+}
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CONVERTED
+}
+
+enum InvoiceKind {
+  ONE_OFF
+  MILESTONE
+  RECURRING
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  CARD
+  VIRTUAL_ACCOUNT
+  BANK_TRANSFER
+  CASH
+  OTHER
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESSFUL
+  FAILED
+  REFUNDED
+}
+
+enum TxnDirection {
+  IN
+  OUT
+}
+
+enum TxnSource {
+  PAYSTACK
+  FLUTTERWAVE
+  BANK
+  MANUAL
+}
+
+enum TxnStatus {
+  PENDING
+  SUCCESSFUL
+  FAILED
+  REVERSED
+}
+
+enum MatchStatus {
+  UNMATCHED
+  MATCHED
+  EXCLUDED
+}
+
+enum ExpenseCategory {
+  OFFICE
+  SOFTWARE
+  CLOUD
+  SALARIES
+  CONTRACTOR
+  MARKETING
+  TRAVEL
+  EQUIPMENT
+  UTILITIES
+  PROFESSIONAL
+  MISC
+}
+
+enum ExpenseStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  PAID
+}
+
+enum ApprovalType {
+  EXPENSE
+  QUOTATION_DISCOUNT
+  REFUND
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+enum PeriodStatus {
+  OPEN
+  LOCKED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         Role      @default(STAFF)
+  active       Boolean   @default(true)
+  totpSecret   String?
+  totpEnabled  Boolean   @default(false)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Client {
+  id                   String      @id @default(cuid())
+  code                 String      @unique
+  name                 String
+  legalName            String?
+  rcNumber             String?
+  tin                  String?
+  industry             String?
+  address              String?
+  city                 String?
+  country              String      @default("Nigeria")
+  email                String?
+  phone                String?
+  currency             Currency    @default(NGN)
+  paymentTermsDays     Int         @default(14)
+  vatApplicable        Boolean     @default(true)
+  paystackCustomerCode String?     @unique
+  dvaAccountNumber     String?
+  dvaBankName          String?
+  dvaAccountName       String?
+  archived             Boolean     @default(false)
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+  contacts             Contact[]
+  projects             Project[]
+  quotations           Quotation[]
+  invoices             Invoice[]
+  payments             Payment[]
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name      String
+  title     String?
+  email     String?
+  phone     String?
+  isBilling Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Project {
+  id            String        @id @default(cuid())
+  code          String        @unique
+  clientId      String
+  client        Client        @relation(fields: [clientId], references: [id])
+  name          String
+  description   String?
+  currency      Currency      @default(NGN)
+  contractValue Decimal       @default(0) @db.Decimal(18, 2)
+  budget        Decimal?      @db.Decimal(18, 2)
+  status        ProjectStatus @default(ACTIVE)
+  startDate     DateTime?     @db.Date
+  endDate       DateTime?     @db.Date
+  quotationId   String?       @unique
+  quotation     Quotation?    @relation("ProjectFromQuotation", fields: [quotationId], references: [id])
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  milestones    Milestone[]
+  invoices      Invoice[]
+  expenses      Expense[]
+  quotations    Quotation[]   @relation("QuotationProject")
+}
+
+model Milestone {
+  id        String          @id @default(cuid())
+  projectId String
+  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  sequence  Int
+  percent   Decimal         @db.Decimal(5, 2)
+  amount    Decimal         @db.Decimal(18, 2)
+  dueDate   DateTime?       @db.Date
+  status    MilestoneStatus @default(SCHEDULED)
+  invoices  Invoice[]
+}
+
+model Quotation {
+  id               String          @id @default(cuid())
+  number           String          @unique
+  clientId         String
+  client           Client          @relation(fields: [clientId], references: [id])
+  projectId        String?
+  project          Project?        @relation("QuotationProject", fields: [projectId], references: [id])
+  title            String
+  currency         Currency        @default(NGN)
+  issueDate        DateTime        @db.Date
+  validUntil       DateTime        @db.Date
+  status           QuotationStatus @default(DRAFT)
+  discountPercent  Decimal         @default(0) @db.Decimal(5, 2)
+  vatRate          Decimal         @default(7.5) @db.Decimal(5, 2)
+  subtotal         Decimal         @default(0) @db.Decimal(18, 2)
+  discountAmount   Decimal         @default(0) @db.Decimal(18, 2)
+  vatAmount        Decimal         @default(0) @db.Decimal(18, 2)
+  total            Decimal         @default(0) @db.Decimal(18, 2)
+  notes            String?
+  paymentSchedule  Json?
+  createdById      String?
+  sentAt           DateTime?
+  acceptedAt       DateTime?
+  rejectedAt       DateTime?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  lines            QuotationLine[]
+  convertedProject Project?        @relation("ProjectFromQuotation")
+  invoices         Invoice[]
+}
+
+model QuotationLine {
+  id          String    @id @default(cuid())
+  quotationId String
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  description String
+  details     String?
+  quantity    Decimal   @default(1) @db.Decimal(14, 4)
+  unit        String?
+  unitPrice   Decimal   @db.Decimal(18, 2)
+  amount      Decimal   @db.Decimal(18, 2)
+  sort        Int       @default(0)
+}
+
+model Invoice {
+  id               String        @id @default(cuid())
+  number           String        @unique
+  clientId         String
+  client           Client        @relation(fields: [clientId], references: [id])
+  projectId        String?
+  project          Project?      @relation(fields: [projectId], references: [id])
+  quotationId      String?
+  quotation        Quotation?    @relation(fields: [quotationId], references: [id])
+  milestoneId      String?
+  milestone        Milestone?    @relation(fields: [milestoneId], references: [id])
+  kind             InvoiceKind   @default(ONE_OFF)
+  currency         Currency      @default(NGN)
+  fxRate           Decimal       @default(1) @db.Decimal(14, 4)
+  issueDate        DateTime      @db.Date
+  dueDate          DateTime      @db.Date
+  status           InvoiceStatus @default(DRAFT)
+  subtotal         Decimal       @default(0) @db.Decimal(18, 2)
+  discountAmount   Decimal       @default(0) @db.Decimal(18, 2)
+  vatRate          Decimal       @default(7.5) @db.Decimal(5, 2)
+  vatAmount        Decimal       @default(0) @db.Decimal(18, 2)
+  total            Decimal       @default(0) @db.Decimal(18, 2)
+  amountPaid       Decimal       @default(0) @db.Decimal(18, 2)
+  notes            String?
+  allowPartial     Boolean       @default(false)
+  minPartAmount    Decimal?      @db.Decimal(18, 2)
+  remindersEnabled Boolean       @default(true)
+  recurrence       Json?
+  issuedById       String?
+  issuedAt         DateTime?
+  voidedAt         DateTime?
+  voidReason       String?
+  journalEntryId   String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  lines            InvoiceLine[]
+  links            PaymentLink[]
+  payments         Payment[]
+
+  @@index([clientId, status])
+  @@index([status])
+}
+
+model InvoiceLine {
+  id                String  @id @default(cuid())
+  invoiceId         String
+  invoice           Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description       String
+  details           String?
+  quantity          Decimal @default(1) @db.Decimal(14, 4)
+  unit              String?
+  unitPrice         Decimal @db.Decimal(18, 2)
+  amount            Decimal @db.Decimal(18, 2)
+  incomeAccountCode String  @default("4010")
+  sort              Int     @default(0)
+}
+
+model PaymentLink {
+  id           String          @id @default(cuid())
+  token        String          @unique
+  invoiceId    String
+  invoice      Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount       Decimal?        @db.Decimal(18, 2)
+  allowPartial Boolean         @default(false)
+  methods      PaymentMethod[]
+  expiresAt    DateTime
+  active       Boolean         @default(true)
+  createdById  String?
+  createdAt    DateTime        @default(now())
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  receiptNumber  String?       @unique
+  invoiceId      String
+  invoice        Invoice       @relation(fields: [invoiceId], references: [id])
+  clientId       String
+  client         Client        @relation(fields: [clientId], references: [id])
+  amount         Decimal       @db.Decimal(18, 2)
+  currency       Currency      @default(NGN)
+  fxRate         Decimal       @default(1) @db.Decimal(14, 4)
+  method         PaymentMethod
+  provider       String?
+  providerRef    String?       @unique
+  fee            Decimal       @default(0) @db.Decimal(18, 2)
+  status         PaymentStatus @default(PENDING)
+  paidAt         DateTime?
+  verifiedAt     DateTime?
+  journalEntryId String?
+  transactionId  String?
+  metadata       Json?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([invoiceId])
+}
+
+model BankAccount {
+  id                 String        @id @default(cuid())
+  name               String
+  bankName           String
+  accountNumberLast4 String
+  currency           Currency      @default(NGN)
+  ledgerAccountCode  String        @unique
+  active             Boolean       @default(true)
+  transactions       Transaction[]
+}
+
+model Transaction {
+  id               String       @id @default(cuid())
+  ref              String       @unique
+  direction        TxnDirection
+  source           TxnSource
+  status           TxnStatus    @default(SUCCESSFUL)
+  amount           Decimal      @db.Decimal(18, 2)
+  currency         Currency     @default(NGN)
+  fxRate           Decimal      @default(1) @db.Decimal(14, 4)
+  fee              Decimal      @default(0) @db.Decimal(18, 2)
+  counterparty     String?
+  narration        String?
+  providerRef      String?      @unique
+  bankRef          String?
+  channel          String?
+  occurredAt       DateTime
+  settlementStatus String?
+  settledAt        DateTime?
+  matchStatus      MatchStatus  @default(UNMATCHED)
+  bankAccountId    String?
+  bankAccount      BankAccount? @relation(fields: [bankAccountId], references: [id])
+  expenseId        String?
+  journalEntryId   String?
+  raw              Json?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([matchStatus, occurredAt])
+  @@index([occurredAt])
+}
+
+model Expense {
+  id               String          @id @default(cuid())
+  number           String          @unique
+  payee            String
+  description      String
+  category         ExpenseCategory
+  amount           Decimal         @db.Decimal(18, 2)
+  currency         Currency        @default(NGN)
+  fxRate           Decimal         @default(1) @db.Decimal(14, 4)
+  expenseDate      DateTime        @db.Date
+  projectId        String?
+  project          Project?        @relation(fields: [projectId], references: [id])
+  status           ExpenseStatus   @default(DRAFT)
+  paidFrom         String?
+  receiptPath      String?
+  receiptName      String?
+  submittedById    String?
+  approvedById     String?
+  approvedAt       DateTime?
+  rejectedReason   String?
+  paidAt           DateTime?
+  accrualJournalId String?
+  paymentJournalId String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+}
+
+model ApprovalRequest {
+  id            String         @id @default(cuid())
+  type          ApprovalType
+  refId         String
+  title         String
+  amount        Decimal        @db.Decimal(18, 2)
+  currency      Currency       @default(NGN)
+  requestedById String?
+  status        ApprovalStatus @default(PENDING)
+  decidedById   String?
+  decidedAt     DateTime?
+  comment       String?
+  createdAt     DateTime       @default(now())
+
+  @@index([status])
+}
+
+model Account {
+  id          String        @id @default(cuid())
+  code        String        @unique
+  name        String
+  type        AccountType
+  description String?
+  isControl   Boolean       @default(false)
+  system      Boolean       @default(false)
+  active      Boolean       @default(true)
+  lines       JournalLine[]
+}
+
+model JournalEntry {
+  id           String        @id @default(cuid())
+  number       String        @unique
+  date         DateTime      @db.Date
+  memo         String
+  source       String
+  sourceId     String?
+  reversalOfId String?       @unique
+  reversalOf   JournalEntry? @relation("Reversal", fields: [reversalOfId], references: [id])
+  reversedBy   JournalEntry? @relation("Reversal")
+  postedById   String?
+  createdAt    DateTime      @default(now())
+  lines        JournalLine[]
+
+  @@index([date])
+  @@index([source, sourceId])
+}
+
+model JournalLine {
+  id          String       @id @default(cuid())
+  entryId     String
+  entry       JournalEntry @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  accountId   String
+  account     Account      @relation(fields: [accountId], references: [id])
+  debit       Decimal      @default(0) @db.Decimal(18, 2)
+  credit      Decimal      @default(0) @db.Decimal(18, 2)
+  currency    Currency     @default(NGN)
+  fxRate      Decimal      @default(1) @db.Decimal(14, 4)
+  amountFx    Decimal      @default(0) @db.Decimal(18, 2)
+  clientId    String?
+  projectId   String?
+  description String?
+
+  @@index([accountId])
+  @@index([projectId])
+  @@index([entryId])
+}
+
+model Period {
+  id         String       @id @default(cuid())
+  year       Int
+  month      Int
+  status     PeriodStatus @default(OPEN)
+  lockedAt   DateTime?
+  lockedById String?
+
+  @@unique([year, month])
+}
+
+model Counter {
+  key   String @id
+  value Int    @default(0)
+}
+
+model FxRate {
+  id       String   @id @default(cuid())
+  currency Currency
+  rate     Decimal  @db.Decimal(14, 4)
+  date     DateTime @db.Date
+  source   String   @default("manual")
+
+  @@unique([currency, date])
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  summary   String
+  data      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+model WebhookEvent {
+  id             String    @id @default(cuid())
+  provider       String
+  dedupeKey      String
+  event          String
+  signatureValid Boolean
+  payload        Json
+  processedAt    DateTime?
+  error          String?
+  createdAt      DateTime  @default(now())
+
+  @@unique([provider, dedupeKey])
+}
