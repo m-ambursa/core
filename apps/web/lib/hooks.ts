@@ -1,0 +1,29 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { get } from './api';
+
+export function useApi<T>(path: string | null, deps: unknown[] = []) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState<boolean>(!!path);
+  const [tick, setTick] = useState(0);
+  const ctrl = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!path) { setLoading(false); return; }
+    ctrl.current?.abort();
+    const c = new AbortController();
+    ctrl.current = c;
+    setLoading(true);
+    setError(null);
+    get<T>(path, c.signal)
+      .then((d) => { if (!c.signal.aborted) setData(d); })
+      .catch((e: Error) => { if (e.name !== 'AbortError' && !c.signal.aborted) setError(e.message); })
+      .finally(() => { if (!c.signal.aborted) setLoading(false); });
+    return () => c.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, tick, ...deps]);
+
+  const reload = useCallback(() => setTick((t) => t + 1), []);
+  return { data, error, loading, reload, setData };
+}

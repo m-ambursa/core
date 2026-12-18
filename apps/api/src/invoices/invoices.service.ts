@@ -38,7 +38,9 @@ export class InvoicesService {
     if (q.clientId) where.clientId = q.clientId;
     if (q.projectId) where.projectId = q.projectId;
     if (q.search) where.OR = [{ number: { contains: q.search, mode: 'insensitive' } }, { client: { name: { contains: q.search, mode: 'insensitive' } } }];
-    if (q.status === 'OVERDUE') {
+    if (q.status === 'OPEN') {
+      where.status = { in: OPEN_STATUSES };
+    } else if (q.status === 'OVERDUE') {
       where.status = { in: OPEN_STATUSES };
       where.dueDate = { lt: today() };
     } else if (q.status && ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'VOID'].includes(q.status)) {
