@@ -71,12 +71,18 @@ export class PortalService {
       minPartAmount: inv.minPartAmount,
       methods: link.methods,
       cardAvailable: this.bachs.configured() && inv.currency === 'NGN' && link.methods.includes('CARD'),
-      virtualAccountAvailable: this.bachs.configured() && inv.currency === 'NGN' && link.methods.includes('VIRTUAL_ACCOUNT'),
+      virtualAccountAvailable: inv.currency === 'NGN' && link.methods.includes('VIRTUAL_ACCOUNT') && (await this.collectionAccountReady()),
       prefillEmail: inv.client.contacts[0]?.email ?? inv.client.email ?? null,
       virtualAccount: null,
       bankTransfer: { ...acct, narration: inv.number },
       expiresAt: link.expiresAt,
     };
+  }
+
+  /** Whether Bachs has issued the business's NGN collection account (cached by the client). */
+  private async collectionAccountReady(): Promise<boolean> {
+    if (!this.bachs.configured()) return false;
+    try { return !!(await this.bachs.virtualAccount()); } catch { return false; }
   }
 
   private async payable(token: string) {
