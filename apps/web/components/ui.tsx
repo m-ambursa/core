@@ -143,9 +143,9 @@ export function Money({ v, currency = 'NGN', ngn, rate }: { v: Num; currency?: s
   );
 }
 
-export function Card({ title, sub, actions, children, pad = true, className }: { title?: ReactNode; sub?: ReactNode; actions?: ReactNode; children: ReactNode; pad?: boolean; className?: string }) {
+export function Card({ title, sub, actions, children, pad = true, className, id }: { title?: ReactNode; sub?: ReactNode; actions?: ReactNode; children: ReactNode; pad?: boolean; className?: string; id?: string }) {
   return (
-    <section className={`card ${className ?? ''}`}>
+    <section id={id} className={`card ${className ?? ''}`}>
       {(title || actions) && (
         <div className="card-head">
           <div>{title && <h2>{title}</h2>}{sub && <div className="sub">{sub}</div>}</div>

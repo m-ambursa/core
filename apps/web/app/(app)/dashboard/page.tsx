@@ -8,6 +8,7 @@ import { useUser } from '@/lib/user';
 import { Page } from '@/components/Page';
 import { RevenueExpenseChart } from '@/components/RevenueExpenseChart';
 import { Bar, Card, Delta, Empty, ErrorBox, Kpi, Skeleton } from '@/components/ui';
+import { Icon } from '@/components/Icon';
 
 type Period = 'MTD' | 'QTD' | 'YTD' | '12M';
 
@@ -23,7 +24,7 @@ const SPLIT = ['#171717', '#3A3A3A', '#6B6B66', '#A6A6A6', '#D4D4D4', '#E4E4DF']
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export default function Dashboard() {
-  const { mustEnrolTotp } = useUser();
+  const { mustEnrolTotp, badges } = useUser();
   const [period, setPeriod] = useState<Period>('YTD');
   const r = useMemo(() => range(period), [period]);
   const { data, error, loading, reload } = useApi<any>(`/dashboard${qs(r)}`);
@@ -34,13 +35,35 @@ export default function Dashboard() {
       actions={<div className="seg" role="group" aria-label="Period">{(['MTD', 'QTD', 'YTD', '12M'] as Period[]).map((p) => <button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>{p}</button>)}</div>}>
       {mustEnrolTotp && <div className="alert warn" style={{ marginBottom: 16 }}><div className="grow">Two-factor sign-in is required for your role. <Link className="link" href="/settings/account?enrol=1">Set up your authenticator</Link>.</div></div>}
       {error && <ErrorBox message={error} onRetry={reload} />}
-      <div className="grid g5">
+      <div className="dash">
+      <div className="grid g5 dash-kpis">
         <Kpi loading={loading} label="Revenue" value={compact(k?.revenue.value)} foot={<><Delta value={k?.revenue.change} /> vs prior year</>} />
         <Kpi loading={loading} label="Collected" value={compact(k?.collected.value)} foot={<>Collection rate {pct(k?.collected.collectionRate, 0)}</>} />
         <Kpi loading={loading} label="Outstanding" value={compact(k?.outstanding.value)} foot={<span className={n(k?.outstanding.overdue) > 0 ? 'neg' : ''}>{compact(k?.outstanding.overdue)} overdue · {k?.outstanding.overdueCount ?? 0} invoices</span>} />
         <Kpi loading={loading} label="Operating expenses" value={compact(k?.opex.value)} foot={<><Delta value={k?.opex.change} invert /> vs prior year</>} />
         <Kpi loading={loading} dark label="Net operating result" value={compact(k?.net.value)} foot={<>Margin {pct(k?.net.margin, 1)}</>} />
       </div>
+
+      {data && (() => {
+        // Phones: the things that need a decision, one tap away, before the long scroll.
+        const items = [
+          { href: '#overdue', count: k?.outstanding.overdueCount ?? 0, label: 'Overdue invoices', amt: compact(k?.outstanding.overdue) },
+          { href: '#approvals', count: data.pendingApprovals.length, label: 'Waiting for approval' },
+          { href: '/transactions', count: badges.unmatchedTransactions, label: 'Unmatched transactions' },
+        ].filter((i) => i.count > 0);
+        return items.length ? (
+          <nav className="attention" aria-label="Needs attention">
+            {items.map((i) => (
+              <a key={i.label} href={i.href}>
+                <span className="count">{i.count}</span>
+                <span className="grow">{i.label}</span>
+                {i.amt && <span className="amt num">{i.amt}</span>}
+                <Icon name="chevron" size={14} />
+              </a>
+            ))}
+          </nav>
+        ) : null;
+      })()}
 
       <div className="grid g-2-1 mt16">
         <Card title="Revenue vs expenses" sub="Last 12 months, NGN">
@@ -80,12 +103,20 @@ export default function Dashboard() {
         </Card>
         <Card title="Revenue by project" pad={false}>
           {loading ? <Skeleton rows={4} cols={4} /> : !data?.revenueByProject.length ? <Empty title="No project revenue in this period." /> : (
-            <div className="table-wrap"><table className="t compact">
+            <>
+            <div className="mobile-list">{data.revenueByProject.map((p: any) => (
+              <Link key={p.projectId} href={`/projects/${p.projectId}`} className="mobile-item">
+                <span className="clip">{p.name}</span><span className="num">{compact(p.revenue)}</span>
+                <span className="muted small clip">{p.client}</span><span className="muted small num">Costs {compact(p.costs)} · {pct(p.marginPercent, 0)}</span>
+              </Link>
+            ))}</div>
+            <div className="table-wrap wide-table"><table className="t compact">
               <thead><tr><th>Project</th><th className="num">Revenue</th><th className="num">Costs</th><th className="num">Margin</th></tr></thead>
               <tbody>{data.revenueByProject.map((p: any) => (
                 <tr key={p.projectId}><td><Link className="link" href={`/projects/${p.projectId}`}>{p.name}</Link><div className="sub">{p.client}</div></td><td className="num">{compact(p.revenue)}</td><td className="num">{compact(p.costs)}</td><td className="num">{pct(p.marginPercent, 0)}</td></tr>
               ))}</tbody>
             </table></div>
+            </>
           )}
         </Card>
       </div>
@@ -93,7 +124,14 @@ export default function Dashboard() {
       <div className="grid g2 mt16">
         <Card title="Recent transactions" pad={false} actions={<Link className="btn sm" href="/transactions">View all</Link>}>
           {loading ? <Skeleton rows={5} cols={3} /> : !data?.recentTransactions.length ? <Empty title="No transactions yet." /> : (
-            <div className="table-wrap"><table className="t compact"><tbody>
+            <>
+            <div className="mobile-list cap5">{data.recentTransactions.map((t: any) => (
+              <div key={t.id} className="mobile-item">
+                <span className="mono">{t.ref}</span><span className={`num${t.direction === 'IN' ? '' : ' muted'}`}>{t.direction === 'IN' ? money(t.amountNgn) : money(-n(t.amountNgn))}</span>
+                <span className="muted small clip">{t.counterparty ?? t.narration}</span><span className="muted small nowrap">{date(t.occurredAt)}</span>
+              </div>
+            ))}</div>
+            <div className="table-wrap wide-table"><table className="t compact"><tbody>
               {data.recentTransactions.map((t: any) => (
                 <tr key={t.id}>
                   <td><span className="mono">{t.ref}</span><div className="sub">{t.counterparty ?? t.narration}</div></td>
@@ -102,9 +140,10 @@ export default function Dashboard() {
                 </tr>
               ))}
             </tbody></table></div>
+            </>
           )}
         </Card>
-        <Card title="Pending approvals" pad={false} actions={<Link className="btn sm" href="/approvals">Open queue</Link>}>
+        <Card id="approvals" title="Pending approvals" pad={false} actions={<Link className="btn sm" href="/approvals">Open queue</Link>}>
           {loading ? <Skeleton rows={4} cols={2} /> : !data?.pendingApprovals.length ? <Empty title="Nothing is waiting for approval." /> : (
             <div className="table-wrap"><table className="t compact"><tbody>
               {data.pendingApprovals.map((a: any) => (
@@ -116,7 +155,7 @@ export default function Dashboard() {
       </div>
 
       <div className="grid g3 mt16">
-        <Card title="Overdue invoices" pad={false}>
+        <Card id="overdue" title="Overdue invoices" pad={false}>
           {loading ? <Skeleton rows={3} cols={2} /> : !data?.overdueInvoices.length ? <Empty title="No overdue invoices." /> : (
             <table className="t compact"><tbody>{data.overdueInvoices.map((i: any) => (
               <tr key={i.id}><td><Link className="link mono" href={`/invoices/${i.id}`}>{i.number}</Link><div className="sub">{i.client}</div></td><td className="num">{money(i.balance, i.currency)}<div className="sub neg">{i.daysOverdue} days</div></td></tr>
@@ -137,6 +176,7 @@ export default function Dashboard() {
             ))}</tbody></table>
           )}
         </Card>
+      </div>
       </div>
     </Page>
   );
