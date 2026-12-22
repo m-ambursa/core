@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Post, Put } from '@nestjs/common';
 import { Currency } from '@prisma/client';
 import { IsDateString, IsIn, IsNumber, IsObject, IsOptional, Min } from 'class-validator';
-import { config, paystackMode } from '../config';
+import { bachsMode, config } from '../config';
 import { AuditService } from '../core/audit.service';
 import { CounterService } from '../core/counter.service';
 import { FxService } from '../core/fx.service';
@@ -28,11 +28,11 @@ export class SettingsController {
   @Get()
   @Roles(...MANAGEMENT)
   async get() {
-    const mode = paystackMode();
+    const mode = bachsMode();
     return {
       ...(await this.settings.all()),
       nextNumbers: await this.counters.preview(),
-      paystack: { configured: !!mode, mode, verifyWebhooks: config.paystack.verifyWebhooks, publicKey: mode ? config.paystack.publicKey : null },
+      bachs: { configured: !!mode, mode, webhookSecretSet: !!config.bachs.webhookSecret, keyPrefix: mode ? `${config.bachs.secretKey.slice(0, 14)}…` : null },
       flutterwave: { configured: false, status: 'Coming soon' },
       payPortalUrl: config.payPortalUrl,
       fxRates: await this.fx.latest(),

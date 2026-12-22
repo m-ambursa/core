@@ -19,7 +19,7 @@ export default function PaymentsPage() {
   const links: any[] = data?.links ?? [];
   const ok = payments.filter((p) => p.status === 'SUCCESSFUL');
   const thisMonth = ok.filter((p) => (p.paidAt ?? p.createdAt).slice(0, 7) === new Date().toISOString().slice(0, 7));
-  const online = ok.filter((p) => p.provider === 'paystack');
+  const online = ok.filter((p) => p.provider === 'bachs');
   const review = payments.filter((p) => p.status === 'PENDING' || p.status === 'REVIEW');
   return (
     <Page title="Payments" sub="Money received against invoices, and the links clients pay through" eyebrow="01 — Business"

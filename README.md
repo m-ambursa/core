@@ -1,6 +1,6 @@
 # NexCove Ledger
 
-Internal finance system for NexCove Technologies (Abuja): quotations, invoicing, online collection through Paystack, bank reconciliation, expenses with approvals, and a double-entry ledger with reports.
+Internal finance system for NexCove Technologies (Abuja): quotations, invoicing, online collection through Bachs, bank reconciliation, expenses with approvals, and a double-entry ledger with reports.
 
 ```
 apps/api   NestJS 11 + Prisma 6 + PostgreSQL 16   (port 4000)
@@ -38,7 +38,7 @@ npm run dev:web                     # http://localhost:3000
 
 Sign in as the Founder with `SEED_FOUNDER_EMAIL` / `SEED_FOUNDER_PASSWORD`. Management roles are asked to set up an authenticator app (TOTP) on first sign-in.
 
-The seed is safe to run again. It always creates the chart of accounts, the bank accounts and opening FX rates. With `SEED_DEMO=true` and an empty client list, it also creates obviously fictional sample data: six clients, a converted quotation with milestones, invoices in every state, a simulated Paystack payment and settlement, expenses in every state, and three unmatched bank lines to reconcile. Demo users `partner@example.com`, `finance@example.com` and `staff@example.com` share the password `Demo-Pass-2026`. Set `SEED_DEMO=false` for a real installation.
+The seed is safe to run again. It always creates the chart of accounts, the bank accounts and opening FX rates. With `SEED_DEMO=true` and an empty client list, it also creates obviously fictional sample data: six clients, a converted quotation with milestones, invoices in every state, a simulated Bachs payment and payout, expenses in every state, and three unmatched bank lines to reconcile. Demo users `partner@example.com`, `finance@example.com` and `staff@example.com` share the password `Demo-Pass-2026`. Set `SEED_DEMO=false` for a real installation.
 
 ## Scripts
 
@@ -49,31 +49,34 @@ The seed is safe to run again. It always creates the chart of accounts, the bank
 | `npm run test:e2e` | Boots the built API on a random port and runs the 12 acceptance checks. **It writes to the database in `DATABASE_URL`**: point it at a fresh, seeded database. |
 | `npm run smoke` | The same checks against an API that is already running (`API_URL`, default `http://localhost:4000`) |
 
-## Paystack (test mode)
+## Bachs (sandbox)
 
-1. Create a Paystack account and stay in **Test mode**.
-2. Copy the test keys from **Settings → API Keys & Webhooks** into `apps/api/.env`:
-   `PAYSTACK_SECRET_KEY=sk_test_…` and `PAYSTACK_PUBLIC_KEY=pk_test_…`.
-   Placeholder keys (`sk_test_xxx…`) are treated as "not connected": card payment is hidden on the payment page and bank transfer still works.
-3. Set the webhook URL on the same page to
+Online collection runs through [Bachs](https://docs.bachs.io). Build against the sandbox first; going live is a key swap.
+
+1. In the Bachs dashboard, switch to the **sandbox**, open **Developer Portal → API keys** and create a secret key with the **View payments** and **Create & charge** scopes (`payments:read`, `payments:write`). Put it in `apps/api/.env` as `BACHS_SECRET_KEY=sk_sandbox_…`.
+   A `sk_sandbox_` key talks to `https://sandbox-api.bachs.io` and a `sk_live_` key to `https://api.bachs.io`. Placeholder keys (`sk_sandbox_xxx…`) are treated as "not connected": online payment is hidden on the payment page and bank transfer still works.
+2. Under **Developer Portal → Webhooks**, add an endpoint:
 
    ```
-   https://<your public API URL>/webhooks/paystack
+   https://<your public API URL>/webhooks/bachs
    ```
 
-4. Issue an invoice, open it, choose **Generate payment link**, then **Open as client**. Use Paystack's test cards (for example `4084 0840 8408 4081`, any future expiry, CVV `408`, PIN `0000`, OTP `123456`).
+   Subscribe it to `collection.succeeded`, `collection.failed` and `checkout.expired`, then copy its signing secret into `BACHS_WEBHOOK_SECRET`.
+3. Issue an invoice, open it, choose **Generate payment link**, then **Open as client** and pick **Pay online**. The client is sent to Bachs' hosted checkout, which offers the card, bank transfer and OPay options your Bachs account has enabled, and comes back to `/pay/[token]/complete`. Bachs refuses `localhost` return addresses, even in the sandbox, so `PAY_PORTAL_URL` must be a public address (see the tunnel below).
 
-Payments are only booked from the signed webhook or a server-side verification call to Paystack. The browser redirect back to `/pay/[token]/complete` never marks anything paid: that page polls the API's verify endpoint every 4 seconds for about a minute. Each charge is booked once (webhook events are de-duplicated on `event:reference`, and payments are unique on the provider reference).
+Payments are only booked from a signed webhook or a server-side read of the checkout session. The browser redirect never marks anything paid: the complete page polls the API's verify endpoint every 4 seconds for about a minute. Each payment is booked once (webhook events are de-duplicated on the Bachs event `id`, and payments are unique on our reference).
 
-Webhook signatures (HMAC-SHA512 of the raw body with your secret key) are checked when `PAYSTACK_VERIFY_WEBHOOKS=true`. Only set it to `false` for local scripted tests; the Settings → Payments screen shows a red warning while it is off.
+Webhook signatures are always checked: HMAC-SHA256 of `"{timestamp}.{raw body}"` with the endpoint's signing secret, from `X-Bachs-Signature-V2` (or the older `X-Bachs-Timestamp` and `X-Bachs-Signature`). Deliveries more than five minutes old are refused, and so is everything when `BACHS_WEBHOOK_SECRET` is empty. During a secret rotation any of the signatures Bachs sends is accepted.
 
-Card payments land in **1150 Paystack clearing**, net of fees, with the fee in **5900**. When Paystack pays out, select the lines under **Transactions → Awaiting settlement → Record settlement for these** to move the money to 1100.
+Money from Bachs lands in **1150 Bachs clearing**, net of the processing fee (when you bear it), with the fee in **5900**. When Bachs pays out, select the lines under **Transactions → Awaiting settlement → Record settlement for these** to move the money to 1100.
 
-Dedicated virtual accounts need DVA enabled on your Paystack business; in test mode use `PAYSTACK_DVA_PREFERRED_BANK=test-bank`.
+**Collection account.** Bachs issues one permanent NGN virtual account per business, not one per client. When the **Virtual account** method is on a payment link, the payment page shows that account and asks the client to put the invoice number in the transfer narration. A deposit whose narration names exactly one open NGN invoice is applied to it automatically; anything else is posted to suspense (1190) and waits in **Reconciliation**. Turning on virtual accounts in Bachs needs a representative's name and BVN; until then the method is hidden.
+
+Online payment is offered for NGN invoices only. USD and GBP invoices are paid by bank transfer.
 
 ### Receiving webhooks on your machine
 
-Paystack must reach your API over HTTPS. Tunnel the local port and use the tunnel URL as the webhook URL:
+Bachs must reach your API over HTTPS. Tunnel the local port and use the tunnel URL as the webhook URL:
 
 ```bash
 cloudflared tunnel --url http://localhost:4000
@@ -134,8 +137,8 @@ The browser only talks to the web project. Its `/api/*` path is rewritten to the
    | `WEB_ORIGIN` | the web project's URL, e.g. `https://nexcove-ledger-web.vercel.app` |
    | `PAY_PORTAL_URL` | the web URL followed by `/pay` |
    | `COOKIE_SECURE` | `true` |
-   | `PAYSTACK_SECRET_KEY`, `PAYSTACK_PUBLIC_KEY` | test keys first |
-   | `PAYSTACK_VERIFY_WEBHOOKS` | `true` |
+   | `BACHS_SECRET_KEY` | a `sk_sandbox_` key first, `sk_live_` when verified |
+   | `BACHS_WEBHOOK_SECRET` | the webhook endpoint's signing secret |
    | `SEED_FOUNDER_EMAIL`, `SEED_FOUNDER_PASSWORD` | the first Founder account |
    | `SEED_ON_DEPLOY` | `true` for the first deployment, then `false` |
    | `SEED_DEMO` | `true` to load the fictional sample data, `false` for real use |
@@ -151,7 +154,7 @@ The browser only talks to the web project. Its `/api/*` path is rewritten to the
 ### 3. After the first deploy
 
 - In the API project, set `SEED_ON_DEPLOY=false`.
-- In Paystack, set the webhook URL to `https://<api project URL>/webhooks/paystack` (Settings → API Keys & Webhooks).
+- In the Bachs Developer Portal, add the webhook endpoint `https://<api project URL>/webhooks/bachs` (events `collection.succeeded`, `collection.failed`, `checkout.expired`) and put its signing secret in `BACHS_WEBHOOK_SECRET`.
 - Replace the `[PLACEHOLDERS]` under Settings → Organisation and bank details before sending the first invoice.
 - To use your own domain for the payment page (for example `pay.nexcove.ng`), add it to the web project and update `PAY_PORTAL_URL` and `WEB_ORIGIN` in the API project.
 

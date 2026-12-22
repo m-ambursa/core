@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Logger, Param, Post, Query, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Logger, Param, Post, Query, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Prisma } from '@prisma/client';
 import type { Request, Response } from 'express';
@@ -15,7 +15,7 @@ import { parseDate } from '../common/dates';
 import { linkUrl } from '../invoices/invoices.service';
 import { PdfService } from '../pdf/pdf.service';
 import { GatewayService } from './gateway.service';
-import { PaystackCharge, PaystackClient } from './paystack.client';
+import { collectionFromEvent } from './bachs.client';
 import { PortalService } from './portal.service';
 
 class CardDto {
@@ -49,9 +49,12 @@ export class PortalController {
   va(@Param('token') token: string) { return this.portal.virtualAccount(token); }
 
   @Get(':token/verify') @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  verify(@Param('token') token: string, @Query('reference') reference: string) {
-    if (!reference) throw new BadRequestException('A payment reference is required.');
-    return this.portal.verify(token, reference);
+  verify(@Param('token') token: string, @Query('reference') reference?: string, @Query('checkout_id') checkoutId?: string) {
+    const ref = typeof reference === 'string' ? reference.split('?')[0].trim() : '';
+    const chk = typeof checkoutId === 'string' ? checkoutId.trim() : '';
+    if (!ref && !chk) throw new BadRequestException('A payment reference is required.');
+    if (ref.length > 128 || chk.length > 128) throw new BadRequestException('That payment reference is not valid.');
+    return this.portal.verify(token, ref ? { reference: ref } : { checkoutId: chk });
   }
 
   @Post(':token/transfer-notice') @HttpCode(200) @Throttle({ default: { limit: 4, ttl: 60_000 } })
@@ -65,46 +68,83 @@ export class PortalController {
   }
 }
 
+/**
+ * Check a Bachs delivery: HMAC-SHA256 over "{timestamp}.{raw body}" with the endpoint's signing secret.
+ * Prefers X-Bachs-Signature-V2 (t=…,v1=…, several v1 values during a secret rotation) and falls back to
+ * X-Bachs-Timestamp + X-Bachs-Signature. Stale timestamps are refused to stop replays.
+ */
+export function verifyBachsSignature(raw: Buffer, headers: Record<string, string | string[] | undefined>, secret: string, toleranceSeconds = 300, now = Date.now()): boolean {
+  if (!secret || !raw) return false;
+  const h = (name: string) => { const v = headers[name]; return typeof v === 'string' ? v : Array.isArray(v) ? v[0] : undefined; };
+  let ts: string | undefined;
+  let sigs: string[] = [];
+  const v2 = h('x-bachs-signature-v2');
+  if (v2) {
+    for (const part of v2.split(',')) {
+      const k = part.slice(0, part.indexOf('=')).trim();
+      const v = part.slice(part.indexOf('=') + 1).trim();
+      if (k === 't') ts = v;
+      else if (k === 'v1' && v) sigs.push(v);
+    }
+  } else {
+    ts = h('x-bachs-timestamp');
+    const v1 = h('x-bachs-signature');
+    if (v1) sigs = [v1.trim()];
+  }
+  if (!ts || !/^\d{1,12}$/.test(ts) || sigs.length === 0) return false;
+  if (Math.abs(now / 1000 - Number(ts)) > toleranceSeconds) return false;
+  const expected = Buffer.from(createHmac('sha256', secret).update(`${ts}.`).update(raw).digest('hex'), 'utf8');
+  return sigs.some((s) => {
+    const b = Buffer.from(s.toLowerCase(), 'utf8');
+    return b.length === expected.length && timingSafeEqual(b, expected);
+  });
+}
+
+interface BachsEvent { id: string; type: string; created_at?: string; data: Record<string, any> } // eslint-disable-line @typescript-eslint/no-explicit-any
+
 @Controller('webhooks')
 export class WebhooksController {
   private log = new Logger('Webhook');
-  constructor(private prisma: PrismaService, private gateway: GatewayService, private paystack: PaystackClient) {}
+  constructor(private prisma: PrismaService, private gateway: GatewayService) {}
 
   @Public()
-  @Post('paystack')
+  @Post('bachs')
   @HttpCode(200)
   @Throttle({ default: { limit: 600, ttl: 60_000 } })
-  async paystackHook(@Req() req: Request & { rawBody?: Buffer }) {
+  async bachsHook(@Req() req: Request & { rawBody?: Buffer }) {
     const raw = req.rawBody;
-    const sig = req.headers['x-paystack-signature'];
-    if (!raw || typeof sig !== 'string' || !config.paystack.secretKey) throw new UnauthorizedException('Invalid signature.');
-    const expected = createHmac('sha512', config.paystack.secretKey).update(raw).digest('hex');
-    const a = Buffer.from(expected, 'utf8');
-    const b = Buffer.from(sig, 'utf8');
-    if (a.length !== b.length || !timingSafeEqual(a, b)) throw new UnauthorizedException('Invalid signature.');
+    // Bachs stops retrying on a 4xx other than 408/429, which is right for a forged or stale delivery.
+    if (!raw || !verifyBachsSignature(raw, req.headers, config.bachs.webhookSecret, config.bachs.webhookTolerance)) throw new BadRequestException('Invalid signature.');
 
-    const body = JSON.parse(raw.toString('utf8')) as { event: string; data: PaystackCharge };
-    const dedupeKey = `${body.event}:${body.data?.reference ?? body.data?.id ?? 'unknown'}`;
+    let body: BachsEvent;
+    try { body = JSON.parse(raw.toString('utf8')) as BachsEvent; } catch { throw new BadRequestException('The body is not valid JSON.'); }
+    if (!body?.id || !body.type) throw new BadRequestException('Not a Bachs event.');
     let eventRow;
     try {
-      eventRow = await this.prisma.webhookEvent.create({ data: { provider: 'paystack', dedupeKey, event: body.event, signatureValid: true, payload: body as unknown as Prisma.InputJsonValue } });
+      eventRow = await this.prisma.webhookEvent.create({ data: { provider: 'bachs', dedupeKey: body.id, event: body.type, signatureValid: true, payload: body as unknown as Prisma.InputJsonValue } });
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return { duplicate: true };
       throw e;
     }
     try {
-      let result: unknown = { ignored: body.event };
-      if (body.event === 'charge.success' || body.event === 'charge.failed') {
-        const charge = body.event === 'charge.success' && config.paystack.verifyWebhooks ? await this.paystack.verify(body.data.reference) : body.data;
-        if (body.event === 'charge.failed') charge.status = 'failed';
-        result = await this.gateway.bookPaystackCharge(charge);
+      let result: unknown = { ignored: body.type };
+      const d = body.data ?? {};
+      if (body.type === 'collection.succeeded' || body.type === 'collection.failed') {
+        const c = collectionFromEvent(body.type, d, body.created_at);
+        const final = body.type === 'collection.failed' && ['EXPIRED', 'CANCELLED'].includes(String(d.status ?? '').toUpperCase());
+        result = await this.gateway.bookCollection(c, { final });
+      } else if (body.type === 'checkout.expired' && typeof d.reference === 'string') {
+        result = await this.gateway.bookCollection(
+          { ...collectionFromEvent('collection.failed', { ...d, status: 'EXPIRED' }, body.created_at), reason: 'The checkout expired before it was paid.' },
+          { final: true },
+        );
       }
       await this.prisma.webhookEvent.update({ where: { id: eventRow.id }, data: { processedAt: new Date() } });
       return { received: true, result };
     } catch (e) {
-      // Remove the event so Paystack's retry is processed.
+      // Remove the event so Bachs' retry (on our 5xx) is processed.
       await this.prisma.webhookEvent.delete({ where: { id: eventRow.id } }).catch(() => undefined);
-      this.log.error(`Failed to process ${dedupeKey}: ${(e as Error).message}`);
+      this.log.error(`Failed to process ${body.type} ${body.id}: ${(e as Error).message}`);
       throw e;
     }
   }
@@ -121,8 +161,8 @@ export class SettlementsController {
       const txns = await tx.transaction.findMany({ where: { id: { in: dto.transactionIds } } });
       if (txns.length !== dto.transactionIds.length) throw new BadRequestException('Some selected transactions no longer exist. Refresh and try again.');
       for (const t of txns) {
-        if (t.source !== 'PAYSTACK' || t.status !== 'SUCCESSFUL' || t.settlementStatus !== 'Pending settlement') {
-          throw new BadRequestException(`${t.ref} is not a Paystack payment awaiting settlement.`);
+        if (t.source !== 'BACHS' || t.status !== 'SUCCESSFUL' || t.settlementStatus !== 'Pending settlement') {
+          throw new BadRequestException(`${t.ref} is not a Bachs payment awaiting settlement.`);
         }
       }
       const net = r2(sum(txns.map((t) => r2(t.amount).minus(t.fee))));
@@ -131,15 +171,15 @@ export class SettlementsController {
       const bank = await tx.bankAccount.findUnique({ where: { ledgerAccountCode: bankCode } });
       const ref = await this.counters.next('TXN', tx, date);
       const landing = await tx.transaction.create({
-        data: { ref, direction: 'IN', source: 'BANK', status: 'SUCCESSFUL', amount: net, currency: 'NGN', counterparty: 'Paystack', narration: `Paystack settlement of ${txns.length} payment${txns.length > 1 ? 's' : ''}`, bankRef: dto.reference ?? null, channel: 'settlement', occurredAt: date, matchStatus: 'MATCHED', bankAccountId: bank?.id ?? null },
+        data: { ref, direction: 'IN', source: 'BANK', status: 'SUCCESSFUL', amount: net, currency: 'NGN', counterparty: 'Bachs', narration: `Bachs settlement of ${txns.length} payment${txns.length > 1 ? 's' : ''}`, bankRef: dto.reference ?? null, channel: 'settlement', occurredAt: date, matchStatus: 'MATCHED', bankAccountId: bank?.id ?? null },
       });
       const entry = await this.ledger.post({
-        date, memo: `Paystack settlement ${dto.reference ?? ''} (${txns.map((t) => t.ref).join(', ')})`.replace('  ', ' '), source: 'SETTLEMENT', sourceId: landing.id, postedById: user.id,
-        lines: [{ account: bankCode, debit: net, description: 'Paystack settlement' }, { account: '1150', credit: net, description: 'Clear Paystack balance' }],
+        date, memo: `Bachs settlement ${dto.reference ?? ''} (${txns.map((t) => t.ref).join(', ')})`.replace('  ', ' '), source: 'SETTLEMENT', sourceId: landing.id, postedById: user.id,
+        lines: [{ account: bankCode, debit: net, description: 'Bachs payout' }, { account: '1150', credit: net, description: 'Clear Bachs balance' }],
       }, tx);
       await tx.transaction.update({ where: { id: landing.id }, data: { journalEntryId: entry.id } });
       await tx.transaction.updateMany({ where: { id: { in: dto.transactionIds } }, data: { settlementStatus: 'Settled', settledAt: date } });
-      await this.audit.log({ userId: user.id, action: 'settlement.record', entity: 'Transaction', entityId: landing.id, summary: `${user.name} recorded a Paystack settlement of ${fmt(net)} for ${txns.length} payment${txns.length > 1 ? 's' : ''}; posted ${entry.number}.` }, tx);
+      await this.audit.log({ userId: user.id, action: 'settlement.record', entity: 'Transaction', entityId: landing.id, summary: `${user.name} recorded a Bachs settlement of ${fmt(net)} for ${txns.length} payment${txns.length > 1 ? 's' : ''}; posted ${entry.number}.` }, tx);
       return { settlement: landing, journal: entry, net };
     });
   }

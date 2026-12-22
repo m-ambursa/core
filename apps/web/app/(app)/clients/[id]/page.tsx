@@ -45,7 +45,6 @@ export default function ClientProfile({ params }: { params: Promise<{ id: string
               <dt>Accounts email</dt><dd>{c.email ?? '—'}</dd>
               <dt>Currency</dt><dd className="mono">{c.currency}</dd>
               <dt>VAT</dt><dd>{c.vatApplicable ? 'Charged at 7.5%' : 'Not charged'}</dd>
-              <dt>Virtual account</dt><dd>{c.dvaAccountNumber ? <><span className="mono">{c.dvaAccountNumber}</span><div className="muted small">{c.dvaBankName} · {c.dvaAccountName}</div></> : <span className="muted">Created when the client first chooses to pay by virtual account</span>}</dd>
             </dl>
           </Card>
           <Card title="Contacts" pad={false}>

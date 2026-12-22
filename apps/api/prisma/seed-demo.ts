@@ -94,13 +94,14 @@ export async function seedDemo() {
   await invoices.update(conv.invoice.id, { issueDate: iso(-110), dueDate: iso(-96) }, F);
   await invoices.issue(conv.invoice.id, F);
   const m1 = await prisma.invoice.findUniqueOrThrow({ where: { id: conv.invoice.id } });
-  await gateway.bookPaystackCharge({
-    reference: `NCL-${m1.number.replace(/\D/g, '')}-a1b2c3d4`, status: 'success', amount: Math.round(Number(m1.total) * 100), fees: 200_000, currency: 'NGN', channel: 'card',
-    paid_at: d(-101).toISOString(), gateway_response: 'Approved (sample)', customer: { email: 'accounts@halden.example' }, authorization: { last4: '4081', card_type: 'visa' },
+  await gateway.bookCollection({
+    reference: `NCL-${m1.number.replace(/\D/g, '')}-a1b2c3d4`, checkoutId: 'chk_sample_0001', chargeId: 'ch_sample_0001', outcome: 'succeeded', providerStatus: 'SUCCEEDED',
+    amount: Number(m1.total).toFixed(2), currency: 'NGN', fee: '2000.00', paymentMethod: 'NGN_CARD', paidAt: d(-101).toISOString(), reason: null,
+    customerEmail: 'accounts@halden.example', customerName: null, card: { brand: 'visa', last4: '4081' }, transfer: null,
     metadata: { invoiceId: m1.id, invoiceNumber: m1.number },
   });
   const m1Txn = await prisma.transaction.findFirstOrThrow({ where: { providerRef: `NCL-${m1.number.replace(/\D/g, '')}-a1b2c3d4` } });
-  await settlements.settle({ transactionIds: [m1Txn.id], date: iso(-99), reference: 'PSTK-SETTLE-SAMPLE-01' }, F);
+  await settlements.settle({ transactionIds: [m1Txn.id], date: iso(-99), reference: 'BACHS-PAYOUT-SAMPLE-01' }, F);
   // M2: issued and part-paid by bank transfer.
   const ms = await prisma.milestone.findMany({ where: { projectId: haldenProject.id }, orderBy: { sequence: 'asc' } });
   const m2 = await invoices.createDraft({

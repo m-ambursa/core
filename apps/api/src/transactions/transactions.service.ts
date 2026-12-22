@@ -11,6 +11,7 @@ import { balanceOf, OPEN_STATUSES } from '../common/invoice-utils';
 import { D, Dec, fmt, r2, sum, ZERO } from '../common/money';
 import { parseDate, startOfDay, today } from '../common/dates';
 import { BANK_FOR_CURRENCY, InvoicesService } from '../invoices/invoices.service';
+import { methodFor } from '../payments/gateway.service';
 
 export interface MatchInput {
   allocations?: { invoiceId: string; amount: number }[];
@@ -30,11 +31,11 @@ export class TransactionsService {
   async list(q: { direction?: string; source?: string; match?: string; from?: string; to?: string; search?: string; view?: string }) {
     const where: Prisma.TransactionWhereInput = {};
     if (q.direction === 'IN' || q.direction === 'OUT') where.direction = q.direction;
-    if (q.source && ['PAYSTACK', 'FLUTTERWAVE', 'BANK', 'MANUAL'].includes(q.source)) where.source = q.source as Transaction['source'];
+    if (q.source && ['BACHS', 'FLUTTERWAVE', 'BANK', 'MANUAL'].includes(q.source)) where.source = q.source as Transaction['source'];
     if (q.match && ['UNMATCHED', 'MATCHED', 'EXCLUDED'].includes(q.match)) where.matchStatus = q.match as Transaction['matchStatus'];
     if (q.from || q.to) where.occurredAt = { ...(q.from ? { gte: parseDate(q.from) } : {}), ...(q.to ? { lt: new Date(parseDate(q.to).getTime() + 86_400_000) } : {}) };
     if (q.search) where.OR = ['ref', 'counterparty', 'narration', 'providerRef', 'bankRef'].map((f) => ({ [f]: { contains: q.search, mode: 'insensitive' } }));
-    if (q.view === 'settlement') { where.source = 'PAYSTACK'; where.settlementStatus = 'Pending settlement'; }
+    if (q.view === 'settlement') { where.source = 'BACHS'; where.settlementStatus = 'Pending settlement'; }
     if (q.view === 'refunds') where.OR = [{ status: 'REVERSED' }, { narration: { contains: 'refund', mode: 'insensitive' } }];
     const rows = await this.prisma.transaction.findMany({ where, orderBy: [{ occurredAt: 'desc' }, { ref: 'desc' }], take: 500, include: { bankAccount: { select: { name: true, ledgerAccountCode: true } } } });
     const payments = await this.prisma.payment.findMany({ where: { transactionId: { in: rows.map((r) => r.id) }, status: 'SUCCESSFUL' }, select: { transactionId: true, invoice: { select: { id: true, number: true } } } });
@@ -45,7 +46,7 @@ export class TransactionsService {
       signedAmount: t.direction === 'IN' ? t.amount : D(t.amount).negated(),
       amountNgn: r2(D(t.amount).times(t.fxRate)),
       invoices: byTxn.get(t.id) ?? [],
-      inSuspense: t.source === 'PAYSTACK' && t.matchStatus === 'UNMATCHED',
+      inSuspense: t.source === 'BACHS' && t.matchStatus === 'UNMATCHED',
     }));
   }
 
@@ -54,7 +55,7 @@ export class TransactionsService {
     const month = await this.prisma.transaction.findMany({ where: { occurredAt: { gte: monthStart }, status: 'SUCCESSFUL' } });
     const ngn = (t: Transaction) => r2(D(t.amount).times(t.fxRate));
     const unmatched = await this.prisma.transaction.findMany({ where: { matchStatus: 'UNMATCHED' } });
-    const awaiting = await this.prisma.transaction.findMany({ where: { source: 'PAYSTACK', settlementStatus: 'Pending settlement' } });
+    const awaiting = await this.prisma.transaction.findMany({ where: { source: 'BACHS', settlementStatus: 'Pending settlement' } });
     return {
       inflowsMonth: sum(month.filter((t) => t.direction === 'IN' && t.channel !== 'settlement').map(ngn)),
       outflowsMonth: sum(month.filter((t) => t.direction === 'OUT').map(ngn)),
@@ -80,7 +81,7 @@ export class TransactionsService {
 
   async suggestions(only?: string[]) {
     const lines = await this.prisma.transaction.findMany({ where: { matchStatus: 'UNMATCHED', ...(only ? { id: { in: only } } : {}) }, orderBy: { occurredAt: 'asc' } });
-    const invoices = await this.prisma.invoice.findMany({ where: { status: { in: OPEN_STATUSES } }, include: { client: { select: { id: true, name: true, paystackCustomerCode: true } } } });
+    const invoices = await this.prisma.invoice.findMany({ where: { status: { in: OPEN_STATUSES } }, include: { client: { select: { id: true, name: true } } } });
     const expenses = await this.prisma.expense.findMany({ where: { status: 'APPROVED' } });
     const out: Record<string, unknown[]> = {};
     for (const t of lines) {
@@ -121,10 +122,10 @@ export class TransactionsService {
     const code = bank?.ledgerAccountCode ?? '1100';
     const ledgerBalance = await this.ledger.balanceOf([code]);
     const lines = await this.prisma.transaction.findMany({
-      where: { matchStatus: 'UNMATCHED', OR: [{ bankAccountId: bank?.id ?? '__none__' }, { source: 'PAYSTACK' }] },
+      where: { matchStatus: 'UNMATCHED', OR: [{ bankAccountId: bank?.id ?? '__none__' }, { source: 'BACHS' }] },
       orderBy: { occurredAt: 'asc' },
     });
-    const bankLines = lines.filter((l) => l.source !== 'PAYSTACK');
+    const bankLines = lines.filter((l) => l.source !== 'BACHS');
     const unmatchedNet = sum(bankLines.map((t) => (t.direction === 'IN' ? D(t.amount) : D(t.amount).negated())));
     const matched = await this.prisma.transaction.count({ where: { matchStatus: 'MATCHED', bankAccountId: bank?.id ?? '__none__' } });
     const sugg = await this.suggestions(lines.map((l) => l.id));
@@ -135,12 +136,12 @@ export class TransactionsService {
       expectedStatementBalance: r2(ledgerBalance.plus(unmatchedNet)),
       matchedCount: matched,
       unmatchedCount: lines.length,
-      lines: lines.map(({ raw, ...t }) => ({ ...t, inSuspense: t.source === 'PAYSTACK', suggestions: sugg[t.id] ?? [] })),
+      lines: lines.map(({ raw, ...t }) => ({ ...t, inSuspense: t.source === 'BACHS', suggestions: sugg[t.id] ?? [] })),
     };
   }
 
   private bankCodeFor(t: Transaction & { bankAccount?: { ledgerAccountCode: string } | null }) {
-    if (t.source === 'PAYSTACK' || t.source === 'FLUTTERWAVE') return '1190'; // already booked to suspense
+    if (t.source === 'BACHS' || t.source === 'FLUTTERWAVE') return '1190'; // already booked to suspense
     return t.bankAccount?.ledgerAccountCode ?? BANK_FOR_CURRENCY[t.currency];
   }
 
@@ -203,8 +204,8 @@ export class TransactionsService {
       const receipts = [];
       for (const a of applied) {
         receipts.push(await this.invoices.createPayment(tx, {
-          invoice: a.inv, amount: a.amount, rate, method: t.source === 'PAYSTACK' ? (t.channel === 'dedicated_nuban' ? 'VIRTUAL_ACCOUNT' : 'CARD') : 'BANK_TRANSFER',
-          provider: t.source === 'PAYSTACK' ? 'paystack' : 'bank', providerRef: null, fee: ZERO, paidAt: t.occurredAt, journalEntryId: entry.id, transactionId: t.id,
+          invoice: a.inv, amount: a.amount, rate, method: t.source === 'BACHS' ? methodFor(t.channel) : 'BANK_TRANSFER',
+          provider: t.source === 'BACHS' ? 'bachs' : 'bank', providerRef: null, fee: ZERO, paidAt: t.occurredAt, journalEntryId: entry.id, transactionId: t.id,
           metadata: { reference: t.bankRef ?? t.providerRef ?? t.ref, reconciledBy: user.name, ...(adj ? { adjustment: { type: adj.type, amount: adj.amount.toString() } } : {}) },
         }));
         await this.audit.log({ userId: user.id, action: 'invoice.payment', entity: 'Invoice', entityId: a.inv.id, summary: `${user.name} matched bank line ${t.ref} for ${fmt(a.amount, t.currency)} to ${a.inv.number}.` }, tx);

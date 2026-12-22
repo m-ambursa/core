@@ -38,7 +38,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
     pub<any>(`/${encodeURIComponent(token)}`).then((d) => {
       setV(d);
       if (d.state === 'payable') {
-        const ms: Method[] = d.methods.filter((m: Method) => m !== 'CARD' || d.cardAvailable);
+        const ms: Method[] = d.methods.filter((m: Method) => (m !== 'CARD' || d.cardAvailable) && (m !== 'VIRTUAL_ACCOUNT' || d.virtualAccountAvailable));
         setMethod(ms[0] ?? 'BANK_TRANSFER');
         setEmail(d.prefillEmail ?? '');
       }
@@ -58,7 +58,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
   const min = n(v.minPartAmount);
   const amount = mode === 'part' ? n(part) : n(v.amountDue);
   const partErr = mode === 'part' && part ? (amount > n(v.balance) ? `The most you can pay is ${money(v.balance, ccy)}.` : min && amount < min ? `The minimum part payment is ${money(min, ccy)}.` : null) : null;
-  const methods: Method[] = v.methods.filter((m: Method) => m !== 'CARD' || v.cardAvailable);
+  const methods: Method[] = v.methods.filter((m: Method) => (m !== 'CARD' || v.cardAvailable) && (m !== 'VIRTUAL_ACCOUNT' || v.virtualAccountAvailable));
 
   const payCard = async () => {
     setActionErr(null);
@@ -67,7 +67,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
     setBusy(true);
     try {
       const r = await pub<any>(`/${token}/card`, { amount: mode === 'part' ? amount : undefined, email: v.prefillEmail ? undefined : email });
-      window.location.assign(r.authorizationUrl);
+      window.location.assign(r.checkoutUrl ?? r.authorizationUrl);
     } catch (e) { setActionErr((e as Error).message); setBusy(false); }
   };
   const getVa = async () => {
@@ -113,10 +113,10 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
         <div role="radiogroup" aria-label="Payment method">
           {methods.map((m) => (
             <label key={m} className="radio-card" data-on={method === m}><input type="radio" name="method" checked={method === m} onChange={() => { setMethod(m); setActionErr(null); }} />
-              <div><div className="strong row"><Icon name={m === 'CARD' ? 'card' : 'bank'} size={16} />{m === 'CARD' ? 'Debit or credit card' : m === 'VIRTUAL_ACCOUNT' ? 'Transfer to your dedicated account' : 'Bank transfer'}</div>
-                <div className="small muted">{m === 'CARD' ? 'Visa, Mastercard and Verve. Confirmed instantly.' : m === 'VIRTUAL_ACCOUNT' ? 'An account number for your company only. Confirmed automatically.' : 'Pay into our account and tell us the reference.'}</div></div></label>
+              <div><div className="strong row"><Icon name={m === 'CARD' ? 'card' : 'bank'} size={16} />{m === 'CARD' ? 'Pay online' : m === 'VIRTUAL_ACCOUNT' ? 'Transfer to our collection account' : 'Bank transfer'}</div>
+                <div className="small muted">{m === 'CARD' ? 'Card, bank transfer or OPay through Bachs. Confirmed automatically.' : m === 'VIRTUAL_ACCOUNT' ? 'Put the invoice number in the narration. Confirmed automatically.' : 'Pay into our account and tell us the reference.'}</div></div></label>
           ))}
-          {v.methods.includes('CARD') && !v.cardAvailable && ccy === 'NGN' && <p className="small muted mt8">Card payment is temporarily unavailable. Please use bank transfer.</p>}
+          {v.methods.includes('CARD') && !v.cardAvailable && ccy === 'NGN' && <p className="small muted mt8">Online payment is temporarily unavailable. Please use bank transfer.</p>}
         </div>
         <div className="mt16">
           {actionErr && <div className="alert bad" style={{ marginBottom: 12 }}>{actionErr}</div>}
@@ -124,13 +124,13 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
             <div className="stack">
               {!v.prefillEmail && <div className="field"><label htmlFor="pay-e">Email for your receipt</label><input id="pay-e" type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} /></div>}
               <button className="btn primary" style={{ width: '100%' }} disabled={busy} onClick={payCard}><Icon name="lock" />{busy ? 'Opening secure checkout…' : `Pay ${money(amount || v.amountDue, ccy)}`}</button>
-              <p className="small muted">You will be taken to Paystack&apos;s secure checkout and brought back here afterwards.</p>
+              <p className="small muted">You will be taken to Bachs&apos; secure checkout and brought back here afterwards.</p>
             </div>
           )}
           {method === 'VIRTUAL_ACCOUNT' && (va || v.virtualAccount ? (
-            <div><Copy label="Account number" value={(va ?? v.virtualAccount).accountNumber} /><Copy label="Bank" value={(va ?? v.virtualAccount).bankName} /><Copy label="Account name" value={(va ?? v.virtualAccount).accountName} /><Copy label="Amount" value={money(amount || v.amountDue, ccy)} />
-              <p className="small muted mt8">Transfers to this account are matched to your invoices automatically, usually within minutes. You can keep this page open; we will email a receipt.</p></div>
-          ) : <button className="btn primary" style={{ width: '100%' }} disabled={busy} onClick={getVa}>{busy ? 'Preparing your account…' : 'Show account details'}</button>)}
+            <div><Copy label="Account number" value={(va ?? v.virtualAccount).accountNumber} /><Copy label="Bank" value={(va ?? v.virtualAccount).bankName} /><Copy label="Account name" value={(va ?? v.virtualAccount).accountName} /><Copy label="Narration" value={(va ?? v.virtualAccount).narration ?? v.invoiceNumber} /><Copy label="Amount" value={money(amount || v.amountDue, ccy)} />
+              <p className="small muted mt8">Put <strong>{(va ?? v.virtualAccount).narration ?? v.invoiceNumber}</strong> in your transfer narration so we can match it to this invoice automatically. Without it, our finance team will match it by hand.</p></div>
+          ) : <button className="btn primary" style={{ width: '100%' }} disabled={busy} onClick={getVa}>{busy ? 'Loading account details…' : 'Show account details'}</button>)}
           {method === 'BANK_TRANSFER' && (
             <div>
               <Copy label="Bank" value={v.bankTransfer.bankName} /><Copy label="Account name" value={v.bankTransfer.accountName} /><Copy label="Account number" value={v.bankTransfer.accountNumber} />

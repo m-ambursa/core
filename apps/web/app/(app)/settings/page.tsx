@@ -73,15 +73,15 @@ export default function SettingsPage() {
           )}
           {tab === 'payments' && (
             <div className="grid g2" style={{ alignItems: 'start' }}>
-              <Card title="Paystack" actions={data.paystack.configured ? <Chip tone={data.paystack.mode === 'live' ? 'ok' : 'info'}>{data.paystack.mode === 'live' ? 'Live' : 'Test mode'}</Chip> : <Chip tone="warn">Not connected</Chip>}>
+              <Card title="Bachs" actions={data.bachs.configured ? <Chip tone={data.bachs.mode === 'live' ? 'ok' : 'info'}>{data.bachs.mode === 'live' ? 'Live' : 'Sandbox'}</Chip> : <Chip tone="warn">Not connected</Chip>}>
                 <dl className="kv">
-                  <dt>Status</dt><dd>{data.paystack.configured ? `Connected with ${data.paystack.mode} keys` : 'Add PAYSTACK_SECRET_KEY and PAYSTACK_PUBLIC_KEY to the API environment.'}</dd>
-                  <dt>Public key</dt><dd className="mono small">{data.paystack.publicKey ? `${data.paystack.publicKey.slice(0, 12)}…` : '—'}</dd>
-                  <dt>Webhook URL</dt><dd className="mono small" style={{ wordBreak: 'break-all' }}>{'<your API URL>'}/webhooks/paystack</dd>
-                  <dt>Signature check</dt><dd>{data.paystack.verifyWebhooks ? <Chip tone="ok">On</Chip> : <Chip tone="bad">Off — development only</Chip>}</dd>
+                  <dt>Status</dt><dd>{data.bachs.configured ? `Connected with a ${data.bachs.mode} key` : 'Add BACHS_SECRET_KEY to the API environment.'}</dd>
+                  <dt>Secret key</dt><dd className="mono small">{data.bachs.keyPrefix ?? '—'}</dd>
+                  <dt>Webhook URL</dt><dd className="mono small" style={{ wordBreak: 'break-all' }}>{'<your API URL>'}/webhooks/bachs</dd>
+                  <dt>Signing secret</dt><dd>{data.bachs.webhookSecretSet ? <Chip tone="ok">Set</Chip> : <Chip tone="bad">Missing — webhooks are refused</Chip>}</dd>
                   <dt>Payment page</dt><dd className="mono small">{data.payPortalUrl}</dd>
                 </dl>
-                <p className="small muted mt12">Set the webhook URL in the Paystack dashboard under Settings → API Keys & Webhooks. Payments are only marked paid after the webhook or a server-side verification, never from the browser redirect.</p>
+                <p className="small muted mt12">In the Bachs Developer Portal, add the webhook URL under Webhooks and subscribe to collection.succeeded, collection.failed and checkout.expired. Copy its signing secret into BACHS_WEBHOOK_SECRET. Payments are only marked paid after a signed webhook or a server-side check, never from the browser redirect.</p>
               </Card>
               <Card title="Flutterwave" actions={<Chip>Coming soon</Chip>}><p className="muted">A second gateway for card and bank transfer collections. Not available yet.</p></Card>
             </div>

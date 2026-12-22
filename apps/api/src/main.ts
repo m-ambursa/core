@@ -9,7 +9,7 @@ import { PrismaExceptionFilter } from './common/prisma-exception.filter';
 
 export async function createApp() {
   assertConfig();
-  // rawBody lets the Paystack webhook verify its HMAC against the exact bytes received.
+  // rawBody lets the Bachs webhook verify its HMAC against the exact bytes received.
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true, logger: ['error', 'warn', 'log'] });
   app.set('trust proxy', 1);
   app.use(helmet());

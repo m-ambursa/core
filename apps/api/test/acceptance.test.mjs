@@ -10,7 +10,7 @@ let app;
 let ctx;
 
 before(async () => {
-  process.env.PAYSTACK_VERIFY_WEBHOOKS = 'false';
+  process.env.BACHS_WEBHOOK_SECRET ||= 'whsec_acceptance_only_not_a_real_secret';
   const { createApp } = require('../dist/main.js');
   app = await createApp();
   await app.listen(0);

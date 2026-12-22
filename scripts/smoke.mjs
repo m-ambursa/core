@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Smoke test: runs the acceptance checks against a running API (default http://localhost:4000).
-// Needs a freshly seeded database with demo data (SEED_DEMO=true) and PAYSTACK_VERIFY_WEBHOOKS=false.
+// Needs a freshly seeded database with demo data (SEED_DEMO=true) and BACHS_WEBHOOK_SECRET set.
 import { runAll } from './acceptance.mjs';
 
 const base = process.argv[2] ?? process.env.API_URL ?? 'http://localhost:4000';

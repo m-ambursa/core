@@ -17,7 +17,7 @@ import { Card, Chip, Empty, ErrorBox, Kpi, MatchChip, Skeleton, Tabs } from '@/c
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const TABS = [['all', 'All'], ['in', 'Incoming'], ['out', 'Outgoing'], ['unmatched', 'Unmatched'], ['refunds', 'Refunds'], ['settlement', 'Awaiting settlement']] as const;
 type Tab = (typeof TABS)[number][0];
-const SOURCE: Record<string, string> = { PAYSTACK: 'Paystack', FLUTTERWAVE: 'Flutterwave', BANK: 'Bank', MANUAL: 'Manual' };
+const SOURCE: Record<string, string> = { BACHS: 'Bachs', FLUTTERWAVE: 'Flutterwave', BANK: 'Bank', MANUAL: 'Manual' };
 
 function filterFor(tab: Tab) {
   return tab === 'in' ? { direction: 'IN' } : tab === 'out' ? { direction: 'OUT' } : tab === 'unmatched' ? { match: 'UNMATCHED' } : tab === 'refunds' ? { view: 'refunds' } : tab === 'settlement' ? { view: 'settlement' } : {};
@@ -66,7 +66,7 @@ function Transactions() {
         <select className="input" style={{ width: 160 }} aria-label="Source" value={source} onChange={(e) => setSource(e.target.value)}><option value="">All sources</option>{Object.entries(SOURCE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
       </div>} actions={tab === 'settlement' && finance && rows.length > 0 && <button className="btn primary" onClick={() => { setErr(null); setSettle({ date: isoDate(), reference: '' }); }}>Record settlement for these</button>}>
         {error ? <div className="card-body"><ErrorBox message={error} onRetry={reload} /></div> : loading && !data ? <Skeleton rows={8} cols={7} /> : !rows.length ? (
-          <Empty title={term ? `No transactions match “${term}”.` : tab === 'unmatched' ? 'Everything is matched. Nice and tidy.' : tab === 'settlement' ? 'No Paystack payments are waiting to settle.' : 'No transactions in this view.'} action={finance && tab !== 'settlement' && <button className="btn" onClick={() => setImporting(true)}>Import a bank statement</button>} />
+          <Empty title={term ? `No transactions match “${term}”.` : tab === 'unmatched' ? 'Everything is matched. Nice and tidy.' : tab === 'settlement' ? 'No Bachs payments are waiting to settle.' : 'No transactions in this view.'} action={finance && tab !== 'settlement' && <button className="btn" onClick={() => setImporting(true)}>Import a bank statement</button>} />
         ) : (
           <>
             <div className="table-wrap wide-table"><table className="t">
@@ -118,7 +118,7 @@ function Transactions() {
       {matching && <MatchModal txn={matching} onClose={() => setMatching(null)} onDone={() => { setMatching(null); refresh(); }} />}
       {importing && <ImportCsvModal onClose={() => setImporting(false)} onDone={refresh} />}
       {settle && (
-        <Modal title="Record Paystack settlement" onClose={() => setSettle(null)} footer={<><button className="btn" onClick={() => setSettle(null)}>Cancel</button>
+        <Modal title="Record Bachs payout" onClose={() => setSettle(null)} footer={<><button className="btn" onClick={() => setSettle(null)}>Cancel</button>
           <button className="btn primary" disabled={busy} onClick={async () => {
             setBusy(true); setErr(null);
             try { await post('/settlements', { transactionIds: rows.map((t) => t.id), date: settle.date, reference: settle.reference || undefined }); toast('Settlement recorded.'); setSettle(null); refresh(); } catch (e) { setErr((e as Error).message); }
@@ -126,7 +126,7 @@ function Transactions() {
           }}>Record settlement</button></>}>
           <div className="stack">
             {err && <div className="alert bad">{err}</div>}
-            <p>{rows.length} payment{rows.length === 1 ? '' : 's'} · net of fees <strong>{money(settleNet)}</strong>. Posts Dr 1100 operating account / Cr 1150 Paystack clearing and adds the landing line to the bank.</p>
+            <p>{rows.length} payment{rows.length === 1 ? '' : 's'} · net of fees <strong>{money(settleNet)}</strong>. Posts Dr 1100 operating account / Cr 1150 Bachs clearing and adds the landing line to the bank.</p>
             <div className="form-grid">
               <div className="field"><label htmlFor="s-d">Date received in bank</label><input id="s-d" type="date" className="input" value={settle.date} onChange={(e) => setSettle({ ...settle, date: e.target.value })} /></div>
               <div className="field"><label htmlFor="s-r">Bank reference</label><input id="s-r" className="input mono" value={settle.reference} onChange={(e) => setSettle({ ...settle, reference: e.target.value })} /></div>

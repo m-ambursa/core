@@ -5,14 +5,14 @@ import { AuditService } from '../core/audit.service';
 import { PrismaService } from '../core/prisma.service';
 import { SettingsService } from '../core/settings.service';
 import { balanceOf, isOpen } from '../common/invoice-utils';
-import { D, fmt, r2, toMinor } from '../common/money';
+import { D, fmt, r2 } from '../common/money';
 import { daysBetween, today } from '../common/dates';
 import { GatewayService } from './gateway.service';
-import { PaystackClient } from './paystack.client';
+import { BachsClient, collectionFromSession } from './bachs.client';
 
 @Injectable()
 export class PortalService {
-  constructor(private prisma: PrismaService, private settings: SettingsService, private paystack: PaystackClient, private gateway: GatewayService, private audit: AuditService) {}
+  constructor(private prisma: PrismaService, private settings: SettingsService, private bachs: BachsClient, private gateway: GatewayService, private audit: AuditService) {}
 
   private async load(token: string) {
     if (!token || token.length < 16 || token.length > 64) throw new NotFoundException('This payment link is not valid.');
@@ -70,9 +70,10 @@ export class PortalService {
       allowPartial: link.allowPartial,
       minPartAmount: inv.minPartAmount,
       methods: link.methods,
-      cardAvailable: this.paystack.configured() && inv.currency === 'NGN' && link.methods.includes('CARD'),
+      cardAvailable: this.bachs.configured() && inv.currency === 'NGN' && link.methods.includes('CARD'),
+      virtualAccountAvailable: this.bachs.configured() && inv.currency === 'NGN' && link.methods.includes('VIRTUAL_ACCOUNT'),
       prefillEmail: inv.client.contacts[0]?.email ?? inv.client.email ?? null,
-      virtualAccount: inv.client.dvaAccountNumber ? { accountNumber: inv.client.dvaAccountNumber, bankName: inv.client.dvaBankName, accountName: inv.client.dvaAccountName } : null,
+      virtualAccount: null,
       bankTransfer: { ...acct, narration: inv.number },
       expiresAt: link.expiresAt,
     };
@@ -104,64 +105,61 @@ export class PortalService {
   async card(token: string, body: { amount?: number; email?: string }) {
     const link = await this.payable(token);
     const inv = link.invoice;
-    if (inv.currency !== 'NGN' || !link.methods.includes('CARD')) throw new BadRequestException('Card payment is not available for this invoice. Use bank transfer.');
+    if (inv.currency !== 'NGN' || !link.methods.includes('CARD')) throw new BadRequestException('Online payment is not available for this invoice. Use bank transfer.');
     const amount = this.resolveAmount(link, body.amount);
     const email = inv.client.contacts[0]?.email || inv.client.email || body.email;
     if (!email) throw new BadRequestException('Enter the email address the receipt should go to.');
     const reference = `NCL-${inv.number.replace(/\D/g, '')}-${randomBytes(4).toString('hex')}`;
-    const init = await this.paystack.initializeCard({
-      email, amountMinor: toMinor(amount), currency: 'NGN', reference, callbackUrl: `${config.payPortalUrl}/${token}/complete`,
+    const checkout = await this.bachs.createCheckout({
+      amount: r2(amount).toFixed(2), currency: 'NGN', reference, email, name: inv.client.name,
+      // Bachs appends ?checkout_id=… to the success URL; the reference travels in the path's query too.
+      successUrl: `${config.payPortalUrl}/${token}/complete`, cancelUrl: `${config.payPortalUrl}/${token}`,
       metadata: { invoiceId: inv.id, invoiceNumber: inv.number, paymentLinkId: link.id },
     });
     await this.prisma.payment.create({
-      data: { invoiceId: inv.id, clientId: inv.clientId, amount, currency: 'NGN', method: 'CARD', provider: 'paystack', providerRef: reference, status: 'PENDING', metadata: { paymentLinkId: link.id, email } },
+      data: {
+        invoiceId: inv.id, clientId: inv.clientId, amount, currency: 'NGN', method: 'CARD', provider: 'bachs', providerRef: reference, status: 'PENDING',
+        metadata: { paymentLinkId: link.id, email, checkoutId: checkout.checkout_id, expiresAt: checkout.expires_at },
+      },
     });
-    return { authorizationUrl: init.authorization_url, reference };
+    return { authorizationUrl: checkout.checkout_url, checkoutUrl: checkout.checkout_url, reference, checkoutId: checkout.checkout_id };
   }
 
+  /**
+   * Bachs issues one permanent NGN account per business, not one per client. The client pays into it with
+   * the invoice number in the narration, and the deposit is matched to the invoice when it arrives.
+   */
   async virtualAccount(token: string) {
     const link = await this.payable(token);
     const inv = link.invoice;
     if (inv.currency !== 'NGN' || !link.methods.includes('VIRTUAL_ACCOUNT')) throw new BadRequestException('Virtual account payment is not available for this invoice.');
-    let client = inv.client;
-    if (!client.dvaAccountNumber) {
-      let code = client.paystackCustomerCode;
-      if (!code) {
-        const email = client.contacts[0]?.email || client.email;
-        if (!email) throw new BadRequestException(`We need a billing email for ${client.name} first. Email ${(await this.settings.get('org')).email}.`);
-        const c = await this.paystack.createCustomer({ email, first_name: client.name.slice(0, 50), last_name: 'Accounts', phone: client.phone ?? undefined });
-        code = c.customer_code;
-      }
-      const dva = await this.paystack.createDedicatedAccount(code);
-      client = await this.prisma.client.update({
-        where: { id: client.id },
-        data: { paystackCustomerCode: code, dvaAccountNumber: dva.account_number, dvaBankName: dva.bank.name, dvaAccountName: dva.account_name },
-        include: { contacts: { where: { isBilling: true }, take: 1 } },
-      });
-      await this.audit.log({ action: 'client.dva', entity: 'Client', entityId: client.id, summary: `Dedicated virtual account ${dva.account_number} (${dva.bank.name}) created for ${client.name}.` });
-    }
-    return { accountNumber: client.dvaAccountNumber, bankName: client.dvaBankName, accountName: client.dvaAccountName, amount: this.resolveAmount(link), currency: 'NGN' };
+    const va = await this.bachs.virtualAccount();
+    if (!va) throw new BadRequestException(`Transfer to our account is not available right now. Use bank transfer, or email ${(await this.settings.get('org')).email}.`);
+    return { accountNumber: va.account_number, bankName: va.bank_name, accountName: va.account_name, narration: inv.number, amount: this.resolveAmount(link), currency: 'NGN' };
   }
 
-  async verify(token: string, reference: string) {
+  async verify(token: string, q: { reference?: string; checkoutId?: string }) {
     const link = await this.load(token);
-    const intent = await this.prisma.payment.findUnique({ where: { providerRef: reference } });
+    const intent = q.reference
+      ? await this.prisma.payment.findUnique({ where: { providerRef: q.reference } })
+      : await this.prisma.payment.findFirst({ where: { invoiceId: link.invoiceId, provider: 'bachs', metadata: { path: ['checkoutId'], equals: q.checkoutId } } });
     if (!intent || intent.invoiceId !== link.invoiceId) throw new NotFoundException('We could not find that payment reference for this invoice.');
     if (intent.status === 'SUCCESSFUL') return this.result(link.invoiceId, intent.id);
     if (intent.status === 'FAILED') return { status: 'failed', reason: ((intent.metadata as Record<string, unknown>)?.gatewayResponse as string) ?? 'The payment was declined.' };
-    if (!this.paystack.configured()) return { status: 'pending' };
-    const charge = await this.paystack.verify(reference);
-    if (charge.status === 'success') {
-      const r = await this.gateway.bookPaystackCharge(charge);
+    const checkoutId = (intent.metadata as Record<string, unknown> | null)?.checkoutId as string | undefined;
+    if (!this.bachs.configured() || !checkoutId) return { status: 'pending' };
+    const c = collectionFromSession(await this.bachs.getCheckout(checkoutId));
+    if (c.reference !== intent.providerRef) return { status: 'pending' };
+    if (c.outcome === 'succeeded') {
+      const r = await this.gateway.bookCollection(c);
       if (r.status === 'review') return { status: 'review' };
-      const p = await this.prisma.payment.findUnique({ where: { providerRef: reference } });
-      return this.result(link.invoiceId, p?.id);
+      return this.result(link.invoiceId, intent.id);
     }
-    if (['failed', 'abandoned', 'reversed'].includes(charge.status)) {
-      const r = await this.gateway.bookPaystackCharge(charge);
+    if (c.outcome === 'failed') {
+      const r = await this.gateway.bookCollection(c, { final: true });
       return { status: 'failed', reason: r.status === 'failed' ? r.reason : 'The payment was not completed.' };
     }
-    return { status: 'pending' };
+    return { status: 'pending', reference: intent.providerRef };
   }
 
   private async result(invoiceId: string, paymentId?: string) {

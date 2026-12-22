@@ -23,7 +23,7 @@ export function makeContext(base) {
   const env = { ...envFile(), ...process.env };
   const ctx = {
     base: base.replace(/\/$/, ''),
-    secret: env.PAYSTACK_SECRET_KEY,
+    secret: env.BACHS_WEBHOOK_SECRET,
     founder: { email: env.SEED_FOUNDER_EMAIL ?? 'founder@example.com', password: env.SEED_FOUNDER_PASSWORD },
     cookies: {},
     state: {},
@@ -133,15 +133,27 @@ export const steps = [
     assert(!('journalEntryId' in view) && !('issuedById' in view), 'portal hides internal fields');
   }],
 
-  ['Webhook: bad signature → 401; signed charge.success → PAID; replay → duplicate', async (ctx) => {
-    assert(ctx.secret, 'PAYSTACK_SECRET_KEY must be set to sign test webhooks');
+  ['Webhook: bad or stale signature → 400; signed collection.succeeded → PAID; replay → duplicate', async (ctx) => {
+    assert(ctx.secret, 'BACHS_WEBHOOK_SECRET must be set to sign test webhooks');
     const inv = ctx.state.invoice;
     const reference = `NCL-${inv.number.replace(/\D/g, '')}-acc${Date.now().toString(16).slice(-5)}`;
-    const body = JSON.stringify({ event: 'charge.success', data: { reference, status: 'success', amount: 805562000, fees: 200000, currency: 'NGN', channel: 'card', paid_at: new Date().toISOString(), gateway_response: 'Approved', customer: { email: 'ap@acceptance.example' }, authorization: { last4: '4081', card_type: 'visa' }, metadata: { invoiceId: inv.id, invoiceNumber: inv.number } } });
-    const bad = await ctx.req(null, 'POST', '/webhooks/paystack', undefined, { raw: body, headers: { 'content-type': 'application/json', 'x-paystack-signature': 'f'.repeat(128) } });
-    eq(bad.status, 401, 'bad signature');
-    const sig = createHmac('sha512', ctx.secret).update(body).digest('hex');
-    const good = await ctx.req(null, 'POST', '/webhooks/paystack', undefined, { raw: body, headers: { 'content-type': 'application/json', 'x-paystack-signature': sig } });
+    const body = JSON.stringify({
+      id: `evt_acc_${Date.now()}`, type: 'collection.succeeded', created_at: new Date().toISOString(), organization_id: 'acct_acceptance',
+      data: {
+        charge_id: 'ch_acceptance', checkout_id: 'chk_acceptance', reference, status: 'SUCCEEDED', amount: '8055620.00', currency: 'NGN',
+        settlement_amount: '8053620.00', settlement_currency: 'NGN', processing_fee: '2000.00', processing_fee_currency: 'NGN', fee_bearer: 'merchant',
+        customer: { id: null, email: 'ap@acceptance.example', name: null }, payment_method: 'NGN_CARD',
+        payment_method_details: { type: 'card', card: { brand: 'visa', last4: '4081' } }, metadata: { invoiceId: inv.id, invoiceNumber: inv.number },
+      },
+    });
+    const post = (headers) => ctx.req(null, 'POST', '/webhooks/bachs', undefined, { raw: body, headers: { 'content-type': 'application/json', ...headers } });
+    const now = Math.floor(Date.now() / 1000);
+    const sign = (t) => createHmac('sha256', ctx.secret).update(`${t}.${body}`).digest('hex');
+    eq((await post({ 'x-bachs-signature-v2': `t=${now},v1=${'f'.repeat(64)}` })).status, 400, 'bad signature');
+    eq((await post({ 'x-bachs-signature-v2': `t=${now - 3600},v1=${sign(now - 3600)}` })).status, 400, 'stale timestamp');
+    eq((await post({})).status, 400, 'missing signature');
+    // During a secret rotation Bachs sends two v1 values; any match is enough.
+    const good = await post({ 'x-bachs-signature-v2': `t=${now},v1=${'0'.repeat(64)},v1=${sign(now)}` });
     eq(good.status, 200, `signed webhook (${JSON.stringify(good.data)})`);
     eq(good.data.result?.status, 'booked', 'booking result');
     const after = await ctx.ok('F', 'GET', `/invoices/${inv.id}`);
@@ -149,11 +161,13 @@ export const steps = [
     eq(money(after.balance), '0.00', 'balance');
     const pay = after.payments.find((p) => p.providerRef === reference);
     assert(pay?.receiptNumber?.startsWith('RCT-'), 'receipt issued');
+    eq(money(pay.fee), '2000.00', 'fee recorded');
     ctx.state.paymentId = pay.id;
     const view = await ctx.ok(null, 'GET', `/public/pay/${ctx.state.token}`);
     eq(view.state, 'paid', 'portal shows paid');
     const txnsBefore = (await ctx.ok('F', 'GET', `/transactions?search=${reference}`)).length;
-    const replay = await ctx.req(null, 'POST', '/webhooks/paystack', undefined, { raw: body, headers: { 'content-type': 'application/json', 'x-paystack-signature': sig } });
+    // A redelivery of the same event id, signed with the older single-signature headers.
+    const replay = await post({ 'x-bachs-timestamp': String(now), 'x-bachs-signature': sign(now) });
     eq(replay.status, 200, 'replay status');
     eq(replay.data.duplicate, true, 'replay duplicate');
     const again = await ctx.ok('F', 'GET', `/invoices/${inv.id}`);
@@ -196,7 +210,30 @@ export const steps = [
     eq(after.unmatchedCount, 0, 'unmatched lines remaining');
   }],
 
-  ['Paystack settlement moves the net amount from 1150 to 1100', async (ctx) => {
+  ['Virtual account deposit naming an invoice in the narration is applied to it', async (ctx) => {
+    const open = await ctx.ok('F', 'GET', '/invoices?status=OPEN');
+    const target = (Array.isArray(open) ? open : open.rows ?? []).find((i) => i.currency === 'NGN' && Number(i.balance) > 1000);
+    assert(target, 'an open NGN invoice');
+    const before = Number(target.amountPaid);
+    const now = Math.floor(Date.now() / 1000);
+    const body = JSON.stringify({
+      id: `evt_va_${Date.now()}`, type: 'collection.succeeded', created_at: new Date().toISOString(),
+      data: {
+        charge_id: `ch_va_${Date.now()}`, checkout_id: null, reference: null, status: 'SUCCEEDED', amount: '1000.00', currency: 'NGN', fee_bearer: 'merchant', processing_fee: '10.00',
+        customer: { id: null }, payment_method_details: { type: 'bank_transfer', bank_transfer: { sender_name: 'ACCEPTANCE PAYER', sender_bank: 'Test Bank', narration: `Payment for ${target.number.toLowerCase()}`, virtual_account: { id: 'va_acc', type: 'fixed' } } }, metadata: {},
+      },
+    });
+    const sig = createHmac('sha256', ctx.secret).update(`${now}.${body}`).digest('hex');
+    const res = await ctx.req(null, 'POST', '/webhooks/bachs', undefined, { raw: body, headers: { 'content-type': 'application/json', 'x-bachs-signature-v2': `t=${now},v1=${sig}` } });
+    eq(res.status, 200, `va webhook (${JSON.stringify(res.data)})`);
+    eq(res.data.result?.status, 'booked', 'va booking');
+    const after = await ctx.ok('F', 'GET', `/invoices/${target.id}`);
+    eq(money(Number(after.amountPaid) - before), '1000.00', 'amount applied');
+    const p = after.payments.find((x) => x.id === res.data.result.paymentId);
+    eq(p?.method, 'VIRTUAL_ACCOUNT', 'payment method');
+  }],
+
+  ['Bachs payout settlement moves the net amount from 1150 to 1100', async (ctx) => {
     const awaiting = await ctx.ok('F', 'GET', '/transactions?view=settlement');
     assert(awaiting.length > 0, 'transactions awaiting settlement');
     const net = awaiting.reduce((s, t) => s + Number(t.amount) - Number(t.fee), 0);

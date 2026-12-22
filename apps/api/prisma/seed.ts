@@ -12,7 +12,7 @@ const ACCOUNTS: [string, string, AccountType, boolean?][] = [
   ['1110', 'Payroll account', 'ASSET'],
   ['1120', 'USD domiciliary', 'ASSET'],
   ['1130', 'GBP domiciliary', 'ASSET'],
-  ['1150', 'Paystack clearing', 'ASSET'],
+  ['1150', 'Bachs clearing', 'ASSET'],
   ['1160', 'Flutterwave clearing', 'ASSET'],
   ['1190', 'Unreconciled receipts (suspense)', 'ASSET'],
   ['1200', 'Accounts receivable (control)', 'ASSET', true],

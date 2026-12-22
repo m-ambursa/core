@@ -20,7 +20,7 @@ import { InvoicesService } from './invoices/invoices.service';
 import { LedgerController } from './ledger/ledger.controller';
 import { GatewayService } from './payments/gateway.service';
 import { PaymentsController, PortalController, SettlementsController, WebhooksController } from './payments/payments.controllers';
-import { PaystackClient } from './payments/paystack.client';
+import { BachsClient } from './payments/bachs.client';
 import { PortalService } from './payments/portal.service';
 import { PdfService } from './pdf/pdf.service';
 import { ProjectsController } from './projects/projects.controller';
@@ -59,7 +59,7 @@ class HealthController {
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     AuthService, ClientsService, ProjectsService, ApprovalsService, InvoicesService, QuotationsService, PdfService,
-    PaystackClient, GatewayService, PortalService, TransactionsService, ExpensesService, ReportsService,
+    BachsClient, GatewayService, PortalService, TransactionsService, ExpensesService, ReportsService,
   ],
 })
 export class AppModule {}

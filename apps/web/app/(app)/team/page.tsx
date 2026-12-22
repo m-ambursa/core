@@ -16,7 +16,7 @@ const ROLES: Role[] = ['FOUNDER', 'PARTNER', 'FINANCE_ADMIN', 'STAFF'];
 const MATRIX: [string, boolean[]][] = [
   ['See dashboard, clients, invoices and reports', [true, true, true, false]],
   ['Create quotations, invoices and payment links', [true, true, true, false]],
-  ['Record payments, match bank lines, settle Paystack', [true, false, true, false]],
+  ['Record payments, match bank lines, settle Bachs payouts', [true, false, true, false]],
   ['Approve expenses up to the threshold', [true, false, true, false]],
   ['Approve expenses above the threshold and discounts', [true, false, false, false]],
   ['Post and reverse manual journals', [true, false, true, false]],

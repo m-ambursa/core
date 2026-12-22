@@ -80,7 +80,7 @@ enum TxnDirection {
 }
 
 enum TxnSource {
-  PAYSTACK
+  BACHS
   FLUTTERWAVE
   BANK
   MANUAL
@@ -176,10 +176,6 @@ model Client {
   currency             Currency    @default(NGN)
   paymentTermsDays     Int         @default(14)
   vatApplicable        Boolean     @default(true)
-  paystackCustomerCode String?     @unique
-  dvaAccountNumber     String?
-  dvaBankName          String?
-  dvaAccountName       String?
   archived             Boolean     @default(false)
   createdAt            DateTime    @default(now())
   updatedAt            DateTime    @updatedAt

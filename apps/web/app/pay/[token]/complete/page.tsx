@@ -12,7 +12,10 @@ const MAX_TRIES = 15; // 15 × 4 s ≈ 1 minute
 
 function Complete({ token }: { token: string }) {
   const sp = useSearchParams();
-  const reference = sp.get('reference') ?? sp.get('trxref');
+  // Bachs returns here with ?checkout_id=…; older links may carry ?reference=….
+  const checkoutId = sp.get('checkout_id');
+  const reference = (sp.get('reference') ?? '').split('?')[0] || null;
+  const lookup = reference ?? checkoutId;
   const [r, setR] = useState<any>(null);
   const [tries, setTries] = useState(0);
   const [email, setEmail] = useState<string | undefined>();
@@ -22,11 +25,11 @@ function Complete({ token }: { token: string }) {
     api<any>(`/public/pay/${encodeURIComponent(token)}`, { noRedirect: true }).then((v) => setEmail(v.billingEmail)).catch(() => undefined);
   }, [token]);
   useEffect(() => {
-    if (!reference) return;
+    if (!lookup) return;
     let cancelled = false;
     const check = async (i: number) => {
       try {
-        const res = await api<any>(`/public/pay/${encodeURIComponent(token)}/verify?reference=${encodeURIComponent(reference)}`, { noRedirect: true });
+        const res = await api<any>(`/public/pay/${encodeURIComponent(token)}/verify?${reference ? `reference=${encodeURIComponent(reference)}` : `checkout_id=${encodeURIComponent(checkoutId!)}`}`, { noRedirect: true });
         if (cancelled) return;
         setR(res);
         setTries(i + 1);
@@ -37,12 +40,12 @@ function Complete({ token }: { token: string }) {
     };
     check(0);
     return () => { cancelled = true; if (timer.current) clearTimeout(timer.current); };
-  }, [token, reference]);
+  }, [token, reference, checkoutId, lookup]);
 
   const back = <Link className="btn" href={`/pay/${token}`}>Back to the invoice</Link>;
   let body;
-  if (!reference) body = <StateCard icon="alert" tone="warn" title="We could not find your payment reference">If you completed a payment, it will still be recorded. {back}</StateCard>;
-  else if (!r || (r.status === 'pending' && tries < MAX_TRIES)) body = <StateCard icon="card" title="Confirming your payment…">This usually takes a few seconds. Please keep this page open.<div className="mt16 small mono">{reference}</div><div className="bar mt16" aria-hidden style={{ height: 4 }}><span style={{ width: `${Math.min(100, (tries / MAX_TRIES) * 100)}%` }} /></div></StateCard>;
+  if (!lookup) body = <StateCard icon="alert" tone="warn" title="We could not find your payment reference">If you completed a payment, it will still be recorded. {back}</StateCard>;
+  else if (!r || (r.status === 'pending' && tries < MAX_TRIES)) body = <StateCard icon="card" title="Confirming your payment…">This usually takes a few seconds. Please keep this page open.<div className="mt16 small mono">{reference ?? checkoutId}</div><div className="bar mt16" aria-hidden style={{ height: 4 }}><span style={{ width: `${Math.min(100, (tries / MAX_TRIES) * 100)}%` }} /></div></StateCard>;
   else if (r.status === 'success') {
     const rc = r.receipt;
     body = (
@@ -51,7 +54,7 @@ function Complete({ token }: { token: string }) {
         <dl className="kv mt16" style={{ textAlign: 'left' }}>
           <dt>Receipt</dt><dd className="mono">{rc.receiptNumber}</dd>
           <dt>Paid</dt><dd>{dateTime(rc.paidAt)}</dd>
-          <dt>Method</dt><dd>{rc.method === 'CARD' ? `Card${rc.last4 ? ` ending ${rc.last4}` : ''}` : 'Bank transfer'}</dd>
+          <dt>Method</dt><dd>{rc.method === 'CARD' ? `Card${rc.last4 ? ` ending ${rc.last4}` : ''}` : rc.method === 'OTHER' ? 'Online payment' : 'Bank transfer'}</dd>
           <dt>Reference</dt><dd className="mono small">{rc.reference}</dd>
           {n(rc.remainingBalance) > 0 && <><dt>Remaining</dt><dd>{money(rc.remainingBalance, rc.currency)}</dd></>}
         </dl>
