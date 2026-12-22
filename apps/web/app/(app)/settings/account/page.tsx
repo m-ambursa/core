@@ -1,5 +1,6 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
+import { PasswordInput } from '@/components/PasswordInput';
 import { Suspense, useState } from 'react';
 import { post } from '@/lib/api';
 import { dateTime } from '@/lib/format';
@@ -74,9 +75,9 @@ function Account() {
         <Card title="Password">
           <div className="form-grid">
             {pwErr && <div className="alert bad full">{pwErr}</div>}
-            <div className="field full"><label htmlFor="pw-c">Current password</label><input id="pw-c" type="password" autoComplete="current-password" className="input" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} /></div>
-            <div className="field"><label htmlFor="pw-n">New password</label><input id="pw-n" type="password" autoComplete="new-password" className="input" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} /><span className="hint">At least 10 characters</span></div>
-            <div className="field"><label htmlFor="pw-r">Repeat new password</label><input id="pw-r" type="password" autoComplete="new-password" className="input" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></div>
+            <div className="field full"><label htmlFor="pw-c">Current password</label><PasswordInput id="pw-c" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} /></div>
+            <div className="field"><label htmlFor="pw-n">New password</label><PasswordInput id="pw-n" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} /><span className="hint">At least 10 characters</span></div>
+            <div className="field"><label htmlFor="pw-r">Repeat new password</label><PasswordInput id="pw-r" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></div>
           </div>
           <div className="mt16"><button className="btn primary" disabled={busy || !pw.currentPassword} onClick={changePw}>Change password</button></div>
           <p className="small muted mt12">Last sign-in {user.lastLoginAt ? dateTime(user.lastLoginAt) : '—'}. Sessions last 8 hours.</p>

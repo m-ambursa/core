@@ -4,13 +4,15 @@ import { usePathname } from 'next/navigation';
 import { useUser } from '@/lib/user';
 import { isFinance, isManagement } from '@/lib/roles';
 import { Icon } from './Icon';
-import { Logo } from './Logo';
+import { Emblem, Logo } from './Logo';
+import { useNav } from '@/lib/nav';
 
 type Item = { href: string; label: string; icon: string; badge?: number; show?: boolean };
 
 export function Sidebar() {
   const path = usePathname();
   const { user, badges } = useUser();
+  const { collapsed, mobileOpen, closeMobile } = useNav();
   const m = isManagement(user.role);
   const groups: { title: string; items: Item[] }[] = [
     { title: 'Overview', items: [{ href: '/dashboard', label: 'Dashboard', icon: 'dashboard', show: m }] },
@@ -35,10 +37,12 @@ export function Sidebar() {
     ] },
   ];
   return (
-    <aside className="sidebar" aria-label="Main navigation">
+    <aside id="sidebar" className="sidebar" aria-label="Main navigation" data-open={mobileOpen || undefined}>
       <div className="sidebar-brand">
-        <Link href={m ? '/dashboard' : '/projects'} aria-label="NexCove Ledger home"><Logo variant="light" size={18} /></Link>
+        <Link href={m ? '/dashboard' : '/projects'} aria-label="NexCove Ledger home" className="brand-full"><Logo variant="light" size={18} /></Link>
+        <Link href={m ? '/dashboard' : '/projects'} aria-label="NexCove Ledger home" className="brand-mark"><Emblem size={18} color="#FFFFFF" /></Link>
         <span className="word">LEDGER</span>
+        <button type="button" className="sidebar-close" onClick={closeMobile} aria-label="Close menu"><Icon name="x" /></button>
       </div>
       <nav className="nav">
         {groups.map((g) => {
@@ -50,9 +54,9 @@ export function Sidebar() {
               {items.map((i) => {
                 const active = path === i.href || (path.startsWith(i.href + '/') && !(i.href === '/accounting' && false));
                 return (
-                  <Link key={i.href} href={i.href} aria-current={active ? 'page' : undefined}>
+                  <Link key={i.href} href={i.href} aria-current={active ? 'page' : undefined} title={collapsed ? i.label : undefined} aria-label={collapsed ? (i.badge ? `${i.label}, ${i.badge} need attention` : i.label) : undefined}>
                     <Icon name={i.icon} />
-                    <span>{i.label}</span>
+                    <span className="nav-label">{i.label}</span>
                     {!!i.badge && <span className="badge" aria-label={`${i.badge} need attention`}>{i.badge}</span>}
                   </Link>
                 );
@@ -61,7 +65,7 @@ export function Sidebar() {
           );
         })}
       </nav>
-      <div className="sidebar-foot">Reporting currency NGN · ₦</div>
+      <div className="sidebar-foot"><span className="nav-label">Reporting currency NGN · ₦</span></div>
     </aside>
   );
 }

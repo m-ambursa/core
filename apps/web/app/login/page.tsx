@@ -3,6 +3,7 @@ import { FormEvent, Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { Logo } from '@/components/Logo';
+import { PasswordInput } from '@/components/PasswordInput';
 
 function LoginArt() {
   // Monochrome isometric ledger blocks.
@@ -53,19 +54,19 @@ function LoginForm() {
 
   return (
     <form onSubmit={submit} noValidate>
-      <div>
+      <div className="head">
         <div className="eyebrow">01 — Sign in</div>
-        <h1 style={{ marginTop: 8 }}>NexCove Ledger</h1>
-        <p className="muted mt8">Use your NexCove work account.</p>
+        <h1 style={{ marginTop: 10 }}>NexCove Ledger</h1>
+        <p className="muted mt8">Sign in with your NexCove work account.</p>
       </div>
       {error && <div className="alert bad" role="alert">{error}</div>}
       <div className="field">
         <label htmlFor="email">Email</label>
-        <input id="email" className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input id="email" className="input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@nexcove.ng" />
       </div>
       <div className="field">
         <label htmlFor="password">Password</label>
-        <input id="password" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
       {needTotp && (
         <div className="field">
@@ -75,7 +76,7 @@ function LoginForm() {
         </div>
       )}
       <button className="btn primary lg block" disabled={busy || !email || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
-      <p className="muted small">Forgotten your password? Ask the Founder to reset it from Team &amp; Permissions.</p>
+      <p className="muted small help">Forgotten your password? Ask the Founder to reset it from Team &amp; Permissions.</p>
     </form>
   );
 }
@@ -86,10 +87,10 @@ export default function LoginPage() {
       <section className="login-art">
         <Logo variant="light" size={22} />
         <div>
-          <LoginArt />
+          <div className="art"><LoginArt /></div>
           <h1 className="mt24">Every naira accounted for.</h1>
         </div>
-        <p className="eyebrow" style={{ color: 'var(--titanium)' }}>Internal system · access is logged</p>
+        <p className="eyebrow foot" style={{ color: 'var(--titanium)' }}>Internal system · access is logged</p>
       </section>
       <section className="login-form">
         <Suspense fallback={null}><LoginForm /></Suspense>

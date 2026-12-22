@@ -4,6 +4,7 @@ import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { ApiError, get } from '@/lib/api';
 import { isManagement } from '@/lib/roles';
 import { Badges, Me, UserCtx } from '@/lib/user';
+import { NAV_DRAWER_QUERY, NAV_STORAGE_KEY, NavCtx } from '@/lib/nav';
 import { Sidebar } from '@/components/Sidebar';
 import { ToastProvider } from '@/components/Toast';
 import { ErrorBox } from '@/components/ui';
@@ -17,6 +18,28 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const path = usePathname();
   const router = useRouter();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Restore the desktop rail choice after mount (localStorage is not available during prerender).
+  useEffect(() => { try { setCollapsed(localStorage.getItem(NAV_STORAGE_KEY) === '1'); } catch { /* private mode */ } }, []);
+  // A link tap in the drawer navigates; close it so the page is visible.
+  useEffect(() => { setMobileOpen(false); }, [path]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileOpen(false); };
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [mobileOpen]);
+  const toggle = useCallback(() => {
+    if (window.matchMedia(NAV_DRAWER_QUERY).matches) { setMobileOpen((o) => !o); return; }
+    setCollapsed((c) => {
+      try { localStorage.setItem(NAV_STORAGE_KEY, c ? '0' : '1'); } catch { /* private mode */ }
+      return !c;
+    });
+  }, []);
+  const closeMobile = useCallback(() => setMobileOpen(false), []);
 
   const load = useCallback(() => {
     setError(null);
@@ -42,13 +65,16 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   }
   return (
     <UserCtx.Provider value={{ user: me.user, mustEnrolTotp: me.mustEnrolTotp, badges, refreshBadges }}>
-      <ToastProvider>
-        <a href="#main" className="sr-only">Skip to content</a>
-        <div className="shell">
-          <Sidebar />
-          <div className="main">{children}</div>
-        </div>
-      </ToastProvider>
+      <NavCtx.Provider value={{ collapsed, mobileOpen, toggle, closeMobile }}>
+        <ToastProvider>
+          <a href="#main" className="sr-only">Skip to content</a>
+          <div className={`shell${collapsed ? ' collapsed' : ''}${mobileOpen ? ' nav-open' : ''}`}>
+            <Sidebar />
+            {mobileOpen && <div className="nav-scrim" onClick={closeMobile} aria-hidden />}
+            <div className="main">{children}</div>
+          </div>
+        </ToastProvider>
+      </NavCtx.Provider>
     </UserCtx.Provider>
   );
 }

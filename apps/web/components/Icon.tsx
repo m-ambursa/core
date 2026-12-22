@@ -31,6 +31,9 @@ const P: Record<string, string> = {
   card: 'M1.5 3.5h13v9h-13zM1.5 6.5h13M4 10h2',
   bank: 'M2 6l6-3.5L14 6M3 6v6M6.3 6v6M9.7 6v6M13 6v6M2 13.5h12',
   menu: 'M2 4h12M2 8h12M2 12h12',
+  eye: 'M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  eyeOff: 'M2 2l12 12M6.6 6.6a2 2 0 0 0 2.8 2.8M4.2 4.7C2.5 5.9 1.5 8 1.5 8S4 12.5 8 12.5c1.3 0 2.4-.4 3.4-1M7 3.6c.3 0 .7-.1 1-.1 4 0 6.5 4.5 6.5 4.5s-.6 1.1-1.7 2.3',
+  panel: 'M2 2.5h12v11H2zM6 2.5v11',
 };
 
 export function Icon({ name, size = 16, title }: { name: keyof typeof P | string; size?: number; title?: string }) {

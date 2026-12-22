@@ -6,6 +6,7 @@ import { post } from '@/lib/api';
 import { initials } from '@/lib/format';
 import { ROLE_LABEL, isManagement } from '@/lib/roles';
 import { useUser } from '@/lib/user';
+import { useNav } from '@/lib/nav';
 import { Icon } from './Icon';
 
 export type Crumb = { label: string; href?: string };
@@ -22,6 +23,7 @@ export function searchTarget(q: string) {
 
 export function Topbar({ crumbs }: { crumbs: Crumb[] }) {
   const { user, badges } = useUser();
+  const nav = useNav();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -46,6 +48,14 @@ export function Topbar({ crumbs }: { crumbs: Crumb[] }) {
 
   return (
     <header className="topbar">
+      <button type="button" className="icon-btn nav-toggle" onClick={nav.toggle} aria-controls="sidebar"
+        aria-label={nav.mobileOpen ? 'Close menu' : 'Open menu'} aria-expanded={nav.mobileOpen}>
+        <Icon name={nav.mobileOpen ? 'x' : 'menu'} />
+      </button>
+      <button type="button" className="icon-btn rail-toggle-top" onClick={nav.toggle} aria-controls="sidebar"
+        aria-label={nav.collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={nav.collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!nav.collapsed}>
+        <Icon name="panel" />
+      </button>
       <nav className="crumbs" aria-label="Breadcrumb">
         {crumbs.map((c, i) => (
           <Fragment key={i}>
