@@ -2,6 +2,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { ApiError, get } from '@/lib/api';
+import { startAmounts } from '@/lib/amounts';
 import { isManagement } from '@/lib/roles';
 import { Badges, Me, UserCtx } from '@/lib/user';
 import { NAV_DRAWER_QUERY, NAV_STORAGE_KEY, NavCtx } from '@/lib/nav';
@@ -50,6 +51,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   }, []);
   const refreshBadges = useCallback(() => { get<Badges>('/badges').then(setBadges).catch(() => undefined); }, []);
 
+  useEffect(startAmounts, []);
   useEffect(load, [load]);
   useEffect(() => { if (me) refreshBadges(); }, [me, path, refreshBadges]);
   useEffect(() => {

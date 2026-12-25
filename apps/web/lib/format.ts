@@ -1,3 +1,5 @@
+import { amountsHidden, MASK } from './amounts';
+
 export type Num = number | string | null | undefined;
 
 const SYMBOL: Record<string, string> = { NGN: '₦', USD: '$', GBP: '£', EUR: '€' };
@@ -10,6 +12,7 @@ export function money(v: Num, currency = 'NGN', opts: { dp?: number; sign?: bool
   const dp = opts.dp ?? 2;
   const body = Math.abs(x).toLocaleString('en-GB', { minimumFractionDigits: dp, maximumFractionDigits: dp });
   const sym = SYMBOL[currency] ?? `${currency} `;
+  if (amountsHidden()) return `${sym}${MASK}`;
   if (x < 0) return `−${sym}${body}`;
   if (opts.sign && x > 0) return `+${sym}${body}`;
   return `${sym}${body}`;
@@ -20,6 +23,7 @@ export function compact(v: Num, currency = 'NGN') {
   const x = n(v);
   const a = Math.abs(x);
   const sym = SYMBOL[currency] ?? `${currency} `;
+  if (amountsHidden()) return `${sym}${MASK}`;
   const s = a >= 1e9 ? `${(a / 1e9).toFixed(1)}B` : a >= 1e6 ? `${(a / 1e6).toFixed(1)}M` : a >= 1e3 ? `${(a / 1e3).toFixed(1)}K` : a.toFixed(0);
   return `${x < 0 ? '−' : ''}${sym}${s}`;
 }

@@ -4,9 +4,11 @@ import { useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
 import { post } from '@/lib/api';
 import { compact, date, money, n, pct } from '@/lib/format';
+import { amountsHidden, MASK, useAmountsHidden, veil } from '@/lib/amounts';
 import { useApi } from '@/lib/hooks';
 import { isFounder } from '@/lib/roles';
 import { useUser } from '@/lib/user';
+import { ShowFirst } from '@/components/Amounts';
 import { Icon } from '@/components/Icon';
 import { Confirm, Drawer, Modal } from '@/components/Modal';
 import { Page } from '@/components/Page';
@@ -16,7 +18,7 @@ import type { AgentsData, Block, Decision, Lead, MoneyData, NotifyData, Overview
 
 const STAGES = ['Researched', 'Contacted', 'Qualified', 'Consultation', 'Proposal', 'Won', 'Lost or later'];
 const MISSING = <span className="cc-missing">MISSING</span>;
-const or = (v: ReactNode) => (v === null || v === undefined || v === '' ? MISSING : v);
+const or = (v: ReactNode) => (v === null || v === undefined || v === '' ? MISSING : veil(v));
 const clock = (v: string | null) => (v ? new Date(v).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lagos' }) : '');
 const when = (v: string | null) => (!v ? null : v.length === 10 ? date(v) : `${date(new Date(v).toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' }))}, ${clock(v)}`);
 const day = (d: string, today: string) => {
@@ -111,7 +113,7 @@ export default function CommandCentre() {
   );
 }
 
-const amount = (d: Decision) => (d.amount === null ? null : d.currency ? money(d.amount, d.currency) : `${d.amount.toLocaleString('en-GB')} (currency MISSING)`);
+const amount = (d: Decision) => (d.amount === null ? null : d.currency ? money(d.amount, d.currency) : `${amountsHidden() ? MASK : d.amount.toLocaleString('en-GB')} (currency MISSING)`);
 
 function Decisions({ rows, today, open }: { rows: Decision[]; today: string; open: (d: Decision) => void }) {
   if (!rows.length) return <None>Nothing is waiting for you.</None>;
@@ -135,6 +137,9 @@ function DecisionDrawer({ d, today, close, done }: { d: Decision; today: string;
   const [err, setErr] = useState<string | null>(null);
   const [sure, setSure] = useState<'Approved' | 'Declined' | 'Changes requested' | null>(null);
   const blocked = d.expired ? 'This request has expired, which means no. The agent must ask again.' : d.missing.length ? `It cannot be approved yet. Missing: ${d.missing.join(', ')}.` : null;
+  const hidden = useAmountsHidden();
+  // Never approve an amount you cannot see.
+  const blind = hidden && (d.amount !== null || [d.action, d.reason, d.evidence, d.risk, d.recommendation, d.ifDeclined].some((x) => veil(x) !== x));
   const send = async () => {
     setBusy(true); setErr(null);
     try {
@@ -150,14 +155,15 @@ function DecisionDrawer({ d, today, close, done }: { d: Decision; today: string;
   ];
   return (
     <Drawer title="Decision" onClose={close} footer={sure ? (
-      <><span className="grow">{sure === 'Approved' ? 'Approve exactly this?' : sure === 'Declined' ? 'Decline this?' : 'Send it back for changes?'}</span><button className="btn" onClick={() => setSure(null)} disabled={busy}>Back</button><button className="btn primary" onClick={send} disabled={busy}>{busy ? 'Saving…' : 'Yes, confirm'}</button></>
+      <><span className="grow">{sure === 'Approved' ? 'Approve exactly this?' : sure === 'Declined' ? 'Decline this?' : 'Send it back for changes?'}</span><button className="btn" onClick={() => setSure(null)} disabled={busy}>Back</button><button className="btn primary" onClick={send} disabled={busy || (blind && sure === 'Approved')}>{busy ? 'Saving…' : 'Yes, confirm'}</button></>
     ) : (
-      <><button className="btn ghost" onClick={() => setSure('Changes requested')}>Ask for changes</button><button className="btn" onClick={() => setSure('Declined')}>Decline</button><button className="btn primary" disabled={!!blocked} onClick={() => setSure('Approved')}>Approve</button></>
+      <><button className="btn ghost" onClick={() => setSure('Changes requested')}>Ask for changes</button><button className="btn" onClick={() => setSure('Declined')}>Decline</button><button className="btn primary" disabled={!!blocked || blind} onClick={() => setSure('Approved')}>Approve</button></>
     )}>
       <div className="stack">
         <h3 className="cc-title">{or(d.action)}</h3>
         {err && <ErrorBox message={err} />}
         {blocked && <div className="cc-strip" style={{ margin: 0 }}><Icon name="alert" /><div>{blocked}</div></div>}
+        {blind && !blocked && <ShowFirst />}
         <dl className="cc-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{or(v)}</dd></div>)}</dl>
         <p className="muted small">Approving records your decision. It does not send, pay or publish anything.</p>
       </div>
@@ -209,7 +215,7 @@ function Money({ d }: { d: MoneyData }) {
       <dl className="cc-money">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <ul className="cc-notes">
         <li>{age === null ? 'Ledger has no entries yet.' : age > 7 ? <strong>The last Ledger entry was {age} days ago, so these figures may be out of date.</strong> : `Last Ledger entry: ${when(d.latestLedgerEntry)}`}</li>
-        {d.warnings.filter((w) => !w.includes('sample data')).map((w) => <li key={w}>{w}</li>)}
+        {d.warnings.filter((w) => !w.includes('sample data')).map((w) => <li key={w}>{veil(w)}</li>)}
       </ul>
       {d.overdue.invoices.length > 0 && <><div className="label mt16">Overdue</div><ul className="cc-list flush">{d.overdue.invoices.slice(0, 5).map((i) => (
         <li key={i.number}><Link className="cc-row" href={`/invoices?search=${encodeURIComponent(i.number)}`}><span className="grow"><strong>{i.client}</strong><span className="cc-meta">{i.number} · {i.daysOverdue} days late</span></span><span className="num">{money(i.balance, i.currency)}</span></Link></li>
@@ -227,7 +233,7 @@ function Agents({ d }: { d: AgentsData }) {
       </div>
       {!d.runs.length ? <None>No agent has run yet.</None> : (
         <ul className="cc-list">{d.runs.slice(0, 5).map((r) => (
-          <li key={r.id} className="cc-row"><span className="grow"><strong>{or(r.title)}</strong><span className="cc-meta">{when(r.time) ?? 'Time MISSING'}</span>{r.result !== 'Success' && r.error && <span className="cc-meta">{r.error}</span>}</span><Tag solid={r.result === 'Failed' || r.result === 'Partial'}>{r.result === 'Skipped - paused' ? 'Skipped' : or(r.result)}</Tag></li>
+          <li key={r.id} className="cc-row"><span className="grow"><strong>{or(r.title)}</strong><span className="cc-meta">{when(r.time) ?? 'Time MISSING'}</span>{r.result !== 'Success' && r.error && <span className="cc-meta">{veil(r.error)}</span>}</span><Tag solid={r.result === 'Failed' || r.result === 'Partial'}>{r.result === 'Skipped - paused' ? 'Skipped' : or(r.result)}</Tag></li>
         ))}</ul>
       )}
     </>
@@ -275,7 +281,7 @@ function Pipeline({ rows, more, today, open }: { rows: Lead[]; more: boolean; to
         <ul className="cc-list cc-two">{list.slice(0, all ? undefined : 8).map((l) => (
           <li key={l.id}><button className="cc-row" onClick={() => open(l)}>
             <span className="cc-fit" title="Fit score out of 10">{l.fit ?? '?'}</span>
-            <span className="grow"><strong>{or(l.name)}</strong><span className="cc-meta">{l.nextStep ?? 'Next step MISSING'}</span></span>
+            <span className="grow"><strong>{or(l.name)}</strong><span className="cc-meta">{veil(l.nextStep) ?? 'Next step MISSING'}</span></span>
             {l.consent === 'Opted out' ? <Tag solid>Opted out</Tag> : (seen.get(key(l)) ?? 0) > 1 ? <Tag>Possible duplicate</Tag> : isDue(l) ? <Tag solid>Follow up</Tag> : l.nextDate ? <Tag>{day(l.nextDate, today)}</Tag> : null}
             <Icon name="chevron" size={14} />
           </button></li>
@@ -331,7 +337,7 @@ function Projects({ rows, today, ledger }: { rows: Project[]; today: string; led
           <span className="grow">
             <strong>{or(p.name)}</strong>
             <span className="cc-meta">{[p.client, p.status].filter(Boolean).join(' · ')}</span>
-            <span className="cc-meta">Next: {p.nextMilestone ?? 'MISSING'}{p.blocker && <><br />Blocker: {p.blocker}</>}</span>
+            <span className="cc-meta">Next: {veil(p.nextMilestone) ?? 'MISSING'}{p.blocker && <><br />Blocker: {veil(p.blocker)}</>}</span>
             <span className="cc-meta">{l ? `Contract ${money(l.contractValue, l.currency)} · margin ${l.marginPercent === null ? 'no revenue yet' : pct(n(l.marginPercent), 0)}` : p.ledgerProject ? `${p.ledgerProject} was not found in Ledger` : 'Ledger project number MISSING'}</span>
           </span>
           <span className="cc-side"><Tag solid={p.health !== 'On track' && !!p.health}>{or(p.health)}</Tag><span className="cc-meta">{p.deadline ? `${p.deadline < today ? 'Was due' : 'Due'} ${day(p.deadline, today)}` : 'Deadline MISSING'}</span></span>

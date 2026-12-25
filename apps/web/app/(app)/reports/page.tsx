@@ -3,6 +3,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useMemo, useState } from 'react';
 import { qs } from '@/lib/api';
 import { date, isoDate, money, n } from '@/lib/format';
+import { setAmountsHidden, useAmountsHidden } from '@/lib/amounts';
 import { useApi } from '@/lib/hooks';
 import { Icon } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
@@ -23,6 +24,12 @@ const REPORTS: { id: string; path: string; title: string; desc: string; kind: Ki
   { id: 'monthly', path: 'monthly', title: 'Monthly comparison', desc: 'Revenue, expenses and net by month', kind: 'months' },
 ];
 const PACK = ['profit-and-loss', 'balance-sheet', 'cash-flow', 'ar-aging'];
+
+/** A report with hidden amounts is no use on paper, so it asks for them first. */
+function PrintButton({ icon }: { icon?: boolean }) {
+  const hidden = useAmountsHidden();
+  return <button className="btn primary" onClick={() => (hidden ? setAmountsHidden(false) : window.print())}>{icon && <Icon name={hidden ? 'eye' : 'download'} />}{hidden ? 'Show amounts to print' : 'Print or save as PDF'}</button>;
+}
 
 const isAmt = (v: unknown) => typeof v === 'string' && /^-?\d+\.\d{2}$/.test(v);
 function Cell({ v }: { v: unknown }) {
@@ -138,7 +145,7 @@ function Reports() {
     const mStart = to.slice(0, 8) + '01';
     return (
       <Page title="Monthly pack" crumbs={[{ label: 'Reports', href: '/reports' }, { label: 'Monthly pack' }]} sub={`Month to ${date(to)}: profit and loss, balance sheet, cash flow and receivables`}
-        actions={<><input type="date" className="input" aria-label="Month ending" value={to} onChange={(e) => setTo(e.target.value)} /><button className="btn primary" onClick={() => window.print()}><Icon name="download" />Print or save as PDF</button></>}>
+        actions={<><input type="date" className="input" aria-label="Month ending" value={to} onChange={(e) => setTo(e.target.value)} /><PrintButton icon /></>}>
         {PACK.map((pid) => <ReportView key={pid + to} id={pid} params={REPORTS.find((x) => x.id === pid)!.kind === 'range' ? { from: mStart, to } : { asOf: to }} />)}
       </Page>
     );
@@ -158,7 +165,7 @@ function Reports() {
     <Page title={r.title} crumbs={[{ label: 'Reports', href: '/reports' }, { label: r.title }]} sub={r.desc}
       actions={<>
         <a className="btn" href={`/api/reports/${r.path}${qs({ ...params, format: 'csv' })}`}><Icon name="download" />CSV</a>
-        <button className="btn primary" onClick={() => window.print()}>Print or save as PDF</button>
+        <PrintButton />
       </>}>
       <Card className="no-print">
         <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>

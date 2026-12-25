@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { api, post } from '@/lib/api';
 import { dateTime, initials } from '@/lib/format';
+import { veil } from '@/lib/amounts';
 import { useApi } from '@/lib/hooks';
 import { useUser } from '@/lib/user';
 import { isFounder, Role, ROLE_LABEL } from '@/lib/roles';
@@ -101,7 +102,7 @@ export default function TeamPage() {
           {aLoading && !audit ? <Skeleton rows={8} cols={3} /> : !audit?.length ? <Empty title="No activity recorded yet." /> : (
             <div className="table-wrap"><table className="t compact">
               <thead><tr><th>When</th><th>Who</th><th>What happened</th><th>Action</th></tr></thead>
-              <tbody>{audit.map((a) => <tr key={a.id}><td className="nowrap small">{dateTime(a.createdAt)}</td><td className="nowrap">{a.userName}</td><td>{a.summary}</td><td className="mono small muted">{a.action}</td></tr>)}</tbody>
+              <tbody>{audit.map((a) => <tr key={a.id}><td className="nowrap small">{dateTime(a.createdAt)}</td><td className="nowrap">{a.userName}</td><td>{veil(a.summary)}</td><td className="mono small muted">{a.action}</td></tr>)}</tbody>
             </table></div>
           )}
         </Card>

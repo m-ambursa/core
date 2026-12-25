@@ -272,6 +272,7 @@ table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
 .dialog { background: var(--white); border-radius: var(--r-card); box-shadow: var(--shadow-pop); width: min(560px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
 .dialog.wide { width: min(820px, 100%); }
 .dialog-head { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+.dialog-head h2 { margin-right: auto; }
 .dialog-body { padding: 20px; overflow-y: auto; }
 .dialog-foot { padding: 14px 20px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
 .drawer-scrim { position: fixed; inset: 0; background: rgba(14, 14, 14, 0.36); z-index: 60; }

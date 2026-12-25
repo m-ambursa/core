@@ -1,8 +1,10 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAmountsHidden } from './amounts';
 import { get } from './api';
 
 export function useApi<T>(path: string | null, deps: unknown[] = []) {
+  useAmountsHidden(); // every screen that shows money loads it here, so it draws again when amounts are hidden or shown
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(!!path);

@@ -7,6 +7,7 @@ import { initials } from '@/lib/format';
 import { ROLE_LABEL, isManagement } from '@/lib/roles';
 import { useUser } from '@/lib/user';
 import { useNav } from '@/lib/nav';
+import { AmountsButton } from './Amounts';
 import { Icon } from './Icon';
 
 export type Crumb = { label: string; href?: string };
@@ -71,6 +72,7 @@ export function Topbar({ crumbs }: { crumbs: Crumb[] }) {
           <input id="global-search" placeholder="Search clients, INV-, QT-, TXN- references" value={q} onChange={(e) => setQ(e.target.value)} />
         </form>
       ) : <div style={{ marginLeft: 'auto' }} />}
+      <AmountsButton />
       {isManagement(user.role) && (
         <Link href="/approvals" className="icon-btn" aria-label={`Approvals, ${badges.pendingApprovals} pending`}>
           <Icon name="bell" />

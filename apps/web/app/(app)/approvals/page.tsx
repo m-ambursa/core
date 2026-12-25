@@ -3,9 +3,11 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { post, qs } from '@/lib/api';
 import { date, dateTime, money, n } from '@/lib/format';
+import { useAmountsHidden, veil } from '@/lib/amounts';
 import { useApi } from '@/lib/hooks';
 import { useUser } from '@/lib/user';
 import { CATEGORIES, catLabel } from '@/components/ExpenseDrawer';
+import { ShowFirst } from '@/components/Amounts';
 import { Icon } from '@/components/Icon';
 import { Confirm } from '@/components/Modal';
 import { Page } from '@/components/Page';
@@ -18,6 +20,7 @@ type Tab = 'PENDING' | 'APPROVED' | 'REJECTED';
 export default function ApprovalsPage() {
   const { refreshBadges } = useUser();
   const toast = useToast();
+  const hidden = useAmountsHidden();
   const [tab, setTab] = useState<Tab>('PENDING');
   const { data, error, loading, reload } = useApi<any[]>(`/approvals${qs({ status: tab })}`);
   const [selId, setSelId] = useState<string | null>(null);
@@ -41,7 +44,7 @@ export default function ApprovalsPage() {
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);
   };
-  const title = (r: any) => r.expense ? `${r.expense.number} · ${r.expense.payee}` : r.quotation ? `${r.quotation.number} discount` : r.title;
+  const title = (r: any) => r.expense ? `${r.expense.number} · ${r.expense.payee}` : r.quotation ? `${r.quotation.number} discount` : veil(r.title);
 
   return (
     <Page title="Approvals" sub="Expenses and discounts waiting for a decision. Every decision is logged." eyebrow="03 — Control">
@@ -64,7 +67,7 @@ export default function ApprovalsPage() {
                 <div className="amount-xl">{sel.expense ? money(sel.expense.amount, sel.expense.currency) : money(sel.quotation?.discountAmount, sel.quotation?.currency)}</div>
                 {sel.expense && (
                   <dl className="kv">
-                    <dt>Description</dt><dd>{sel.expense.description}</dd>
+                    <dt>Description</dt><dd>{veil(sel.expense.description)}</dd>
                     <dt>Category</dt><dd>{catLabel(sel.expense.category)}</dd>
                     <dt>Date</dt><dd>{date(sel.expense.expenseDate)}</dd>
                     {sel.expense.currency !== 'NGN' && <><dt>NGN value</dt><dd>{money(sel.amountNgn)}</dd></>}
@@ -83,23 +86,23 @@ export default function ApprovalsPage() {
                 {sel.checks?.length > 0 && (
                   <div><div className="label">Policy checks</div>
                     <ul className="check-list">{sel.checks.map((c: any) => (
-                      <li key={c.label}><span style={{ color: c.ok ? 'var(--ok-fg)' : 'var(--warn-fg)' }}><Icon name={c.ok ? 'check' : 'alert'} /></span><div><div className="strong">{c.label}</div><div className="small muted">{c.detail}</div></div></li>
+                      <li key={c.label}><span style={{ color: c.ok ? 'var(--ok-fg)' : 'var(--warn-fg)' }}><Icon name={c.ok ? 'check' : 'alert'} /></span><div><div className="strong">{veil(c.label)}</div><div className="small muted">{veil(c.detail)}</div></div></li>
                     ))}</ul>
                   </div>
                 )}
-                <div className="small"><span className="label">Approval chain</span>{sel.chain?.join(' ')}</div>
+                <div className="small"><span className="label">Approval chain</span>{veil(sel.chain?.join(' '))}</div>
                 {sel.status !== 'PENDING' ? (
                   <div className={`alert ${sel.status === 'APPROVED' ? 'ok' : 'bad'}`}><div>{sel.status === 'APPROVED' ? 'Approved' : 'Rejected'} by {sel.decidedBy?.name ?? '—'} on {dateTime(sel.decidedAt)}{sel.comment && <div className="mt8">“{sel.comment}”</div>}</div></div>
                 ) : sel.canDecide ? (
-                  <div className="row"><button className="btn primary" onClick={() => { setErr(null); setComment(''); setDecide('APPROVE'); }}><Icon name="check" />Approve</button><button className="btn" onClick={() => { setErr(null); setComment(''); setDecide('REJECT'); }}>Reject</button></div>
-                ) : <div className="alert info">{sel.blockReason}</div>}
+                  <div className="stack">{hidden && <ShowFirst />}<div className="row"><button className="btn primary" disabled={hidden} onClick={() => { setErr(null); setComment(''); setDecide('APPROVE'); }}><Icon name="check" />Approve</button><button className="btn" onClick={() => { setErr(null); setComment(''); setDecide('REJECT'); }}>Reject</button></div></div>
+                ) : <div className="alert info">{veil(sel.blockReason)}</div>}
               </div>
             </Card>
           )}
         </div>
       )}
       {decide && sel && (
-        <Confirm title={decide === 'APPROVE' ? `Approve ${title(sel)}` : `Reject ${title(sel)}`} destructive={decide === 'REJECT'} busy={busy} confirmLabel={decide === 'APPROVE' ? 'Approve' : 'Reject'} onClose={() => setDecide(null)} onConfirm={submit}
+        <Confirm needsAmounts={decide === 'APPROVE'} title={decide === 'APPROVE' ? `Approve ${title(sel)}` : `Reject ${title(sel)}`} destructive={decide === 'REJECT'} busy={busy} confirmLabel={decide === 'APPROVE' ? 'Approve' : 'Reject'} onClose={() => setDecide(null)} onConfirm={submit}
           body={decide === 'APPROVE' ? (sel.expense ? `Posts Dr ${CATEGORIES.find((c) => c[0] === sel.expense.category)?.[2] ?? 'expense'} / Cr 2100 payables for ${money(sel.amountNgn)}. Finance can then pay it.` : 'The quotation can then be sent to the client.') : 'The requester will see your comment and can correct and resubmit.'}>
           {err && <div className="alert bad">{err}</div>}
           <div className="field"><label htmlFor="a-c">Comment{decide === 'REJECT' ? '' : ' (optional)'}</label><textarea id="a-c" className="input" value={comment} onChange={(e) => setComment(e.target.value)} /></div>

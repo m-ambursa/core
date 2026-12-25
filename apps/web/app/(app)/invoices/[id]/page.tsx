@@ -134,7 +134,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
         </div>
       </div>
 
-      {modal === 'issue' && <Confirm title={`Issue ${inv.number}`} confirmLabel="Issue and post" busy={busy} onClose={() => setModal(null)}
+      {modal === 'issue' && <Confirm needsAmounts title={`Issue ${inv.number}`} confirmLabel="Issue and post" busy={busy} onClose={() => setModal(null)}
         body={<>Issuing posts Dr 1200 receivables {money(inv.total, inv.currency)} against revenue and VAT{inv.currency !== 'NGN' ? ' at the exchange rate on the issue date' : ''}. The invoice can no longer be edited, only voided.</>}
         onConfirm={() => run(() => post(`/invoices/${id}/issue`), `${inv.number} issued.`)}>{formErr && <div className="alert bad">{formErr}</div>}</Confirm>}
 

@@ -1,6 +1,7 @@
 'use client';
 import { ReactNode, useId } from 'react';
 import { change as fmtChange, money, n, Num } from '@/lib/format';
+import { amountsHidden, veil } from '@/lib/amounts';
 import { Icon } from './Icon';
 
 export type Tone = 'ok' | 'info' | 'warn' | 'bad' | 'neutral';
@@ -115,7 +116,7 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
   return (
     <div className="alert bad" role="alert">
       <Icon name="alert" />
-      <div className="grow">{message}</div>
+      <div className="grow">{veil(message)}</div>
       {onRetry && <button className="btn sm" onClick={onRetry}>Try again</button>}
     </div>
   );
@@ -137,7 +138,7 @@ export function Money({ v, currency = 'NGN', ngn, rate }: { v: Num; currency?: s
     <span className="nowrap">
       {money(v, currency)}
       {currency !== 'NGN' && ngn !== undefined && (
-        <span className="sub" style={{ display: 'block', fontSize: 11, color: 'var(--muted)' }}>{money(ngn)}{rate ? ` @ ${n(rate).toLocaleString('en-GB')}` : ''}</span>
+        <span className="sub" style={{ display: 'block', fontSize: 11, color: 'var(--muted)' }}>{money(ngn)}{rate && !amountsHidden() ? ` @ ${n(rate).toLocaleString('en-GB')}` : ''}</span>
       )}
     </span>
   );

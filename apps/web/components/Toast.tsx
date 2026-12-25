@@ -1,5 +1,6 @@
 'use client';
 import { createContext, ReactNode, useCallback, useContext, useState } from 'react';
+import { veil } from '@/lib/amounts';
 import { Icon } from './Icon';
 
 type Toast = { id: number; message: string; tone: 'ok' | 'bad' };
@@ -19,7 +20,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {items.map((t) => (
           <div key={t.id} className={`toast${t.tone === 'bad' ? ' bad' : ''}`}>
             <Icon name={t.tone === 'bad' ? 'alert' : 'check'} />
-            <span>{t.message}</span>
+            <span>{veil(t.message)}</span>
           </div>
         ))}
       </div>
