@@ -1,9 +1,7 @@
 'use client';
-import { FormEvent, Suspense, useState } from 'react';
+import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { api, ApiError } from '@/lib/api';
-import { Logo } from '@/components/Logo';
-import { PasswordInput } from '@/components/PasswordInput';
+import { SignedIn, SignInPopup } from '@/components/SignIn';
 
 function LoginArt() {
   // Monochrome isometric ledger blocks.
@@ -26,75 +24,22 @@ function LoginArt() {
   );
 }
 
-function LoginForm() {
+function Popup() {
   const params = useSearchParams();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [totp, setTotp] = useState('');
-  const [needTotp, setNeedTotp] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await api<{ user: { role: string }; mustEnrolTotp: boolean }>('/auth/login', { method: 'POST', body: { email, password, ...(needTotp && totp ? { totp } : {}) }, noRedirect: true });
-      const next = params.get('next');
-      const safe = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
-      window.location.href = r.mustEnrolTotp ? '/settings/account?enrol=1' : safe ?? (r.user.role === 'STAFF' ? '/expenses' : r.user.role === 'FOUNDER' ? '/command-centre' : '/dashboard');
-    } catch (err) {
-      const e2 = err as ApiError;
-      if (e2.data?.requiresTotp) setNeedTotp(true);
-      setError(e2.message);
-      setBusy(false);
-    }
+  const done = (r: SignedIn) => {
+    const next = params.get('next');
+    const safe = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
+    window.location.href = r.mustEnrolTotp ? '/settings/account?enrol=1' : safe ?? (r.user.role === 'STAFF' ? '/expenses' : r.user.role === 'FOUNDER' ? '/command-centre' : '/dashboard');
   };
-
-  return (
-    <form onSubmit={submit} noValidate>
-      <div className="head">
-        <div className="eyebrow">01 — Sign in</div>
-        <h1 style={{ marginTop: 10 }}>NexCove Ledger</h1>
-        <p className="muted mt8">Sign in with your NexCove work account.</p>
-      </div>
-      {error && <div className="alert bad" role="alert">{error}</div>}
-      <div className="field">
-        <label htmlFor="email">Email</label>
-        <input id="email" className="input" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@nexcove.ng" />
-      </div>
-      <div className="field">
-        <label htmlFor="password">Password</label>
-        <PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-      </div>
-      {needTotp && (
-        <div className="field">
-          <label htmlFor="totp">Authenticator code</label>
-          <input id="totp" className="input mono" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="\d{6}" value={totp} onChange={(e) => setTotp(e.target.value.replace(/\D/g, ''))} autoFocus />
-          <span className="hint">Enter the 6-digit code from your authenticator app.</span>
-        </div>
-      )}
-      <button className="btn primary lg block" disabled={busy || !email || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
-      <p className="muted small help">Forgotten your password? Ask the Founder to reset it from Team &amp; Permissions.</p>
-    </form>
-  );
+  return <SignInPopup title="Sign in" sub="Use your NexCove work account." onDone={done} foot="Forgotten your password? Ask the Founder to reset it from Team & Permissions." />;
 }
 
 export default function LoginPage() {
   return (
-    <div className="login">
-      <section className="login-art">
-        <Logo variant="light" size={22} />
-        <div>
-          <div className="art"><LoginArt /></div>
-          <h1 className="mt24">Every naira accounted for.</h1>
-        </div>
-        <p className="eyebrow foot" style={{ color: 'var(--titanium)' }}>Internal system · access is logged</p>
-      </section>
-      <section className="login-form">
-        <Suspense fallback={null}><LoginForm /></Suspense>
-      </section>
-    </div>
+    <main className="signin-stage">
+      <div className="signin-art"><LoginArt /></div>
+      <Suspense fallback={null}><Popup /></Suspense>
+      <p className="eyebrow">Internal system · access is logged</p>
+    </main>
   );
 }

@@ -7,6 +7,7 @@ import { Badges, Me, UserCtx } from '@/lib/user';
 import { NAV_DRAWER_QUERY, NAV_STORAGE_KEY, NavCtx } from '@/lib/nav';
 import { Sidebar } from '@/components/Sidebar';
 import { ToastProvider } from '@/components/Toast';
+import { SessionGate } from '@/components/SignIn';
 import { ErrorBox } from '@/components/ui';
 import { Emblem } from '@/components/Logo';
 
@@ -55,15 +56,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     if (me && !isManagement(me.user.role) && !STAFF_ALLOWED.some((p) => path.startsWith(p))) router.replace('/expenses');
   }, [me, path, router]);
 
-  if (error) return <div style={{ padding: 40, maxWidth: 560 }}><ErrorBox message={error} onRetry={load} /></div>;
-  if (!me) {
-    return (
+  const content = error ? <div style={{ padding: 40, maxWidth: 560 }}><ErrorBox message={error} onRetry={load} /></div> : !me ? (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)', gap: 12 }} aria-busy="true">
         <Emblem size={20} color="#171717" /> Loading Ledger…
       </div>
-    );
-  }
-  return (
+  ) : (
     <UserCtx.Provider value={{ user: me.user, mustEnrolTotp: me.mustEnrolTotp, badges, refreshBadges }}>
       <NavCtx.Provider value={{ collapsed, mobileOpen, toggle, closeMobile }}>
         <ToastProvider>
@@ -77,4 +74,5 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       </NavCtx.Provider>
     </UserCtx.Provider>
   );
+  return <SessionGate user={me?.user}>{content}</SessionGate>;
 }
