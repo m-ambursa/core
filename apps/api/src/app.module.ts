@@ -1,5 +1,5 @@
 import { Controller, Get, Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { config } from './config';
@@ -13,6 +13,11 @@ import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
 import { FinanceSummaryController } from './finance-summary/finance-summary.controller';
 import { FinanceSummaryService } from './finance-summary/finance-summary.service';
+import { CommandCentreController, NotificationsController } from './command-centre/command-centre.controller';
+import { NotificationsService } from './command-centre/notifications.service';
+import { NotifyInterceptor } from './command-centre/notify.interceptor';
+import { StudioNotion } from './command-centre/studio-notion';
+import { Telegram } from './command-centre/telegram';
 import { ClientsController } from './clients/clients.controller';
 import { ClientsService } from './clients/clients.service';
 import { ExpensesController } from './expenses/expenses.controller';
@@ -55,13 +60,16 @@ class HealthController {
     HealthController, AuthController, UsersController, AuditController, SettingsController, ClientsController, ProjectsController,
     QuotationsController, InvoicesController, PortalController, WebhooksController, SettlementsController, PaymentsController,
     TransactionsController, ExpensesController, ApprovalsController, LedgerController, ReportsController, FinanceSummaryController,
+    CommandCentreController, NotificationsController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_INTERCEPTOR, useClass: NotifyInterceptor },
     AuthService, ClientsService, ProjectsService, ApprovalsService, InvoicesService, QuotationsService, PdfService,
     BachsClient, GatewayService, PortalService, TransactionsService, ExpensesService, ReportsService, FinanceSummaryService,
+    StudioNotion, Telegram, NotificationsService,
   ],
 })
 export class AppModule {}

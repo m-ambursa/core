@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useUser } from '@/lib/user';
-import { isFinance, isManagement } from '@/lib/roles';
+import { isFinance, isFounder, isManagement } from '@/lib/roles';
 import { Icon } from './Icon';
 import { Emblem, Logo } from './Logo';
 import { useNav } from '@/lib/nav';
@@ -14,8 +14,9 @@ export function Sidebar() {
   const { user, badges } = useUser();
   const { collapsed, mobileOpen, closeMobile } = useNav();
   const m = isManagement(user.role);
+  const home = isFounder(user.role) ? '/command-centre' : m ? '/dashboard' : '/projects';
   const groups: { title: string; items: Item[] }[] = [
-    { title: 'Overview', items: [{ href: '/dashboard', label: 'Dashboard', icon: 'dashboard', show: m }] },
+    { title: 'Overview', items: [{ href: '/command-centre', label: 'Command centre', icon: 'command', show: isFounder(user.role) }, { href: '/dashboard', label: 'Dashboard', icon: 'dashboard', show: m }] },
     { title: 'Business', items: [
       { href: '/clients', label: 'Clients', icon: 'clients', show: m },
       { href: '/projects', label: 'Projects', icon: 'projects' },
@@ -39,8 +40,8 @@ export function Sidebar() {
   return (
     <aside id="sidebar" className="sidebar" aria-label="Main navigation" data-open={mobileOpen || undefined}>
       <div className="sidebar-brand">
-        <Link href={m ? '/dashboard' : '/projects'} aria-label="NexCove Ledger home" className="brand-full"><Logo variant="light" size={18} /></Link>
-        <Link href={m ? '/dashboard' : '/projects'} aria-label="NexCove Ledger home" className="brand-mark"><Emblem size={18} color="#FFFFFF" /></Link>
+        <Link href={home} aria-label="NexCove Ledger home" className="brand-full"><Logo variant="light" size={18} /></Link>
+        <Link href={home} aria-label="NexCove Ledger home" className="brand-mark"><Emblem size={18} color="#FFFFFF" /></Link>
         <span className="word">LEDGER</span>
         <button type="button" className="sidebar-close" onClick={closeMobile} aria-label="Close menu"><Icon name="x" /></button>
       </div>

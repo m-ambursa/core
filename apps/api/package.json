@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:e2e": "node --test --test-concurrency=1 test/acceptance.test.mjs",
     "test:finance": "node --test --test-concurrency=1 test/finance-summary.test.mjs",
+    "test:command": "node --test --test-concurrency=1 test/command-centre.test.mjs",
     "vercel-build": "prisma generate && node scripts/vercel-migrate.mjs && nest build"
   },
   "dependencies": {

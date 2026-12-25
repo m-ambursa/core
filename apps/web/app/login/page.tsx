@@ -43,7 +43,7 @@ function LoginForm() {
       const r = await api<{ user: { role: string }; mustEnrolTotp: boolean }>('/auth/login', { method: 'POST', body: { email, password, ...(needTotp && totp ? { totp } : {}) }, noRedirect: true });
       const next = params.get('next');
       const safe = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
-      window.location.href = r.mustEnrolTotp ? '/settings/account?enrol=1' : safe ?? (r.user.role === 'STAFF' ? '/expenses' : '/dashboard');
+      window.location.href = r.mustEnrolTotp ? '/settings/account?enrol=1' : safe ?? (r.user.role === 'STAFF' ? '/expenses' : r.user.role === 'FOUNDER' ? '/command-centre' : '/dashboard');
     } catch (err) {
       const e2 = err as ApiError;
       if (e2.data?.requiresTotp) setNeedTotp(true);

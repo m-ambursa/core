@@ -32,6 +32,24 @@ export const config = {
     notionPageId: process.env.NOTION_FINANCE_PAGE_ID ?? '',
     notionBaseUrl: (process.env.NOTION_BASE_URL ?? 'https://api.notion.com').replace(/\/$/, ''),
   },
+  /** Studio HQ in Notion, for the Command centre. The IDs only say where the lists are; without the key they open nothing. */
+  studio: {
+    notionToken: (process.env.NOTION_STUDIO_TOKEN ?? '').trim(),
+    notionWebhookToken: (process.env.NOTION_WEBHOOK_TOKEN ?? '').trim(),
+    notionBaseUrl: (process.env.NOTION_BASE_URL ?? 'https://api.notion.com').replace(/\/$/, ''),
+    databases: {
+      approvals: '4414e473865e8165a820ffe7b925b994',
+      tasks: '42f4e473865e81a2b721c2444088857a',
+      leads: '4414e473865e81b3b324caea47a2902e',
+      projects: '42f4e473865e81f98a98fe11c0eb278d',
+      agentLog: '4414e473865e819e97f4d104e90399bb',
+      settings: '4414e473865e816b9367d8695d27d48b',
+    },
+  },
+  telegram: {
+    botToken: (process.env.TELEGRAM_BOT_TOKEN ?? '').trim(),
+    baseUrl: (process.env.TELEGRAM_BASE_URL ?? 'https://api.telegram.org').replace(/\/$/, ''),
+  },
 };
 
 /** A Bachs key is usable when it looks like a real sk_sandbox_/sk_live_ key. */

@@ -1,5 +1,6 @@
 // Small monochrome stroke icons, drawn on a 16px grid.
 const P: Record<string, string> = {
+  command: 'M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 1.5v4M8 10.5v4M1.5 8h4M10.5 8h4',
   dashboard: 'M2 2h5v6H2zM9 2h5v3H9zM9 7h5v7H9zM2 10h5v4H2z',
   clients: 'M5.5 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM1 14c0-2.5 2-4.5 4.5-4.5S10 11.5 10 14M11 2.5a2.5 2.5 0 0 1 0 4.5M12.5 9.7c1.5.6 2.5 2.2 2.5 4.3',
   projects: 'M2 4h12v9H2zM6 4V2h4v2M2 8h12',

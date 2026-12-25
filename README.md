@@ -105,6 +105,14 @@ Set `PAY_PORTAL_URL` to the public address of the web app's `/pay` path if clien
 
 Roles are enforced by the API on every request (the user is re-read each time, so a role change or deactivation applies at once).
 
+## Command centre
+
+`/command-centre` is the founder's home screen: decisions, tasks, agents, money, projects and leads. Only the Founder role can open it. Money comes from this database; everything else is read from the Studio HQ lists in Notion by the API, with `NOTION_STUDIO_TOKEN`, which the browser never receives. It can record a decision, finish a task, update a lead and switch the agents' pause on or off. It cannot pay, send to a client or publish.
+
+**Telegram.** With `TELEGRAM_BOT_TOKEN` set, the founder connects one private chat from **Notifications**. New items are sent once each: straight after a change in Ledger, when Notion calls `POST /notifications/notion` (signed with `NOTION_WEBHOOK_TOKEN`), and once a day through `GET /notifications/run` (needs `CRON_SECRET`). Telegram can only receive; nothing can be approved from it.
+
+Test with `npm run test:command -w apps/api` against a freshly seeded local database.
+
 ## Accounting rules
 
 - Every money change posts a balanced journal (Dr = Cr) inside the same database transaction as the document. Amounts are `Decimal(18,2)`, rounded half-up.
