@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-const OPEN = ['/login', '/pay', '/api', '/_next', '/brand', '/favicon'];
+const OPEN = ['/login', '/pay', '/api', '/_next', '/brand', '/favicon', '/icons', '/manifest.webmanifest'];
 
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;

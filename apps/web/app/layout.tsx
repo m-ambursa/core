@@ -9,7 +9,10 @@ export const metadata: Metadata = {
   title: { default: 'NexCove Ledger', template: '%s · NexCove Ledger' },
   description: 'Internal financial operations for NexCove Technologies.',
   robots: { index: false, follow: false },
-  icons: { icon: '/icon.svg' },
+  icons: { icon: '/icon.svg', apple: { url: '/icons/apple-touch-icon.png', sizes: '180x180' } },
+  // iPad and iPhone: the name under the icon, and full screen when opened from it.
+  appleWebApp: { capable: true, title: 'NexCove', statusBarStyle: 'default' },
+  other: { 'apple-mobile-web-app-capable': 'yes' },
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#171717' };
