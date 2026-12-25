@@ -45,10 +45,18 @@ export function notionPage(f: FinanceSummary, parentId: string) {
       line(`Lowest point: ${fmt(f.forecast.lowest.closing)} in week ${f.forecast.lowest.week}. This is an estimate.`),
       ...f.forecast.assumptions.map(bullet),
       table([['Week', 'Dates', 'In', 'Out', 'Left at end'], ...f.forecast.weeks.map((w) => [String(w.week), `${w.from} to ${w.to}`, fmt(w.in), fmt(w.out), fmt(w.closing)])]),
-      heading('Project margin'),
+      heading('Project margin (internal, never share with a client)'),
       ...(f.projects.length
-        ? [table([['Project', 'Client', 'Status', 'Revenue', 'Costs', 'Margin'], ...f.projects.slice(0, MAX_ROWS).map((p) => [p.name, p.client, p.status, fmt(p.revenue), fmt(p.costs), p.marginPercent === null ? 'No revenue yet' : `${p.marginPercent}%`])]), ...more(f.projects.length)]
+        ? [table([['Number', 'Project', 'Client', 'Status', 'Contract value', 'Revenue', 'Costs', 'Margin'], ...f.projects.slice(0, MAX_ROWS).map((p) => [p.code, p.name, p.client, p.status, fmt(p.contractValue, p.currency), fmt(p.revenue), fmt(p.costs), p.marginPercent === null ? 'No revenue yet' : `${p.marginPercent}%`])]), ...more(f.projects.length)]
         : [line('No projects.')]),
+      heading('Quotations sent or accepted'),
+      ...(f.quotations.length
+        ? [table([['Number', 'Client', 'Title', 'Status', 'Before VAT', 'VAT', 'Total', 'Valid until', 'Project'], ...f.quotations.slice(0, MAX_ROWS).map((q) => [q.number, `${q.client} (${q.clientCode})`, q.title, q.expired ? 'EXPIRED' : q.status, fmt(q.net, q.currency), fmt(q.vat, q.currency), fmt(q.total, q.currency), q.validUntil ?? 'MISSING', q.project ?? 'None'])]), ...more(f.quotations.length)]
+        : [line('None.')]),
+      heading('Milestones of active projects (before VAT)'),
+      ...(f.milestones.length
+        ? [table([['Project', 'No.', 'Milestone', 'Amount', 'Due date', 'Status', 'Invoice'], ...f.milestones.slice(0, MAX_ROWS).map((m) => [m.project, String(m.sequence), m.name, fmt(m.amount, m.currency), m.dueDate ?? 'MISSING', m.status, m.invoices.join(', ') || 'None'])]), ...more(f.milestones.length)]
+        : [line('None.')]),
     ],
   };
 }

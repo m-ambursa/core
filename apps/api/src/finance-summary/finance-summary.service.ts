@@ -44,7 +44,7 @@ export class FinanceSummaryService {
     const cash = sum(accounts.map((a) => a.balance));
     const clearing = sum(balances.filter((a) => ['1150', '1160'].includes(a.code)).map((a) => a.balance));
 
-    const [thisMonth, lastMonth, usual, open, approved, pending, unmatched, latest, sample, projects] = await Promise.all([
+    const [thisMonth, lastMonth, usual, open, approved, pending, unmatched, latest, sample, projects, quotations, milestones] = await Promise.all([
       this.result({ from: monthStart, to: t }),
       this.result({ from: lastMonthStart, to: addDays(monthStart, -1) }),
       this.usualWeeklySpending(t),
@@ -55,6 +55,8 @@ export class FinanceSummaryService {
       this.prisma.journalEntry.findFirst({ orderBy: { createdAt: 'desc' }, select: { createdAt: true } }),
       this.prisma.journalEntry.count({ where: { memo: { contains: 'sample data' } } }),
       this.reports.projectProfitability(),
+      this.prisma.quotation.findMany({ where: { status: { in: ['SENT', 'ACCEPTED', 'CONVERTED'] } }, include: { client: { select: { name: true, code: true } }, convertedProject: { select: { code: true } } }, orderBy: { issueDate: 'desc' } }),
+      this.prisma.milestone.findMany({ where: { project: { status: 'ACTIVE' } }, include: { project: { select: { code: true, currency: true } }, invoices: { where: { status: { notIn: ['DRAFT', 'VOID'] } }, select: { number: true } } }, orderBy: [{ projectId: 'asc' }, { sequence: 'asc' }] }),
     ]);
 
     const ngn = (rows: { amount: Dec; fxRate: Dec }[]) => sum(rows.map((x) => r2(D(x.amount).times(x.fxRate))));
@@ -80,6 +82,7 @@ export class FinanceSummaryService {
     });
     const lowest = forecast.reduce((a, b) => (D(b.closing).lessThan(a.closing) ? b : a));
 
+    const projectCurrency = new Map((await this.prisma.project.findMany({ select: { id: true, currency: true } })).map((p) => [p.id, p.currency]));
     const warnings: string[] = [];
     if (sample > 0) warnings.push('Ledger contains sample data. These are not real figures.');
     if (unmatched.length) warnings.push(`Provisional: ${unmatched.length} bank or gateway lines are not matched yet.`);
@@ -105,7 +108,10 @@ export class FinanceSummaryService {
           `Left out: overdue invoices, expenses awaiting approval (${fmt(ngn(pending))}), work not invoiced yet, and tax.`,
         ],
       },
-      projects: projects.rows.filter((p) => p.status !== 'CANCELLED').map((p) => ({ code: p.code, name: p.name, client: p.client, status: p.status, revenue: s(p.revenue), costs: s(p.costs), marginPercent: p.marginPercent })),
+      projects: projects.rows.filter((p) => p.status !== 'CANCELLED').map((p) => ({ code: p.code, name: p.name, client: p.client, status: p.status, currency: projectCurrency.get(p.projectId) ?? 'NGN', contractValue: s(p.contractValue), revenue: s(p.revenue), costs: s(p.costs), marginPercent: p.marginPercent })),
+      // Drafts and quotations awaiting a discount approval are left out: their prices are not agreed yet.
+      quotations: quotations.map((q) => ({ number: q.number, title: q.title, client: q.client.name, clientCode: q.client.code, status: q.status, currency: q.currency, net: s(D(q.subtotal).minus(q.discountAmount)), vat: s(q.vatAmount), total: s(q.total), validUntil: isoDate(q.validUntil), expired: q.status === 'SENT' && q.validUntil < t, project: q.convertedProject?.code ?? null })),
+      milestones: milestones.map((m) => ({ project: m.project.code, sequence: m.sequence, name: m.name, currency: m.project.currency, amount: s(m.amount), dueDate: isoDate(m.dueDate), status: m.status, invoices: m.invoices.map((i) => i.number) })),
       warnings,
     };
   }

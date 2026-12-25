@@ -67,6 +67,18 @@ test('the forecast covers 13 weeks, adds up, and leaves out overdue money', asyn
   assert.equal(new Date(last) - new Date(f.forecast.weeks[0].from), 90 * DAY);
 });
 
+test('quotations and milestones match Ledger, and unsent quotations are left out', async () => {
+  const f = await summary();
+  const all = await (await get('/quotations', { cookie: cookies.F })).json();
+  const rows = (Array.isArray(all) ? all : all.items ?? all.rows ?? all.data);
+  assert.ok(f.quotations.length > 0 && f.milestones.length === 4);
+  for (const q of f.quotations) { near(q.total, rows.find((r) => r.number === q.number).total, q.number); near(Number(q.net) + Number(q.vat), q.total, 'net plus VAT'); }
+  assert.ok(f.quotations.every((q) => ['SENT', 'ACCEPTED', 'CONVERTED'].includes(q.status)));
+  const project = f.projects.find((p) => p.code === f.milestones[0].project);
+  near(f.milestones.reduce((t, m) => t + Number(m.amount), 0), project.contractValue, 'milestones add up to the contract');
+  assert.equal(f.milestones.filter((m) => m.invoices.length).length, 2);
+});
+
 test('it shows when it was updated and warns about unmatched payments', async () => {
   const f = await summary();
   assert.ok(Date.now() - new Date(f.lastUpdated) < 60_000);
@@ -102,7 +114,7 @@ test('it works on a read-only database connection and adds one complete page', a
   assert.equal(sent[0].url, '/v1/pages'); assert.equal(sent[0].auth, 'Bearer test-notion-token');
   assert.equal(sent[0].body.parent.page_id, 'test-page');
   const page = JSON.stringify(sent[0].body);
-  for (const t of ['Last updated: ', 'Latest entry in Ledger: ', 'Cash', 'Revenue and expenses', 'Overdue invoices: ', 'Unpaid, not yet due: ', '13-week forecast', 'Project margin', 'may already be paid']) assert.ok(page.includes(t), t);
+  for (const t of ['Last updated: ', 'Latest entry in Ledger: ', 'Cash', 'Revenue and expenses', 'Overdue invoices: ', 'Unpaid, not yet due: ', '13-week forecast', 'Project margin', 'Quotations sent or accepted', 'Milestones of active projects', 'PRJ-0001', 'QT-', 'CL-0001', 'may already be paid']) assert.ok(page.includes(t), t);
   assert.ok(sent[0].body.children.length <= 100);
   for (const secret of [SECRET, process.env.SEED_FOUNDER_EMAIL, '@halden.example', process.env.JWT_SECRET]) assert.ok(!page.includes(secret));
 });
