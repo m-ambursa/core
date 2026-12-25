@@ -26,6 +26,12 @@ export const config = {
   discountApprovalPercent: Number(process.env.DISCOUNT_APPROVAL_PERCENT ?? 10),
   brandLogoPath: process.env.BRAND_LOGO_PATH ?? '',
   uploadDir: process.env.UPLOAD_DIR ?? './uploads',
+  financeSummary: {
+    cronSecret: process.env.CRON_SECRET ?? '',
+    notionToken: process.env.NOTION_FINANCE_TOKEN ?? '',
+    notionPageId: process.env.NOTION_FINANCE_PAGE_ID ?? '',
+    notionBaseUrl: (process.env.NOTION_BASE_URL ?? 'https://api.notion.com').replace(/\/$/, ''),
+  },
 };
 
 /** A Bachs key is usable when it looks like a real sk_sandbox_/sk_live_ key. */

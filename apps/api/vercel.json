@@ -11,6 +11,7 @@
       "includeFiles": "{dist/**,../../node_modules/.prisma/client/**}"
     }
   },
+  "crons": [{ "path": "/finance-summary/publish", "schedule": "30 4 * * *" }],
   "rewrites": [
     {
       "source": "/(.*)",

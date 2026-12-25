@@ -12,7 +12,8 @@
     "build": "npm run build -w apps/api && npm run build -w apps/web",
     "typecheck": "npm run typecheck -w apps/api && npm run typecheck -w apps/web",
     "smoke": "node scripts/smoke.mjs",
-    "test:e2e": "npm run test:e2e -w apps/api"
+    "test:e2e": "npm run test:e2e -w apps/api",
+    "test:finance": "npm run test:finance -w apps/api"
   },
   "engines": { "node": ">=20" }
 }

@@ -49,6 +49,14 @@ The seed is safe to run again. It always creates the chart of accounts, the bank
 | `npm run test:e2e` | Boots the built API on a random port and runs the 12 acceptance checks. **It writes to the database in `DATABASE_URL`**: point it at a fresh, seeded database. |
 | `npm run smoke` | The same checks against an API that is already running (`API_URL`, default `http://localhost:4000`) |
 
+## Daily finance summary
+
+`GET /reports/finance-summary` (management roles) returns cash, revenue, expenses, unpaid invoices, a 13-week forecast and project margin, with the time it was made. It only reads.
+
+Once a day at 04:30 UTC the scheduler calls `/finance-summary/publish`, which adds the summary as one new page in Notion. It is off (404) until `CRON_SECRET`, `NOTION_FINANCE_TOKEN` and `NOTION_FINANCE_PAGE_ID` are all set, and it refuses to publish while Ledger holds the sample data. The forecast is an estimate; its assumptions are listed with it.
+
+`npm run test:finance` checks it. Use a fresh, seeded, local database: the test leaves that database read-only.
+
 ## Bachs (sandbox)
 
 Online collection runs through [Bachs](https://docs.bachs.io). Build against the sandbox first; going live is a key swap.

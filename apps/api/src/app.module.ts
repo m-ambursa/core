@@ -11,6 +11,8 @@ import { ApprovalsService } from './approvals/approvals.service';
 import { AuditController } from './audit/audit.controller';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
+import { FinanceSummaryController } from './finance-summary/finance-summary.controller';
+import { FinanceSummaryService } from './finance-summary/finance-summary.service';
 import { ClientsController } from './clients/clients.controller';
 import { ClientsService } from './clients/clients.service';
 import { ExpensesController } from './expenses/expenses.controller';
@@ -52,14 +54,14 @@ class HealthController {
   controllers: [
     HealthController, AuthController, UsersController, AuditController, SettingsController, ClientsController, ProjectsController,
     QuotationsController, InvoicesController, PortalController, WebhooksController, SettlementsController, PaymentsController,
-    TransactionsController, ExpensesController, ApprovalsController, LedgerController, ReportsController,
+    TransactionsController, ExpensesController, ApprovalsController, LedgerController, ReportsController, FinanceSummaryController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     AuthService, ClientsService, ProjectsService, ApprovalsService, InvoicesService, QuotationsService, PdfService,
-    BachsClient, GatewayService, PortalService, TransactionsService, ExpensesService, ReportsService,
+    BachsClient, GatewayService, PortalService, TransactionsService, ExpensesService, ReportsService, FinanceSummaryService,
   ],
 })
 export class AppModule {}
