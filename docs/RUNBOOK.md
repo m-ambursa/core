@@ -6,7 +6,7 @@ How to run the system day to day, in plain language. Everything marked "iPad" wo
 
 - Agents read records and write drafts. **You decide, send, pay and publish.**
 - Open one page each day: the Command centre, at https://nexcove-ledger-web.vercel.app
-- To stop the agents, use **Pause all** in the Command centre.
+- To stop the agents, switch **Agents** to **Off** at the top of the Command centre.
 - No reply to an approval means no.
 - Money figures come from NexCove Ledger only.
 
@@ -46,10 +46,10 @@ Follow-up drafts on days 3, 7 and 14 count from that date.
 
 There are two switches, and they work in opposite ways.
 
-| Switch             | Ticked means                 | Where                                                     |
-| ------------------ | ---------------------------- | --------------------------------------------------------- |
-| Agents paused      | **Everything stops**         | Command centre, **Agents** section, or Settings in Notion |
-| Department: [name] | That department **may work** | Notion command centre, Setup tab                          |
+| Switch             | Ticked means                 | Where                                                               |
+| ------------------ | ---------------------------- | ------------------------------------------------------------------- |
+| Agents paused      | **Everything stops**         | Command centre, **Agents** switch at the top, or Settings in Notion |
+| Department: [name] | That department **may work** | Notion command centre, Setup tab                                    |
 
 The agent reads the switch when a run starts. A run already under way may finish. These switches are instructions the agent follows. The firmer stop is to switch the scheduled task off:
 
@@ -64,7 +64,7 @@ Do this one job at a time.
 
 1. Fill in the settings marked MISSING (Notion command centre, Setup tab) and approve the Knowledge base pages.
 2. Start with the daily briefing. Switch its task on at https://claude.ai/code/routines
-3. In the Command centre, choose **Let them run**.
+3. In the Command centre, switch **Agents** to **On**.
 4. The next day, check the Agent log for a Success row and read the briefing.
 5. After a few good days, switch on weekly prospects, then follow-up drafts, then the weekly report.
 6. Payment reminders (job 4) wait until Ledger sends its figures.

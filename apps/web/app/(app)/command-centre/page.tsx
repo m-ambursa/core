@@ -9,7 +9,7 @@ import { useUser } from '@/lib/user';
 import { Icon } from '@/components/Icon';
 import { Page } from '@/components/Page';
 import { ErrorBox, Kpi } from '@/components/ui';
-import { Agents, PauseDialog } from '@/components/command-centre/Agents';
+import { Agents, AgentSwitch, AgentSwitchDialog } from '@/components/command-centre/Agents';
 import { DecisionDrawer, Decisions } from '@/components/command-centre/Decisions';
 import { Money } from '@/components/command-centre/Money';
 import { LeadDrawer, Pipeline } from '@/components/command-centre/Pipeline';
@@ -39,7 +39,7 @@ export default function CommandCentre() {
   const { data, error, loading, reload } = useApi<Overview>(founder ? '/command-centre' : null);
   const [decision, setDecision] = useState<Decision | null>(null);
   const [lead, setLead] = useState<Lead | null>(null);
-  const [pausing, setPausing] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [telegram, setTelegram] = useState(false);
 
   // Coming back to the iPad tab shows current records, not this morning's.
@@ -77,6 +77,7 @@ export default function CommandCentre() {
       }
       actions={
         <>
+          {data && <AgentSwitch paused={paused} open={() => setSwitching(true)} />}
           <button className="btn" onClick={() => setTelegram(true)} disabled={!data}>
             <Icon name="bell" />
             Notifications
@@ -191,16 +192,7 @@ export default function CommandCentre() {
           </Panel>
         </div>
         <div className="stack">
-          <Panel<AgentsData>
-            title="Agents"
-            block={data?.agents}
-            {...p}
-            actions={
-              <button className={`btn sm${paused ? '' : ' primary'}`} onClick={() => setPausing(true)}>
-                {paused ? 'Let them run' : 'Pause all'}
-              </button>
-            }
-          >
+          <Panel<AgentsData> title="Agents" block={data?.agents} {...p}>
             {(d) => <Agents d={d} />}
           </Panel>
           <Panel<MoneyData>
@@ -246,12 +238,13 @@ export default function CommandCentre() {
           }}
         />
       )}
-      {pausing && paused !== null && (
-        <PauseDialog
+      {switching && data && (
+        <AgentSwitchDialog
           paused={paused}
-          close={() => setPausing(false)}
+          connected={data.notionConnected}
+          close={() => setSwitching(false)}
           done={() => {
-            setPausing(false);
+            setSwitching(false);
             reload();
           }}
         />
