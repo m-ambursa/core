@@ -14,7 +14,7 @@ Last updated: 26 December 2026
 | Agents                                        | Nine written and tested. "Agents paused" is on and no job has run on its schedule |
 | Scheduled tasks                               | Jobs 1, 2, 3 and 5 exist, switched off. Jobs 4 and 6 to 11 are not created        |
 
-The live site still runs the version from before Ledger and the HQ were combined. It has the same features. Release this project to bring the two in line.
+The live website and API have run this combined project since 26 December 2026. To go back, see [Deployment](DEPLOYMENT.md).
 
 ## Next steps
 
