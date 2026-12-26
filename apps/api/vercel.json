@@ -1,0 +1,22 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "regions": ["fra1"],
+  "buildCommand": "npm run vercel-build",
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{dist/**,../../node_modules/.prisma/client/**}"
+    }
+  },
+  "crons": [
+    { "path": "/finance-summary/publish", "schedule": "30 4 * * *" },
+    { "path": "/notifications/run", "schedule": "0 5 * * *" }
+  ],
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index.js"
+    }
+  ]
+}

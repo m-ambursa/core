@@ -1,0 +1,202 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Currency, Prisma } from '@prisma/client';
+import { AuditService } from '../core/audit.service';
+import { CounterService } from '../core/counter.service';
+import { PrismaService } from '../core/prisma.service';
+import { AuthUser } from '../common/decorators';
+import { balanceOf, isOpen, overdueDays } from '../common/invoice-utils';
+import { D, r2, sum, ZERO } from '../common/money';
+import { daysBetween } from '../common/dates';
+import { ClientDto } from './clients.dto';
+
+/** Client records, with their balances and payment behaviour. */
+@Injectable()
+export class ClientsService {
+  constructor(
+    private prisma: PrismaService,
+    private counters: CounterService,
+    private audit: AuditService,
+  ) {}
+
+  async list(search?: string) {
+    const where: Prisma.ClientWhereInput = search
+      ? {
+          OR: [
+            { name: { contains: search, mode: 'insensitive' } },
+            { code: { contains: search, mode: 'insensitive' } },
+            { city: { contains: search, mode: 'insensitive' } },
+          ],
+        }
+      : {};
+    const clients = await this.prisma.client.findMany({
+      where,
+      orderBy: { name: 'asc' },
+      include: {
+        contacts: { orderBy: [{ isBilling: 'desc' }, { createdAt: 'asc' }] },
+        _count: { select: { projects: true } },
+        invoices: {
+          where: { status: { notIn: ['DRAFT', 'VOID'] } },
+          select: {
+            total: true,
+            amountPaid: true,
+            fxRate: true,
+            status: true,
+            dueDate: true,
+            currency: true,
+          },
+        },
+      },
+    });
+    return clients.map((c) => {
+      const billed = sum(c.invoices.map((i) => i.total));
+      const billedNgn = sum(c.invoices.map((i) => r2(D(i.total).times(i.fxRate))));
+      const open = c.invoices.filter(isOpen);
+      const outstanding = sum(open.map(balanceOf));
+      const outstandingNgn = sum(open.map((i) => r2(balanceOf(i).times(i.fxRate))));
+      const od = open.map((i) => overdueDays(i)).filter((d) => d > 0);
+      const { invoices, contacts, _count, ...rest } = c;
+      return {
+        ...rest,
+        primaryContact: contacts[0] ?? null,
+        projectCount: _count.projects,
+        invoiceCount: invoices.length,
+        lifetimeBilled: billed,
+        lifetimeBilledNgn: billedNgn,
+        outstanding,
+        outstandingNgn,
+        overdueCount: od.length,
+        maxDaysOverdue: od.length ? Math.max(...od) : 0,
+      };
+    });
+  }
+
+  async get(id: string) {
+    const c = await this.prisma.client.findUnique({
+      where: { id },
+      include: {
+        contacts: { orderBy: [{ isBilling: 'desc' }, { createdAt: 'asc' }] },
+        projects: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            invoices: {
+              where: { status: { notIn: ['DRAFT', 'VOID'] } },
+              select: { subtotal: true, discountAmount: true, total: true, amountPaid: true },
+            },
+          },
+        },
+        invoices: {
+          orderBy: { issueDate: 'desc' },
+          include: { project: { select: { name: true, code: true } } },
+        },
+        payments: {
+          where: { status: 'SUCCESSFUL' },
+          orderBy: { paidAt: 'desc' },
+          include: { invoice: { select: { number: true, dueDate: true, issueDate: true } } },
+        },
+      },
+    });
+    if (!c) throw new NotFoundException('Client not found.');
+    const issued = c.invoices.filter((i) => i.status !== 'DRAFT' && i.status !== 'VOID');
+    const open = issued.filter(isOpen);
+    const overdue = open.filter((i) => overdueDays(i) > 0);
+    const paidInvoices = issued.filter((i) => i.status === 'PAID');
+    // Days to pay = last payment date − issue date for fully paid invoices.
+    const lastPay = new Map<string, Date>();
+    for (const p of c.payments) {
+      if (!p.paidAt) continue;
+      const prev = lastPay.get(p.invoiceId);
+      if (!prev || prev < p.paidAt) lastPay.set(p.invoiceId, p.paidAt);
+    }
+    const dtp = paidInvoices
+      .map((i) => (lastPay.get(i.id) ? daysBetween(i.issueDate, lastPay.get(i.id)!) : null))
+      .filter((x): x is number => x !== null);
+    const onTime = paidInvoices.filter(
+      (i) => lastPay.get(i.id) && lastPay.get(i.id)! <= new Date(i.dueDate.getTime() + 86_400_000),
+    ).length;
+    const nextDue = open
+      .filter((i) => overdueDays(i) === 0)
+      .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())[0];
+    return {
+      ...c,
+      projects: c.projects.map(({ invoices, ...p }) => ({
+        ...p,
+        netInvoiced: sum(invoices.map((i) => D(i.subtotal).minus(i.discountAmount))),
+        outstanding: sum(invoices.map(balanceOf)),
+      })),
+      invoices: c.invoices.map((i) => ({ ...i, balance: balanceOf(i), overdueDays: overdueDays(i) })),
+      summary: {
+        currency: c.currency,
+        billed: sum(issued.map((i) => i.total)),
+        billedNgn: sum(issued.map((i) => r2(D(i.total).times(i.fxRate)))),
+        received: sum(issued.map((i) => i.amountPaid)),
+        outstanding: sum(open.map(balanceOf)),
+        outstandingNgn: sum(open.map((i) => r2(balanceOf(i).times(i.fxRate)))),
+        overdue: overdue.length ? sum(overdue.map(balanceOf)) : ZERO,
+        overdueCount: overdue.length,
+        nextDue: nextDue
+          ? { number: nextDue.number, dueDate: nextDue.dueDate, balance: balanceOf(nextDue) }
+          : null,
+        averageDaysToPay: dtp.length ? Math.round(dtp.reduce((a, b) => a + b, 0) / dtp.length) : null,
+        paidOnTime: paidInvoices.length ? { count: onTime, of: paidInvoices.length } : null,
+      },
+    };
+  }
+
+  async create(dto: ClientDto, user: AuthUser) {
+    return this.prisma.run(async (tx) => {
+      const code = await this.counters.next('CL', tx);
+      const { contact, ...data } = dto;
+      const client = await tx.client.create({
+        data: {
+          ...data,
+          name: dto.name!,
+          code,
+          currency: (dto.currency ?? 'NGN') as Currency,
+          contacts: contact?.name ? { create: [{ ...contact, isBilling: true }] } : undefined,
+        },
+        include: { contacts: true },
+      });
+      await this.audit.log(
+        {
+          userId: user.id,
+          action: 'client.create',
+          entity: 'Client',
+          entityId: client.id,
+          summary: `${user.name} added client ${client.name} (${code}).`,
+        },
+        tx,
+      );
+      return client;
+    });
+  }
+
+  async update(id: string, dto: ClientDto, user: AuthUser) {
+    const existing = await this.prisma.client.findUnique({ where: { id }, include: { contacts: true } });
+    if (!existing) throw new NotFoundException('Client not found.');
+    if (dto.currency && dto.currency !== existing.currency) {
+      const n = await this.prisma.invoice.count({ where: { clientId: id, status: { not: 'DRAFT' } } });
+      if (n > 0)
+        throw new BadRequestException('The billing currency cannot change once invoices have been issued.');
+    }
+    return this.prisma.run(async (tx) => {
+      const { contact, ...data } = dto;
+      const client = await tx.client.update({ where: { id }, data });
+      if (contact?.name) {
+        const billing = existing.contacts.find((c) => c.isBilling);
+        if (billing) await tx.contact.update({ where: { id: billing.id }, data: contact });
+        else await tx.contact.create({ data: { ...contact, clientId: id, isBilling: true } });
+      }
+      await this.audit.log(
+        {
+          userId: user.id,
+          action: 'client.update',
+          entity: 'Client',
+          entityId: id,
+          summary: `${user.name} updated client ${client.name}.`,
+        },
+        tx,
+      );
+      return client;
+    });
+  }
+}
