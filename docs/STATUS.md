@@ -14,6 +14,8 @@ Last updated: 26 December 2026
 | Agents                                        | Nine written and tested. "Agents paused" is on and no job has run on its schedule |
 | Scheduled tasks                               | Jobs 1, 2, 3 and 5 exist, switched off. Jobs 4 and 6 to 11 are not created        |
 
+The live site still runs the version from before Ledger and the HQ were combined. It has the same features. Release this project to bring the two in line.
+
 ## Next steps
 
 1. Turn on two-step sign-in for the founder.
@@ -41,6 +43,7 @@ Last updated: 26 December 2026
 
 ## Other open items
 
+- Avast blocks both live addresses as "URL:Phishing" (seen 26 December 2026). It is probably a false alarm. Report both to Avast, and consider using our own domain. Clients who use Avast may see the warning on payment links.
 - Hosting: the Vercel Hobby plan is for non-commercial use. No free alternative is chosen yet.
 - Fill in and approve the ten Knowledge base pages in Notion.
 - Client contract, contractor contract and privacy terms need a lawyer.
