@@ -1,0 +1,35 @@
+{
+  "name": "nexcove",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d db",
+    "db:migrate": "npm run migrate -w apps/api",
+    "db:seed": "npm run seed -w apps/api",
+    "dev:api": "npm run dev -w apps/api",
+    "dev:web": "npm run dev -w apps/web",
+    "build": "npm run build -w apps/api && npm run build -w apps/web",
+    "typecheck": "npm run typecheck -w apps/api && npm run typecheck -w apps/web",
+    "smoke": "node scripts/smoke.mjs",
+    "test:finance": "npm run test:finance -w apps/api",
+    "format": "prettier --write .",
+    "check": "npm run typecheck && prettier --check . && npm run agents:check",
+    "test:api": "npm run test:e2e -w apps/api",
+    "test:command": "npm run test:command -w apps/api",
+    "agents:check": "node agents/check.mjs",
+    "agents:fix": "node agents/check.mjs --fix",
+    "agents:build": "node agents/jobs/build.mjs",
+    "agents:test": "node agents/tests/run.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "description": "NexCove Studio in one project: Ledger, the Command centre and the AI agents.",
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}

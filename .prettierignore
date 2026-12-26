@@ -1,0 +1,11 @@
+node_modules
+dist
+.next
+package-lock.json
+apps/api/src/generated
+apps/api/prisma/migrations
+agents/prompts
+agents/templates
+agents/jobs/generated
+docs/BLUEPRINT.md
+next-env.d.ts

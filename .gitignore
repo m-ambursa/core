@@ -1,0 +1,13 @@
+node_modules
+dist
+.next
+.env
+.env.local
+*.tsbuildinfo
+uploads
+apps/api/src/generated
+coverage
+next-env.d.ts
+.vercel
+agents/jobs/generated
+agents/tests/last-run.json
