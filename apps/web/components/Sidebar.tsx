@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useUser } from '@/lib/user';
-import { isFinance, isFounder, isManagement } from '@/lib/roles';
+import { homeFor, hwCosts, hwView, isFinance, isFounder, isManagement } from '@/lib/roles';
 import { Icon } from './Icon';
 import { Emblem, Logo } from './Logo';
 import { useNav } from '@/lib/nav';
@@ -15,7 +15,7 @@ export function Sidebar() {
   const { user, badges } = useUser();
   const { collapsed, mobileOpen, closeMobile } = useNav();
   const m = isManagement(user.role);
-  const home = isFounder(user.role) ? '/command-centre' : m ? '/dashboard' : '/projects';
+  const home = homeFor(user.role);
   const groups: { title: string; items: Item[] }[] = [
     {
       title: 'Overview',
@@ -28,7 +28,7 @@ export function Sidebar() {
       title: 'Business',
       items: [
         { href: '/clients', label: 'Clients', icon: 'clients', show: m },
-        { href: '/projects', label: 'Projects', icon: 'projects' },
+        { href: '/projects', label: 'Projects', icon: 'projects', show: m || user.role === 'STAFF' },
         { href: '/quotations', label: 'Quotations', icon: 'quote', show: m },
         { href: '/invoices', label: 'Invoices', icon: 'invoice', show: m, badge: badges.overdueInvoices },
       ],
@@ -44,7 +44,7 @@ export function Sidebar() {
           show: m,
           badge: badges.unmatchedTransactions,
         },
-        { href: '/expenses', label: 'Expenses', icon: 'expenses' },
+        { href: '/expenses', label: 'Expenses', icon: 'expenses', show: m || user.role === 'STAFF' },
         { href: '/accounting', label: 'Accounting', icon: 'accounting', show: m },
         {
           href: '/reconciliation',
@@ -52,6 +52,15 @@ export function Sidebar() {
           icon: 'reconcile',
           show: isFinance(user.role) || user.role === 'PARTNER',
         },
+      ],
+    },
+    {
+      title: 'Hardware',
+      items: [
+        { href: '/hardware/products', label: 'Products', icon: 'box', show: hwView(user.role) },
+        { href: '/hardware/categories', label: 'Categories', icon: 'tree', show: hwView(user.role) },
+        { href: '/hardware/suppliers', label: 'Suppliers', icon: 'truck', show: hwCosts(user.role) },
+        { href: '/hardware/pricing', label: 'Pricing calculator', icon: 'scale', show: hwCosts(user.role) },
       ],
     },
     { title: 'Insights', items: [{ href: '/reports', label: 'Reports', icon: 'reports', show: m }] },

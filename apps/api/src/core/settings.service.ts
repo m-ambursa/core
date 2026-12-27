@@ -33,6 +33,13 @@ export interface PolicySettings {
   requireTotpForManagement: boolean;
 }
 
+export interface HardwareSettings {
+  /** Selling below this gross margin needs a reason (and, from Phase 2, approval). */
+  minMarginPercent: number;
+  /** Supplier quotes older than this are flagged as stale in comparisons. */
+  staleQuoteDays: number;
+}
+
 export const DEFAULT_SETTINGS = {
   org: {
     name: 'NexCove Technologies',
@@ -69,6 +76,7 @@ export const DEFAULT_SETTINGS = {
     defaultPaymentTermsDays: 14,
     requireTotpForManagement: true,
   } as PolicySettings,
+  hardware: { minMarginPercent: 10, staleQuoteDays: 30 } as HardwareSettings,
 };
 
 export type SettingKey = keyof typeof DEFAULT_SETTINGS;

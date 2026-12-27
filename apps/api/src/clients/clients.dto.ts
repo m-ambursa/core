@@ -35,5 +35,7 @@ export class ClientDto {
   @IsOptional() @IsInt() @Min(0) @Max(180) paymentTermsDays?: number;
   @IsOptional() @IsBoolean() vatApplicable?: boolean;
   @IsOptional() @IsBoolean() archived?: boolean;
+  /** COMPANY (B2B) needs full company details; INDIVIDUAL (B2C) needs a name and an email or phone. */
+  @IsOptional() @IsIn(['COMPANY', 'INDIVIDUAL']) kind?: 'COMPANY' | 'INDIVIDUAL';
   @IsOptional() @ValidateNested() @Type(() => ContactDto) contact?: ContactDto;
 }

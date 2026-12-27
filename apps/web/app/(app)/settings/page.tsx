@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { post, put } from '@/lib/api';
+import { patch, post, put } from '@/lib/api';
 import { date, money, n } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { useUser } from '@/lib/user';
@@ -12,7 +12,7 @@ import { useToast } from '@/components/Toast';
 import { Card, Chip, ErrorBox, Skeleton, Tabs } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Tab = 'org' | 'policy' | 'payments' | 'fx' | 'numbering';
+type Tab = 'org' | 'policy' | 'payments' | 'fx' | 'hardware' | 'numbering';
 const ORG_FIELDS: [string, string][] = [
   ['name', 'Trading name'],
   ['legalName', 'Legal name'],
@@ -86,6 +86,7 @@ export default function SettingsPage() {
           { value: 'policy', label: 'Policies' },
           { value: 'payments', label: 'Payments' },
           { value: 'fx', label: 'Exchange rates' },
+          { value: 'hardware', label: 'Hardware' },
           { value: 'numbering', label: 'Numbering' },
         ]}
       />
@@ -219,7 +220,7 @@ export default function SettingsPage() {
                     checked={!!policy.requireTotpForManagement}
                     onChange={(e) => setPolicy({ ...policy, requireTotpForManagement: e.target.checked })}
                   />
-                  Require two-factor sign-in for Founder, Partner and Finance Admin
+                  Require two-factor sign-in for everyone except Staff (management and hardware roles)
                 </label>
               </div>
               {founder && (
@@ -243,6 +244,7 @@ export default function SettingsPage() {
               )}
             </Card>
           )}
+          {tab === 'hardware' && <HardwareSettings founder={founder} />}
           {tab === 'payments' && (
             <div className="grid g2" style={{ alignItems: 'start' }}>
               <Card
@@ -423,5 +425,76 @@ export default function SettingsPage() {
         </>
       )}
     </Page>
+  );
+}
+
+function HardwareSettings({ founder }: { founder: boolean }) {
+  const toast = useToast();
+  const { data, error, loading, reload } = useApi<any>('/hardware/settings');
+  const [f, setF] = useState<{ minMarginPercent: string; staleQuoteDays: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const v =
+    f ??
+    (data
+      ? { minMarginPercent: String(data.minMarginPercent), staleQuoteDays: String(data.staleQuoteDays) }
+      : null);
+  if (error) return <ErrorBox message={error} onRetry={reload} />;
+  if (loading || !v)
+    return (
+      <Card>
+        <Skeleton rows={2} />
+      </Card>
+    );
+  const save = async () => {
+    setBusy(true);
+    try {
+      await patch('/hardware/settings', {
+        minMarginPercent: Number(v.minMarginPercent),
+        staleQuoteDays: Number(v.staleQuoteDays),
+      });
+      toast('Hardware settings saved.');
+      setF(null);
+      reload();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+    setBusy(false);
+  };
+  return (
+    <Card title="Hardware pricing" sub="Used when selling prices are set and when suppliers are compared.">
+      <div className="form-grid" style={{ maxWidth: 640 }}>
+        <div className="field">
+          <label htmlFor="h-min">Minimum margin (%)</label>
+          <input
+            id="h-min"
+            className="input num"
+            inputMode="decimal"
+            readOnly={!founder}
+            value={v.minMarginPercent}
+            onChange={(e) => setF({ ...v, minMarginPercent: e.target.value })}
+          />
+          <span className="hint">A selling price below this margin needs a written reason</span>
+        </div>
+        <div className="field">
+          <label htmlFor="h-stale">Supplier prices go stale after (days)</label>
+          <input
+            id="h-stale"
+            className="input num"
+            inputMode="numeric"
+            readOnly={!founder}
+            value={v.staleQuoteDays}
+            onChange={(e) => setF({ ...v, staleQuoteDays: e.target.value })}
+          />
+          <span className="hint">Older prices are flagged in the supplier comparison</span>
+        </div>
+      </div>
+      {founder && (
+        <div className="mt16">
+          <button className="btn primary" disabled={busy} onClick={save}>
+            {busy ? 'Saving…' : 'Save hardware settings'}
+          </button>
+        </div>
+      )}
+    </Card>
   );
 }

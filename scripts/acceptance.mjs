@@ -98,7 +98,13 @@ export const steps = [
     async (ctx) => {
       const client = await ctx.ok('F', 'POST', '/clients', {
         name: `Acceptance Client ${Date.now().toString(36)}`,
+        legalName: 'Acceptance Client Ltd (sample)',
+        rcNumber: 'RC-000999',
+        tin: '00000999-0001',
+        address: '9 Sample Way',
         city: 'Abuja',
+        email: 'ap@acceptance.example',
+        phone: '+234 800 000 0999',
         contact: { name: 'Sample Contact', email: 'ap@acceptance.example' },
       });
       ctx.state.client = client;
@@ -436,6 +442,253 @@ export const steps = [
       }
       const dash = await ctx.ok('F', 'GET', '/dashboard');
       assert(dash.kpis && dash.series.length === 12, 'dashboard payload');
+    },
+  ],
+
+  // ---------- NexCove Hardware, phase 1 ----------
+
+  [
+    'Clients: B2B needs company details, B2C needs only a name and contact',
+    async (ctx) => {
+      const bad = await ctx.req('F', 'POST', '/clients', {
+        name: 'Half Company (sample)',
+        kind: 'COMPANY',
+        city: 'Abuja',
+      });
+      eq(bad.status, 400, 'company without details');
+      assert(
+        /RC number/.test(bad.data.message) && /TIN/.test(bad.data.message),
+        `message names the missing details: ${bad.data.message}`,
+      );
+      const noContact = await ctx.req('F', 'POST', '/clients', { name: 'Ada Sample', kind: 'INDIVIDUAL' });
+      eq(noContact.status, 400, 'individual without email or phone');
+      const ind = await ctx.ok('F', 'POST', '/clients', {
+        name: 'Ada Sample',
+        kind: 'INDIVIDUAL',
+        phone: '+234 800 000 0001',
+      });
+      eq(ind.kind, 'INDIVIDUAL', 'individual created');
+      const erase = await ctx.req('F', 'PATCH', `/clients/${ctx.state.client.id}`, { tin: '' });
+      eq(erase.status, 400, 'a business client cannot have its TIN erased');
+      const edit = await ctx.ok('F', 'PATCH', `/clients/${ctx.state.client.id}`, { city: 'Lagos' });
+      eq(edit.city, 'Lagos', 'an ordinary edit to a business client still works');
+      const halden = (await ctx.ok('F', 'GET', '/clients?search=Halden'))[0];
+      await ctx.ok('F', 'PATCH', `/clients/${halden.id}`, { industry: 'Logistics and haulage' });
+    },
+  ],
+
+  [
+    'Hardware roles: Sales sees selling prices only; new roles get nothing else',
+    async (ctx) => {
+      for (const [who, email] of [
+        ['SA', 'sales@example.com'],
+        ['PR', 'procurement@example.com'],
+        ['VW', 'viewer@example.com'],
+        ['FA', 'finance@example.com'],
+      ])
+        await login(ctx, who, email, 'Demo-Pass-2026');
+      const list = await ctx.ok('SA', 'GET', '/hardware/products?search=NET-RTR-01');
+      const row = list.rows.find((r) => r.sku === 'NET-RTR-01');
+      assert(row && row.sellingPrice !== undefined, 'sales sees the router and its selling price');
+      eq(row.vatAmount, '3750.00', 'sales sees VAT on the ₦50,000 router');
+      eq(row.priceIncVat, '53750.00', 'and the price with VAT');
+      for (const k of ['lastProcurementPrice', 'internalNotes', 'supplierCount'])
+        assert(!(k in row), `sales list has no ${k}`);
+      const detail = await ctx.ok('SA', 'GET', `/hardware/products/${row.id}`);
+      for (const k of ['lastProcurementPrice', 'internalNotes', 'bestSupplierPriceNgn', 'marginAtBestPrice'])
+        assert(!(k in detail), `sales detail has no ${k}`);
+      ctx.state.router = row;
+      for (const [who, method, path] of [
+        ['SA', 'GET', '/hardware/suppliers'],
+        ['SA', 'GET', `/hardware/products/${row.id}/comparison`],
+        ['SA', 'POST', '/hardware/pricing/calculate'],
+        ['SA', 'PATCH', `/hardware/products/${row.id}`],
+        ['VW', 'PATCH', `/hardware/products/${row.id}`],
+        ['VW', 'GET', '/hardware/suppliers'],
+        ['SA', 'GET', '/dashboard'],
+        ['SA', 'GET', '/clients'],
+        ['PR', 'GET', '/projects'],
+        ['VW', 'GET', '/invoices'],
+        ['PR', 'GET', '/expenses'],
+      ]) {
+        const r = await ctx.req(
+          who,
+          method,
+          path,
+          method === 'GET' ? undefined : { sellingPrice: 1, supplierPrice: 1 },
+        );
+        eq(r.status, 403, `${who} ${method} ${path}`);
+      }
+      const me = await ctx.ok('SA', 'GET', '/auth/me');
+      eq(me.user.role, 'SALES', 'sales can still read their own profile');
+      const proc = await ctx.ok('PR', 'GET', `/hardware/products/${row.id}`);
+      assert('internalNotes' in proc && 'bestSupplierPriceNgn' in proc, 'procurement sees costs');
+      const procPrice = await ctx.req('PR', 'PATCH', `/hardware/products/${row.id}`, { sellingPrice: 55000 });
+      eq(procPrice.status, 403, 'procurement cannot set selling prices');
+      const faDetails = await ctx.req('FA', 'PATCH', `/hardware/products/${row.id}`, {
+        name: 'Renamed by finance',
+      });
+      eq(faDetails.status, 403, 'finance can price but not edit product details');
+    },
+  ],
+
+  [
+    'Pricing engine: ₦40,000 + ₦2,000 → landed ₦42,000; ₦50,000 → profit ₦8,000, 16% margin',
+    async (ctx) => {
+      const r = await ctx.ok('PR', 'POST', '/hardware/pricing/calculate', {
+        supplierPrice: 40000,
+        transport: 2000,
+        other: 0,
+        sellingPrice: 50000,
+      });
+      eq(r.landedCost, '42000.00', 'landed cost');
+      eq(r.grossProfit, '8000.00', 'gross profit');
+      eq(r.marginPercent, 16, 'margin');
+      eq(r.markupPercent, 19.05, 'markup');
+      const pct = await ctx.ok('PR', 'POST', '/hardware/pricing/calculate', {
+        supplierPrice: 40000,
+        transport: 2000,
+        markupType: 'PERCENT',
+        markupValue: 20,
+      });
+      eq(pct.sellingPrice, '50400.00', 'percentage markup');
+      const fixed = await ctx.ok('PR', 'POST', '/hardware/pricing/calculate', {
+        supplierPrice: 40000,
+        transport: 2000,
+        markupType: 'FIXED',
+        markupValue: 8000,
+      });
+      eq(fixed.sellingPrice, '50000.00', 'fixed markup');
+    },
+  ],
+
+  [
+    'Supplier comparison suggests the lowest landed cost; unavailable suppliers are skipped',
+    async (ctx) => {
+      const c = await ctx.ok(
+        'PR',
+        'GET',
+        `/hardware/products/${ctx.state.router.id}/comparison?transport=2000`,
+      );
+      assert(c.suggestion, 'there is a suggestion');
+      eq(c.suggestion.landedCostNgn, '42000.00', 'suggested landed cost (₦40,000 + ₦2,000)');
+      assert(/Sample Networks/.test(c.suggestion.supplier), `suggested supplier: ${c.suggestion.supplier}`);
+      eq(c.options.find((o) => o.suggested).marginAtCurrentPrice, 16, 'margin at the ₦50,000 selling price');
+      const ups = (await ctx.ok('PR', 'GET', '/hardware/products?search=PWR-UPS-01')).rows[0];
+      const u = await ctx.ok('PR', 'GET', `/hardware/products/${ups.id}/comparison`);
+      const unavailable = u.options.find((o) => o.availability === 'UNAVAILABLE');
+      assert(
+        unavailable && !unavailable.eligible && !unavailable.suggested,
+        'the unavailable supplier is not suggested',
+      );
+    },
+  ],
+
+  [
+    'Supplier prices are append-only: a new price adds a row and the old one is kept',
+    async (ctx) => {
+      const c = await ctx.ok('PR', 'GET', `/hardware/products/${ctx.state.router.id}/comparison`);
+      const link = c.options.find((o) => o.suggested);
+      const before = await ctx.ok('PR', 'GET', `/hardware/supplier-products/${link.linkId}/quotes`);
+      const today = new Date().toISOString().slice(0, 10);
+      await ctx.ok('PR', 'POST', `/hardware/supplier-products/${link.linkId}/quotes`, {
+        price: 39500,
+        quotedOn: today,
+        reference: 'ACC-1',
+        availabilityConfirmed: true,
+      });
+      const after = await ctx.ok('PR', 'GET', `/hardware/supplier-products/${link.linkId}/quotes`);
+      eq(after.quotes.length, before.quotes.length + 1, 'one more quote row');
+      eq(after.quotes[0].price, '39500', 'latest price first');
+      assert(
+        before.quotes.every((q) => after.quotes.some((a) => a.id === q.id && a.price === q.price)),
+        'earlier quotes unchanged',
+      );
+      const edit = await ctx.req(
+        'PR',
+        'PATCH',
+        `/hardware/supplier-products/${link.linkId}/quotes/${before.quotes[0].id}`,
+        { price: 1 },
+      );
+      eq(edit.status, 404, 'there is no route to edit a quote');
+      const future = await ctx.req('PR', 'POST', `/hardware/supplier-products/${link.linkId}/quotes`, {
+        price: 1,
+        quotedOn: '2999-01-01',
+      });
+      eq(future.status, 400, 'future-dated quote refused');
+    },
+  ],
+
+  [
+    'Selling below the 10% minimum margin needs a reason; price changes are kept in history',
+    async (ctx) => {
+      const id = ctx.state.router.id;
+      const low = await ctx.req('FA', 'PATCH', `/hardware/products/${id}`, { sellingPrice: 42000 });
+      eq(low.status, 400, 'price below minimum margin without a reason');
+      assert(/below the 10% minimum/.test(low.data.message), `message: ${low.data.message}`);
+      await ctx.ok('FA', 'PATCH', `/hardware/products/${id}`, {
+        sellingPrice: 42000,
+        priceReason: 'Matching a competitor for a school order (sample)',
+      });
+      await ctx.ok('FA', 'PATCH', `/hardware/products/${id}`, {
+        sellingPrice: 50000,
+        priceReason: 'Back to list price',
+      });
+      const p = await ctx.ok('F', 'GET', `/hardware/products/${id}`);
+      eq(p.sellingPrice, '50000', 'price restored');
+      assert(
+        p.priceHistory.length >= 3 && p.priceHistory[1].reason.includes('competitor'),
+        'history keeps each change with its reason',
+      );
+    },
+  ],
+
+  [
+    'Catalogue import: dry run changes nothing; errors block the import; re-import is idempotent',
+    async (ctx) => {
+      const stamp = Date.now().toString(36).toUpperCase();
+      const csv = [
+        'sku,name,category,subcategory,brand,model,specs,availability,public_visible,selling_price',
+        `ACC-${stamp}-1,Acceptance router (sample),Networking,Routers,Example,X1,Ports: 4,Available for quotation,no,`,
+        `ACC-${stamp}-2,Acceptance gadget (sample),Acceptance Category ${stamp},Gadgets,,,,,yes,`,
+        `,Acceptance cable (sample),Cabling & Infrastructure,Fibre,,,,,no,`,
+      ].join('\n');
+      const dry = await ctx.ok('PR', 'POST', '/hardware/products/import', { csv });
+      eq(dry.committed, false, 'dry run');
+      eq(dry.summary.create, 3, 'three to create');
+      eq(dry.summary.newCategories.length, 2, 'two new categories');
+      const none = await ctx.ok('PR', 'GET', `/hardware/products?search=ACC-${stamp}`);
+      eq(none.total, 0, 'dry run created nothing');
+      const broken = await ctx.req('PR', 'POST', '/hardware/products/import', {
+        csv: csv + '\nBAD-1,,Networking,,,,,,,',
+        commit: true,
+      });
+      eq(broken.status, 400, 'a bad row blocks the whole import');
+      eq(
+        (await ctx.ok('PR', 'GET', `/hardware/products?search=ACC-${stamp}`)).total,
+        0,
+        'still nothing created',
+      );
+      const done = await ctx.ok('PR', 'POST', '/hardware/products/import', { csv, commit: true });
+      eq(done.summary.create, 3, 'three created');
+      const again = await ctx.ok('PR', 'POST', '/hardware/products/import', {
+        csv: csv.split('\n').slice(0, 3).join('\n'),
+        commit: true,
+      });
+      eq(again.summary.unchanged, 2, 'unchanged on re-import');
+      eq(again.summary.create, 0, 'no duplicates');
+      const exp = await ctx.req('SA', 'GET', `/hardware/products/export.csv?search=ACC-${stamp}`);
+      eq(exp.status, 200, 'sales can export');
+      const text = exp.data.toString('utf8');
+      assert(
+        text.includes(`ACC-${stamp}-1`) &&
+          !text.includes('last_procurement_price') &&
+          !text.includes('internal_notes'),
+        'sales export has no cost or note columns',
+      );
+      const cat = (await ctx.ok('PR', 'GET', '/hardware/categories')).find((c) => c.name === 'Networking');
+      const del = await ctx.req('PR', 'DELETE', `/hardware/categories/${cat.id}`);
+      eq(del.status, 400, 'a category with products cannot be deleted');
     },
   ],
 ];

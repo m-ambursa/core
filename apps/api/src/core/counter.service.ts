@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService, Tx } from './prisma.service';
 
-type Kind = 'INV' | 'QT' | 'RCT' | 'JE' | 'EXP' | 'TXN' | 'CL' | 'PRJ';
+type Kind = 'INV' | 'QT' | 'RCT' | 'JE' | 'EXP' | 'TXN' | 'CL' | 'PRJ' | 'HW' | 'SUP';
 
 const SPEC: Record<Kind, { pad: number; yearly: boolean }> = {
   INV: { pad: 4, yearly: true },
@@ -12,6 +12,8 @@ const SPEC: Record<Kind, { pad: number; yearly: boolean }> = {
   TXN: { pad: 6, yearly: false },
   CL: { pad: 4, yearly: false },
   PRJ: { pad: 4, yearly: false },
+  HW: { pad: 5, yearly: false },
+  SUP: { pad: 3, yearly: false },
 };
 
 @Injectable()

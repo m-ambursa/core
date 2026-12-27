@@ -9,6 +9,47 @@ import { D, r2, sum, ZERO } from '../common/money';
 import { daysBetween } from '../common/dates';
 import { ClientDto } from './clients.dto';
 
+/** B2B clients need these before they can be created; B2C clients do not. */
+export const COMPANY_REQUIRED: [keyof ClientDto, string][] = [
+  ['legalName', 'registered name'],
+  ['rcNumber', 'RC number'],
+  ['tin', 'TIN'],
+  ['address', 'address'],
+  ['city', 'city'],
+  ['email', 'accounts email'],
+  ['phone', 'phone'],
+];
+const blank = (v: unknown) => v === undefined || v === null || String(v).trim() === '';
+
+export function missingCompanyDetails(c: Partial<Record<keyof ClientDto, unknown>>): string[] {
+  return COMPANY_REQUIRED.filter(([k]) => blank(c[k])).map(([, label]) => label);
+}
+
+function checkKind(dto: ClientDto, existing?: Partial<Record<keyof ClientDto, unknown>> & { kind?: string }) {
+  const kind = dto.kind ?? existing?.kind ?? 'COMPANY';
+  const sent = Object.fromEntries(Object.entries(dto).filter(([, v]) => v !== undefined));
+  const merged = { ...(existing ?? {}), ...sent } as Partial<Record<keyof ClientDto, unknown>>;
+  if (kind === 'INDIVIDUAL') {
+    if (
+      blank(merged.email) &&
+      blank(merged.phone) &&
+      blank((dto.contact as { email?: string } | undefined)?.email)
+    )
+      throw new BadRequestException('Enter an email address or phone number for this customer.');
+    return;
+  }
+  // Creating a business, or turning an individual into one: every company detail is required.
+  // Editing an existing business: details may still be incomplete, but none may be erased.
+  const missing =
+    !existing || existing.kind === 'INDIVIDUAL'
+      ? missingCompanyDetails(merged)
+      : COMPANY_REQUIRED.filter(([k]) => dto[k] !== undefined && blank(dto[k])).map(([, l]) => l);
+  if (missing.length)
+    throw new BadRequestException(
+      `Business clients need their ${missing.join(', ')}. Choose “Individual” for a personal customer.`,
+    );
+}
+
 /** Client records, with their balances and payment behaviour. */
 @Injectable()
 export class ClientsService {
@@ -57,6 +98,10 @@ export class ClientsService {
       const { invoices, contacts, _count, ...rest } = c;
       return {
         ...rest,
+        missingCompanyDetails:
+          rest.kind === 'COMPANY'
+            ? missingCompanyDetails(rest as unknown as Record<keyof ClientDto, unknown>)
+            : [],
         primaryContact: contacts[0] ?? null,
         projectCount: _count.projects,
         invoiceCount: invoices.length,
@@ -118,6 +163,8 @@ export class ClientsService {
       .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())[0];
     return {
       ...c,
+      missingCompanyDetails:
+        c.kind === 'COMPANY' ? missingCompanyDetails(c as unknown as Record<keyof ClientDto, unknown>) : [],
       projects: c.projects.map(({ invoices, ...p }) => ({
         ...p,
         netInvoiced: sum(invoices.map((i) => D(i.subtotal).minus(i.discountAmount))),
@@ -143,6 +190,7 @@ export class ClientsService {
   }
 
   async create(dto: ClientDto, user: AuthUser) {
+    checkKind(dto);
     return this.prisma.run(async (tx) => {
       const code = await this.counters.next('CL', tx);
       const { contact, ...data } = dto;
@@ -178,6 +226,7 @@ export class ClientsService {
       if (n > 0)
         throw new BadRequestException('The billing currency cannot change once invoices have been issued.');
     }
+    checkKind(dto, existing as unknown as Partial<Record<keyof ClientDto, unknown>> & { kind: string });
     return this.prisma.run(async (tx) => {
       const { contact, ...data } = dto;
       const client = await tx.client.update({ where: { id }, data });

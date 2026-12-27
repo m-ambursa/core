@@ -20,6 +20,7 @@ export function ClientDrawer({
   const toast = useToast();
   const billing = client?.contacts?.find((c: any) => c.isBilling) ?? client?.contacts?.[0];
   const [f, setF] = useState({
+    kind: (client?.kind ?? 'COMPANY') as 'COMPANY' | 'INDIVIDUAL',
     name: client?.name ?? '',
     legalName: client?.legalName ?? '',
     rcNumber: client?.rcNumber ?? '',
@@ -46,12 +47,14 @@ export function ClientDrawer({
       [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value,
     });
 
+  const company = f.kind === 'COMPANY';
   const save = async (then: 'close' | 'quote', e?: FormEvent) => {
     e?.preventDefault();
     setBusy(true);
     setError(null);
     const clean = (v: string) => (v.trim() ? v.trim() : undefined);
     const body = {
+      kind: f.kind,
       name: f.name.trim(),
       legalName: clean(f.legalName),
       rcNumber: clean(f.rcNumber),
@@ -65,14 +68,16 @@ export function ClientDrawer({
       currency: f.currency,
       paymentTermsDays: Number(f.paymentTermsDays) || 0,
       vatApplicable: f.vatApplicable,
-      contact: f.contactName.trim()
-        ? {
-            name: f.contactName.trim(),
-            title: clean(f.contactTitle),
-            email: clean(f.contactEmail),
-            phone: clean(f.contactPhone),
-          }
-        : undefined,
+      ...(company ? {} : { legalName: undefined, rcNumber: undefined, tin: undefined, industry: undefined }),
+      contact:
+        company && f.contactName.trim()
+          ? {
+              name: f.contactName.trim(),
+              title: clean(f.contactTitle),
+              email: clean(f.contactEmail),
+              phone: clean(f.contactPhone),
+            }
+          : undefined,
     };
     try {
       const saved = client
@@ -114,74 +119,133 @@ export function ClientDrawer({
             {error}
           </div>
         )}
-        <div className="eyebrow">Company</div>
+        <div className="seg kind-seg" role="group" aria-label="Customer type">
+          <button type="button" aria-pressed={company} onClick={() => setF({ ...f, kind: 'COMPANY' })}>
+            Business (B2B)
+          </button>
+          <button type="button" aria-pressed={!company} onClick={() => setF({ ...f, kind: 'INDIVIDUAL' })}>
+            Individual (B2C)
+          </button>
+        </div>
+        <p className="small muted">
+          {company
+            ? 'Businesses need their registered details for invoices and receipts. Fields marked * are required.'
+            : 'For a personal customer, a name and an email or phone number are enough.'}
+        </p>
+        <div className="eyebrow">{company ? 'Company' : 'Customer'}</div>
         <div className="form-grid">
           <div className="field full">
-            <label htmlFor="c-name">Company name</label>
+            <label htmlFor="c-name">{company ? 'Company name' : 'Full name'} *</label>
             <input id="c-name" className="input" required value={f.name} onChange={set('name')} />
           </div>
+          {company && (
+            <>
+              <div className="field full">
+                <label htmlFor="c-legal">Registered name *</label>
+                <input
+                  id="c-legal"
+                  className="input"
+                  required
+                  value={f.legalName}
+                  onChange={set('legalName')}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="c-rc">RC number *</label>
+                <input
+                  id="c-rc"
+                  className="input mono"
+                  required
+                  value={f.rcNumber}
+                  onChange={set('rcNumber')}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="c-tin">TIN *</label>
+                <input id="c-tin" className="input mono" required value={f.tin} onChange={set('tin')} />
+              </div>
+              <div className="field">
+                <label htmlFor="c-ind">Industry</label>
+                <input id="c-ind" className="input" value={f.industry} onChange={set('industry')} />
+              </div>
+            </>
+          )}
+          <div className="field">
+            <label htmlFor="c-phone">Phone{company ? ' *' : ''}</label>
+            <input
+              id="c-phone"
+              className="input"
+              type="tel"
+              required={company}
+              value={f.phone}
+              onChange={set('phone')}
+            />
+          </div>
+          {!company && (
+            <div className="field">
+              <label htmlFor="c-email-i">Email</label>
+              <input id="c-email-i" type="email" className="input" value={f.email} onChange={set('email')} />
+            </div>
+          )}
           <div className="field full">
-            <label htmlFor="c-legal">Registered name</label>
-            <input id="c-legal" className="input" value={f.legalName} onChange={set('legalName')} />
+            <label htmlFor="c-addr">Address{company ? ' *' : ''}</label>
+            <input
+              id="c-addr"
+              className="input"
+              required={company}
+              value={f.address}
+              onChange={set('address')}
+            />
           </div>
           <div className="field">
-            <label htmlFor="c-rc">RC number</label>
-            <input id="c-rc" className="input mono" value={f.rcNumber} onChange={set('rcNumber')} />
-          </div>
-          <div className="field">
-            <label htmlFor="c-tin">TIN</label>
-            <input id="c-tin" className="input mono" value={f.tin} onChange={set('tin')} />
-          </div>
-          <div className="field">
-            <label htmlFor="c-ind">Industry</label>
-            <input id="c-ind" className="input" value={f.industry} onChange={set('industry')} />
-          </div>
-          <div className="field">
-            <label htmlFor="c-phone">Phone</label>
-            <input id="c-phone" className="input" value={f.phone} onChange={set('phone')} />
-          </div>
-          <div className="field full">
-            <label htmlFor="c-addr">Address</label>
-            <input id="c-addr" className="input" value={f.address} onChange={set('address')} />
-          </div>
-          <div className="field">
-            <label htmlFor="c-city">City</label>
-            <input id="c-city" className="input" value={f.city} onChange={set('city')} />
+            <label htmlFor="c-city">City{company ? ' *' : ''}</label>
+            <input id="c-city" className="input" required={company} value={f.city} onChange={set('city')} />
           </div>
           <div className="field">
             <label htmlFor="c-country">Country</label>
             <input id="c-country" className="input" value={f.country} onChange={set('country')} />
           </div>
         </div>
-        <div className="eyebrow mt8">Billing contact</div>
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="c-cn">Name</label>
-            <input id="c-cn" className="input" value={f.contactName} onChange={set('contactName')} />
-          </div>
-          <div className="field">
-            <label htmlFor="c-ct">Title</label>
-            <input id="c-ct" className="input" value={f.contactTitle} onChange={set('contactTitle')} />
-          </div>
-          <div className="field">
-            <label htmlFor="c-ce">Email</label>
-            <input
-              id="c-ce"
-              type="email"
-              className="input"
-              value={f.contactEmail}
-              onChange={set('contactEmail')}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="c-cp">Phone</label>
-            <input id="c-cp" className="input" value={f.contactPhone} onChange={set('contactPhone')} />
-          </div>
-          <div className="field full">
-            <label htmlFor="c-email">Accounts email (receipts and invoices)</label>
-            <input id="c-email" type="email" className="input" value={f.email} onChange={set('email')} />
-          </div>
-        </div>
+        {company && (
+          <>
+            <div className="eyebrow mt8">Billing contact</div>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="c-cn">Name</label>
+                <input id="c-cn" className="input" value={f.contactName} onChange={set('contactName')} />
+              </div>
+              <div className="field">
+                <label htmlFor="c-ct">Title</label>
+                <input id="c-ct" className="input" value={f.contactTitle} onChange={set('contactTitle')} />
+              </div>
+              <div className="field">
+                <label htmlFor="c-ce">Email</label>
+                <input
+                  id="c-ce"
+                  type="email"
+                  className="input"
+                  value={f.contactEmail}
+                  onChange={set('contactEmail')}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="c-cp">Phone</label>
+                <input id="c-cp" className="input" value={f.contactPhone} onChange={set('contactPhone')} />
+              </div>
+              <div className="field full">
+                <label htmlFor="c-email">Accounts email (receipts and invoices) *</label>
+                <input
+                  id="c-email"
+                  type="email"
+                  className="input"
+                  required
+                  value={f.email}
+                  onChange={set('email')}
+                />
+              </div>
+            </div>
+          </>
+        )}
         <div className="eyebrow mt8">Terms</div>
         <div className="form-grid">
           <div className="field">

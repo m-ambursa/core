@@ -2,6 +2,7 @@
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { SignedIn, SignInPopup } from '@/components/SignIn';
+import { homeFor, Role } from '@/lib/roles';
 
 function LoginArt() {
   // Monochrome isometric ledger blocks.
@@ -45,12 +46,7 @@ function Popup() {
     const safe = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
     window.location.href = r.mustEnrolTotp
       ? '/settings/account?enrol=1'
-      : (safe ??
-        (r.user.role === 'STAFF'
-          ? '/expenses'
-          : r.user.role === 'FOUNDER'
-            ? '/command-centre'
-            : '/dashboard'));
+      : (safe ?? homeFor(r.user.role as Role));
   };
   return (
     <SignInPopup

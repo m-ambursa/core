@@ -45,6 +45,15 @@ import { SettingsController } from './settings/settings.controller';
 import { TransactionsController } from './transactions/transactions.controller';
 import { TransactionsService } from './transactions/transactions.service';
 import { UsersController } from './users/users.controller';
+import { CatalogueService } from './hardware/catalogue.service';
+import { SuppliersService } from './hardware/suppliers.service';
+import {
+  HardwareCategoriesController,
+  HardwareMiscController,
+  HardwareProductsController,
+  HardwareSupplierProductsController,
+  HardwareSuppliersController,
+} from './hardware/hardware.controller';
 
 @Controller()
 class HealthController {
@@ -87,6 +96,11 @@ class HealthController {
     FinanceSummaryController,
     CommandCentreController,
     NotificationsController,
+    HardwareCategoriesController,
+    HardwareProductsController,
+    HardwareSuppliersController,
+    HardwareSupplierProductsController,
+    HardwareMiscController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
@@ -110,6 +124,8 @@ class HealthController {
     StudioNotion,
     Telegram,
     NotificationsService,
+    CatalogueService,
+    SuppliersService,
   ],
 })
 /** Connects every part of the API. */
