@@ -289,3 +289,20 @@ Each phase ends with migrations applied to a local copy of the database, its own
 5. **Email provider** for sending documents (Resend, Postmark, SMTP…), or leave email as "Coming soon" for now.
 6. **Company details for documents**: CAC/RC number, VAT/TIN, address, phone, bank details for transfers, and standard terms and conditions.
 7. **Minimum margin** before a price override needs approval (default 10 %).
+
+---
+
+## Phase 1 status (built locally, not deployed)
+
+Decisions from review: catalogue first; no public website or public API for now; Sales see selling prices and VAT only; Zoho Mail (SMTP) for email in Phase 3; business (B2B) clients need full company details, individuals (B2C) do not; minimum margin 10%.
+
+Built:
+- Roles Sales, Procurement and Viewer. They are refused every existing finance route; costs and suppliers are removed on the server for Sales and Viewer, not just hidden.
+- Categories (three levels), products with specs, images, availability, archive, CSV import (check first, all-or-nothing) and export.
+- Selling prices are stored before VAT, as on invoices; every price shows its VAT and total. Changes are kept in a price history; below the minimum margin a reason is required.
+- Suppliers with terms and categories; supplier prices are append-only; comparison in naira with transport/handling/other, stale and expired flags, minimum-order checks and a suggested supplier.
+- Pricing calculator. Hardware settings (minimum margin, stale-quote days) under Settings → Hardware.
+- Client type: Business (B2B) or Individual (B2C).
+- Starter catalogue: `apps/api/prisma/data/hardware-starter-catalogue.csv` (17 categories, 161 generic product types, no brands or prices). It loads on seed when the catalogue is empty and is meant to be replaced by the master catalogue via Import.
+
+Migration `20261227132338_hardware_catalogue` is additive only (new enum values, one defaulted column on Client, new tables, CHECK constraints). Before production: rehearse on a Neon branch, then deploy with approval.

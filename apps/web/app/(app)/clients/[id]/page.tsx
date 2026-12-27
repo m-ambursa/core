@@ -36,11 +36,15 @@ export default function ClientProfile({ params }: { params: Promise<{ id: string
       </div>
       <div className="grid g-1-2 mt16">
         <div className="stack">
-          <Card title="Company and billing">
+          <Card title={c.kind === 'INDIVIDUAL' ? 'Customer and billing' : 'Company and billing'} actions={<Chip tone="neutral" plain>{c.kind === 'INDIVIDUAL' ? 'Individual (B2C)' : 'Business (B2B)'}</Chip>}>
+            {c.missingCompanyDetails?.length > 0 && <div className="alert warn" role="status" style={{ marginBottom: 12 }}><div>Missing for invoices and receipts: {c.missingCompanyDetails.join(', ')}.{canEdit(user.role) && <> <button className="btn sm" onClick={() => setEdit(true)}>Add details</button></>}</div></div>}
             <dl className="kv">
+              {c.kind !== 'INDIVIDUAL' && <>
               <dt>Registered name</dt><dd>{c.legalName ?? '—'}</dd>
               <dt>RC number</dt><dd className="mono">{c.rcNumber ?? '—'}</dd>
               <dt>TIN</dt><dd className="mono">{c.tin ?? '—'}</dd>
+              </>}
+              <dt>Phone</dt><dd>{c.phone ?? '—'}</dd>
               <dt>Address</dt><dd>{[c.address, c.city, c.country].filter(Boolean).join(', ') || '—'}</dd>
               <dt>Accounts email</dt><dd>{c.email ?? '—'}</dd>
               <dt>Currency</dt><dd className="mono">{c.currency}</dd>

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useUser } from '@/lib/user';
-import { isFinance, isManagement } from '@/lib/roles';
+import { homeFor, hwCosts, hwView, isFinance, isManagement } from '@/lib/roles';
 import { Icon } from './Icon';
 import { Emblem, Logo } from './Logo';
 import { useNav } from '@/lib/nav';
@@ -18,16 +18,22 @@ export function Sidebar() {
     { title: 'Overview', items: [{ href: '/dashboard', label: 'Dashboard', icon: 'dashboard', show: m }] },
     { title: 'Business', items: [
       { href: '/clients', label: 'Clients', icon: 'clients', show: m },
-      { href: '/projects', label: 'Projects', icon: 'projects' },
+      { href: '/projects', label: 'Projects', icon: 'projects', show: m || user.role === 'STAFF' },
       { href: '/quotations', label: 'Quotations', icon: 'quote', show: m },
       { href: '/invoices', label: 'Invoices', icon: 'invoice', show: m, badge: badges.overdueInvoices },
     ] },
     { title: 'Finance', items: [
       { href: '/payments', label: 'Payments', icon: 'payments', show: m },
       { href: '/transactions', label: 'Transactions', icon: 'transactions', show: m, badge: badges.unmatchedTransactions },
-      { href: '/expenses', label: 'Expenses', icon: 'expenses' },
+      { href: '/expenses', label: 'Expenses', icon: 'expenses', show: m || user.role === 'STAFF' },
       { href: '/accounting', label: 'Accounting', icon: 'accounting', show: m },
       { href: '/reconciliation', label: 'Reconciliation', icon: 'reconcile', show: isFinance(user.role) || user.role === 'PARTNER' },
+    ] },
+    { title: 'Hardware', items: [
+      { href: '/hardware/products', label: 'Products', icon: 'box', show: hwView(user.role) },
+      { href: '/hardware/categories', label: 'Categories', icon: 'tree', show: hwView(user.role) },
+      { href: '/hardware/suppliers', label: 'Suppliers', icon: 'truck', show: hwCosts(user.role) },
+      { href: '/hardware/pricing', label: 'Pricing calculator', icon: 'scale', show: hwCosts(user.role) },
     ] },
     { title: 'Insights', items: [{ href: '/reports', label: 'Reports', icon: 'reports', show: m }] },
     { title: 'Administration', items: [
@@ -39,8 +45,8 @@ export function Sidebar() {
   return (
     <aside id="sidebar" className="sidebar" aria-label="Main navigation" data-open={mobileOpen || undefined}>
       <div className="sidebar-brand">
-        <Link href={m ? '/dashboard' : '/projects'} aria-label="NexCove Ledger home" className="brand-full"><Logo variant="light" size={18} /></Link>
-        <Link href={m ? '/dashboard' : '/projects'} aria-label="NexCove Ledger home" className="brand-mark"><Emblem size={18} color="#FFFFFF" /></Link>
+        <Link href={homeFor(user.role)} aria-label="NexCove Ledger home" className="brand-full"><Logo variant="light" size={18} /></Link>
+        <Link href={homeFor(user.role)} aria-label="NexCove Ledger home" className="brand-mark"><Emblem size={18} color="#FFFFFF" /></Link>
         <span className="word">LEDGER</span>
         <button type="button" className="sidebar-close" onClick={closeMobile} aria-label="Close menu"><Icon name="x" /></button>
       </div>

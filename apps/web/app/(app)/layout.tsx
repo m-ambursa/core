@@ -2,7 +2,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { ApiError, get } from '@/lib/api';
-import { isManagement } from '@/lib/roles';
+import { allowedPath, homeFor, isHardwareOnly } from '@/lib/roles';
 import { Badges, Me, UserCtx } from '@/lib/user';
 import { NAV_DRAWER_QUERY, NAV_STORAGE_KEY, NavCtx } from '@/lib/nav';
 import { Sidebar } from '@/components/Sidebar';
@@ -10,7 +10,6 @@ import { ToastProvider } from '@/components/Toast';
 import { ErrorBox } from '@/components/ui';
 import { Emblem } from '@/components/Logo';
 
-const STAFF_ALLOWED = ['/projects', '/expenses', '/settings/account'];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<{ user: Me; mustEnrolTotp: boolean } | null>(null);
@@ -50,9 +49,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const refreshBadges = useCallback(() => { get<Badges>('/badges').then(setBadges).catch(() => undefined); }, []);
 
   useEffect(load, [load]);
-  useEffect(() => { if (me) refreshBadges(); }, [me, path, refreshBadges]);
+  // Badges count invoices, bank lines and approvals: hardware-only roles have none of these.
+  useEffect(() => { if (me && !isHardwareOnly(me.user.role)) refreshBadges(); }, [me, path, refreshBadges]);
   useEffect(() => {
-    if (me && !isManagement(me.user.role) && !STAFF_ALLOWED.some((p) => path.startsWith(p))) router.replace('/expenses');
+    if (me && !allowedPath(me.user.role, path)) router.replace(homeFor(me.user.role));
   }, [me, path, router]);
 
   if (error) return <div style={{ padding: 40, maxWidth: 560 }}><ErrorBox message={error} onRetry={load} /></div>;

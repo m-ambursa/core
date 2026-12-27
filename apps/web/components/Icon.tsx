@@ -35,6 +35,13 @@ const P: Record<string, string> = {
   eyeOff: 'M2 2l12 12M6.6 6.6a2 2 0 0 0 2.8 2.8M4.2 4.7C2.5 5.9 1.5 8 1.5 8S4 12.5 8 12.5c1.3 0 2.4-.4 3.4-1M7 3.6c.3 0 .7-.1 1-.1 4 0 6.5 4.5 6.5 4.5s-.6 1.1-1.7 2.3',
   chevron: 'M6 3.5l4.5 4.5L6 12.5',
   panel: 'M2 2.5h12v11H2zM6 2.5v11',
+  box: 'M8 1.5l6 3v7l-6 3-6-3v-7zM2 4.5l6 3 6-3M8 7.5v7',
+  tree: 'M2 2.5h5v3H2zM9 7h5v3H9zM9 11.5h5v3H9zM4.5 5.5V13H9M4.5 8.5H9',
+  truck: 'M1.5 4h8v7h-8zM9.5 6.5h3l2 2.5v2h-5M4 13a1.3 1.3 0 1 0 0-.01M11.5 13a1.3 1.3 0 1 0 0-.01',
+  scale: 'M8 2v12M4 14h8M2.5 5h11M2.5 5L1 9a2 2 0 0 0 3 0zM13.5 5L12 9a2 2 0 0 0 3 0z',
+  image: 'M2 2.5h12v11H2zM2 11l3.5-3.5 3 3 2-2 3.5 3.5M10.5 6a1 1 0 1 0 0-.01',
+  trash: 'M2.5 4h11M6 4V2.5h4V4M4 4l.7 10h6.6L12 4M6.8 6.5v5M9.2 6.5v5',
+  edit: 'M10.5 2.5l3 3L6 13H3v-3z',
 };
 
 export function Icon({ name, size = 16, title }: { name: keyof typeof P | string; size?: number; title?: string }) {

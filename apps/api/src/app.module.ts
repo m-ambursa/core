@@ -33,6 +33,11 @@ import { SettingsController } from './settings/settings.controller';
 import { TransactionsController } from './transactions/transactions.controller';
 import { TransactionsService } from './transactions/transactions.service';
 import { UsersController } from './users/users.controller';
+import { CatalogueService } from './hardware/catalogue.service';
+import { SuppliersService } from './hardware/suppliers.service';
+import {
+  HardwareCategoriesController, HardwareMiscController, HardwareProductsController, HardwareSupplierProductsController, HardwareSuppliersController,
+} from './hardware/hardware.controller';
 
 @Controller()
 class HealthController {
@@ -53,6 +58,7 @@ class HealthController {
     HealthController, AuthController, UsersController, AuditController, SettingsController, ClientsController, ProjectsController,
     QuotationsController, InvoicesController, PortalController, WebhooksController, SettlementsController, PaymentsController,
     TransactionsController, ExpensesController, ApprovalsController, LedgerController, ReportsController,
+    HardwareCategoriesController, HardwareProductsController, HardwareSuppliersController, HardwareSupplierProductsController, HardwareMiscController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
@@ -60,6 +66,7 @@ class HealthController {
     { provide: APP_GUARD, useClass: RolesGuard },
     AuthService, ClientsService, ProjectsService, ApprovalsService, InvoicesService, QuotationsService, PdfService,
     BachsClient, GatewayService, PortalService, TransactionsService, ExpensesService, ReportsService,
+    CatalogueService, SuppliersService,
   ],
 })
 export class AppModule {}

@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { Logo } from '@/components/Logo';
 import { PasswordInput } from '@/components/PasswordInput';
+import { homeFor, Role } from '@/lib/roles';
 
 function LoginArt() {
   // Monochrome isometric ledger blocks.
@@ -43,7 +44,7 @@ function LoginForm() {
       const r = await api<{ user: { role: string }; mustEnrolTotp: boolean }>('/auth/login', { method: 'POST', body: { email, password, ...(needTotp && totp ? { totp } : {}) }, noRedirect: true });
       const next = params.get('next');
       const safe = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
-      window.location.href = r.mustEnrolTotp ? '/settings/account?enrol=1' : safe ?? (r.user.role === 'STAFF' ? '/expenses' : '/dashboard');
+      window.location.href = r.mustEnrolTotp ? '/settings/account?enrol=1' : safe ?? homeFor(r.user.role as Role);
     } catch (err) {
       const e2 = err as ApiError;
       if (e2.data?.requiresTotp) setNeedTotp(true);

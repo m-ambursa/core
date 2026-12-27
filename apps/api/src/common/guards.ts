@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Role } from '@prisma/client';
 import { PrismaService } from '../core/prisma.service';
-import { IS_PUBLIC, ROLES } from './decorators';
+import { ANY_ROLE, HARDWARE_ONLY, IS_PUBLIC, ROLES } from './decorators';
 
 export const COOKIE = 'nc_token';
 
@@ -38,9 +38,15 @@ export class RolesGuard implements CanActivate {
 
   canActivate(ctx: ExecutionContext): boolean {
     const roles = this.reflector.getAllAndOverride<Role[]>(ROLES, [ctx.getHandler(), ctx.getClass()]);
-    if (!roles || roles.length === 0) return true;
     const user = ctx.switchToHttp().getRequest().user;
     if (!user) return true; // public route
+    if (!roles || roles.length === 0) {
+      // Hardware-only roles never inherit access to routes written before they existed.
+      if (HARDWARE_ONLY.includes(user.role) && !this.reflector.getAllAndOverride<boolean>(ANY_ROLE, [ctx.getHandler(), ctx.getClass()])) {
+        throw new ForbiddenException('Your role does not have access to this action.');
+      }
+      return true;
+    }
     if (user.role === 'FOUNDER' || roles.includes(user.role)) return true;
     throw new ForbiddenException('Your role does not have access to this action.');
   }

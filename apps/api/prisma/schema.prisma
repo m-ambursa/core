@@ -14,6 +14,33 @@ enum Role {
   PARTNER
   FINANCE_ADMIN
   STAFF
+  SALES
+  PROCUREMENT
+  VIEWER
+}
+
+enum ClientKind {
+  COMPANY
+  INDIVIDUAL
+}
+
+enum ProductStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+/// What NexCove can promise a customer. Procurement-on-demand: never "in stock".
+enum ProductAvailability {
+  AVAILABLE_FOR_QUOTATION
+  SUPPLIER_CONFIRMATION_REQUIRED
+  TEMPORARILY_UNAVAILABLE
+  DISCONTINUED
+}
+
+enum SupplierAvailability {
+  CONFIRMED
+  UNCONFIRMED
+  UNAVAILABLE
 }
 
 enum Currency {
@@ -161,29 +188,30 @@ model User {
 }
 
 model Client {
-  id                   String      @id @default(cuid())
-  code                 String      @unique
-  name                 String
-  legalName            String?
-  rcNumber             String?
-  tin                  String?
-  industry             String?
-  address              String?
-  city                 String?
-  country              String      @default("Nigeria")
-  email                String?
-  phone                String?
-  currency             Currency    @default(NGN)
-  paymentTermsDays     Int         @default(14)
-  vatApplicable        Boolean     @default(true)
-  archived             Boolean     @default(false)
-  createdAt            DateTime    @default(now())
-  updatedAt            DateTime    @updatedAt
-  contacts             Contact[]
-  projects             Project[]
-  quotations           Quotation[]
-  invoices             Invoice[]
-  payments             Payment[]
+  id               String      @id @default(cuid())
+  code             String      @unique
+  name             String
+  legalName        String?
+  rcNumber         String?
+  tin              String?
+  industry         String?
+  address          String?
+  city             String?
+  country          String      @default("Nigeria")
+  email            String?
+  phone            String?
+  currency         Currency    @default(NGN)
+  paymentTermsDays Int         @default(14)
+  vatApplicable    Boolean     @default(true)
+  kind             ClientKind  @default(COMPANY)
+  archived         Boolean     @default(false)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  contacts         Contact[]
+  projects         Project[]
+  quotations       Quotation[]
+  invoices         Invoice[]
+  payments         Payment[]
 }
 
 model Contact {
@@ -570,4 +598,155 @@ model WebhookEvent {
   createdAt      DateTime  @default(now())
 
   @@unique([provider, dedupeKey])
+}
+
+// ---------- NexCove Hardware: catalogue and suppliers (no inventory) ----------
+
+model ProductCategory {
+  id            String             @id @default(cuid())
+  parentId      String?
+  parent        ProductCategory?   @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children      ProductCategory[]  @relation("CategoryTree")
+  name          String
+  slug          String             @unique
+  description   String?
+  sort          Int                @default(0)
+  publicVisible Boolean            @default(true)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  products      Product[]
+  suppliers     SupplierCategory[]
+
+  @@unique([parentId, name])
+  @@index([parentId])
+}
+
+model Product {
+  id                   String                @id @default(cuid())
+  sku                  String                @unique
+  slug                 String                @unique
+  name                 String
+  brand                String?
+  model                String?
+  categoryId           String
+  category             ProductCategory       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  description          String?
+  specs                Json?
+  status               ProductStatus         @default(ACTIVE)
+  availability         ProductAvailability   @default(SUPPLIER_CONFIRMATION_REQUIRED)
+  publicVisible        Boolean               @default(false)
+  showPublicPrice      Boolean               @default(false)
+  currency             Currency              @default(NGN)
+  sellingPrice         Decimal?              @db.Decimal(18, 2)
+  lastProcurementPrice Decimal?              @db.Decimal(18, 2)
+  lastProcuredAt       DateTime?
+  internalNotes        String?
+  createdById          String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  images               ProductImage[]
+  priceHistory         ProductPriceHistory[]
+  suppliers            SupplierProduct[]
+
+  @@index([categoryId])
+  @@index([status, availability])
+}
+
+model ProductImage {
+  id          String   @id @default(cuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  path        String
+  contentType String
+  alt         String?
+  sort        Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([productId])
+}
+
+/// Append-only record of selling-price changes.
+model ProductPriceHistory {
+  id          String   @id @default(cuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  oldPrice    Decimal? @db.Decimal(18, 2)
+  newPrice    Decimal? @db.Decimal(18, 2)
+  currency    Currency @default(NGN)
+  reason      String?
+  changedById String?
+  createdAt   DateTime @default(now())
+
+  @@index([productId, createdAt])
+}
+
+model Supplier {
+  id                   String             @id @default(cuid())
+  code                 String             @unique
+  name                 String
+  contactPerson        String?
+  phone                String?
+  email                String?
+  location             String?
+  website              String?
+  paymentTerms         String?
+  deliveryArrangements String?
+  reliabilityNotes     String?
+  remarks              String?
+  active               Boolean            @default(true)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  categories           SupplierCategory[]
+  products             SupplierProduct[]
+}
+
+model SupplierCategory {
+  supplierId String
+  supplier   Supplier        @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   ProductCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([supplierId, categoryId])
+}
+
+model SupplierProduct {
+  id                    String               @id @default(cuid())
+  supplierId            String
+  supplier              Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  productId             String
+  product               Product              @relation(fields: [productId], references: [id], onDelete: Restrict)
+  supplierModel         String?
+  supplierSku           String?
+  minOrderQty           Int?
+  leadTimeDays          Int?
+  availability          SupplierAvailability @default(UNCONFIRMED)
+  availabilityCheckedAt DateTime?
+  active                Boolean              @default(true)
+  notes                 String?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  quotes                SupplierQuote[]
+
+  @@unique([supplierId, productId])
+  @@index([productId])
+}
+
+/// Append-only: a new price is a new row. Rows are never updated or deleted.
+model SupplierQuote {
+  id                    String          @id @default(cuid())
+  supplierProductId     String
+  supplierProduct       SupplierProduct @relation(fields: [supplierProductId], references: [id], onDelete: Restrict)
+  price                 Decimal         @db.Decimal(18, 2)
+  currency              Currency        @default(NGN)
+  quotedOn              DateTime        @db.Date
+  validUntil            DateTime?       @db.Date
+  reference             String?
+  availabilityConfirmed Boolean         @default(false)
+  minOrderQty           Int?
+  leadTimeDays          Int?
+  notes                 String?
+  enteredById           String?
+  createdAt             DateTime        @default(now())
+
+  @@index([supplierProductId, quotedOn])
 }

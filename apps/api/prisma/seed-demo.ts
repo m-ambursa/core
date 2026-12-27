@@ -17,6 +17,8 @@ import { SettlementsController } from '../src/payments/payments.controllers';
 import { ProjectsService } from '../src/projects/projects.service';
 import { QuotationsService } from '../src/quotations/quotations.service';
 import { TransactionsService } from '../src/transactions/transactions.service';
+import { CatalogueService } from '../src/hardware/catalogue.service';
+import { SuppliersService } from '../src/hardware/suppliers.service';
 
 const DEMO_PASSWORD = 'Demo-Pass-2026';
 
@@ -45,6 +47,9 @@ export async function seedDemo() {
   const P = await mk('partner@example.com', 'Kemi Adeyemi (sample)', 'PARTNER');
   const FA = await mk('finance@example.com', 'Ibrahim Musa (sample)', 'FINANCE_ADMIN');
   const S = await mk('staff@example.com', 'Chidi Okafor (sample)', 'STAFF');
+  const PR = await mk('procurement@example.com', 'Bola Ade (sample)', 'PROCUREMENT');
+  await mk('sales@example.com', 'Zainab Yusuf (sample)', 'SALES');
+  await mk('viewer@example.com', 'Emeka Obi (sample)', 'VIEWER');
   void P;
 
   // Opening balances at the start of the year.
@@ -65,7 +70,10 @@ export async function seedDemo() {
   await prisma.fxRate.upsert({ where: { currency_date: { currency: 'USD', date: d(-20) } }, create: { currency: 'USD', rate: 1548, date: d(-20), source: 'seed placeholder' }, update: {} });
 
   const client = (name: string, extra: Record<string, unknown>, contact: { name: string; title: string; email: string }) =>
-    clients.create({ name, city: 'Abuja', country: 'Nigeria', paymentTermsDays: 14, contact, email: contact.email, ...extra } as never, F);
+    clients.create({
+      name, city: 'Abuja', country: 'Nigeria', paymentTermsDays: 14, contact, email: contact.email,
+      legalName: `${name} Ltd (sample)`, rcNumber: 'RC-000000', tin: '00000000-0000', phone: '+234 800 000 0000', ...extra,
+    } as never, F);
 
   const halden = await client('Halden Logistics', { legalName: 'Halden Logistics Ltd (sample)', industry: 'Logistics', city: 'Lagos', rcNumber: 'RC-000101', tin: '00000101-0001', address: '1 Sample Way' }, { name: 'Tolu Bankole', title: 'Head of Operations', email: 'accounts@halden.example' });
   const arewa = await client('Arewa Agro Cooperative', { industry: 'Agriculture', city: 'Kano', address: '2 Sample Road' }, { name: 'Hauwa Sani', title: 'Treasurer', email: 'finance@arewa.example' });
@@ -193,6 +201,47 @@ export async function seedDemo() {
 
   void meridianInv;
   console.log('Demo data created through the services.');
-  console.log(`Demo users (password ${DEMO_PASSWORD}): partner@example.com, finance@example.com, staff@example.com`);
+  await seedHardwareDemo(app, F, PR, FA);
+  console.log(`Demo users (password ${DEMO_PASSWORD}): partner@example.com, finance@example.com, staff@example.com, sales@example.com, procurement@example.com, viewer@example.com`);
   await app.close();
+}
+
+/** Fictional suppliers and price quotes on a few starter-catalogue products. */
+async function seedHardwareDemo(app: Awaited<ReturnType<typeof NestFactory.createApplicationContext>>, F: AuthUser, PR: AuthUser, FA: AuthUser) {
+  const prisma = app.get(PrismaService);
+  const suppliers = app.get(SuppliersService);
+  const catalogue = app.get(CatalogueService);
+  const bySku = async (sku: string) => prisma.product.findUnique({ where: { sku } });
+  const router = await bySku('NET-RTR-01');
+  const sw = await bySku('NET-SWT-02');
+  const laptop = await bySku('CMP-LAP-01');
+  const ups = await bySku('PWR-UPS-01');
+  if (!router || !sw || !laptop || !ups) return console.log('Hardware demo skipped: starter catalogue not loaded.');
+  const cats = async (...names: string[]) => (await prisma.productCategory.findMany({ where: { name: { in: names }, parentId: null } })).map((c) => c.id);
+
+  const a = await suppliers.create({ name: 'Sample Networks Wholesale (sample)', contactPerson: 'Ada Sample', phone: '+234 800 000 0101', email: 'sales@networks.example', location: 'Computer Village, Ikeja, Lagos', paymentTerms: 'Cash before delivery', deliveryArrangements: 'Delivers to Abuja in 2–3 days via courier', reliabilityNotes: 'Usually accurate on availability.', categoryIds: await cats('Networking', 'Cabling & Infrastructure') }, PR);
+  const b = await suppliers.create({ name: 'Example Tech Distributors (sample)', contactPerson: 'Musa Example', phone: '+234 800 000 0102', email: 'orders@techdist.example', location: 'Wuse 2, Abuja', paymentTerms: '50% deposit, balance on delivery', deliveryArrangements: 'Same-day pick-up in Abuja', reliabilityNotes: 'Prices change weekly; confirm before ordering.', categoryIds: await cats('Networking', 'Computers & Laptops', 'Power & Energy') }, PR);
+  const c = await suppliers.create({ name: 'Demo Power & IT Supplies (sample)', contactPerson: 'Ngozi Demo', phone: '+234 800 000 0103', location: 'Kano', paymentTerms: '7 days credit for repeat orders', categoryIds: await cats('Power & Energy', 'Computers & Laptops') }, PR);
+
+  const ago = (n: number) => { const x = today(); x.setUTCDate(x.getUTCDate() - n); return x.toISOString().slice(0, 10); };
+  const quote = async (supplierId: string, productId: string, rows: [number, number, string?][], link: Record<string, unknown> = {}) => {
+    const l = await suppliers.link({ supplierId, productId, ...link }, PR);
+    for (const [price, daysAgo, ref] of rows) await suppliers.addQuote(l.id, { price, quotedOn: ago(daysAgo), reference: ref, availabilityConfirmed: daysAgo < 10 && !link.availability, leadTimeDays: link.leadTimeDays as number | undefined }, PR);
+    if (link.availability) await suppliers.updateLink(l.id, { availability: link.availability as 'UNAVAILABLE' }, PR);
+  };
+  // The brief's example: a router at ₦40,000 from one supplier, sold at ₦50,000.
+  await quote(a.id, router.id, [[41_500, 40, 'SNW-Q-0912'], [40_000, 3, 'SNW-Q-1027']], { leadTimeDays: 3, supplierModel: 'Dual-band router (sample)' });
+  await quote(b.id, router.id, [[42_500, 5, 'ETD-2211']], { leadTimeDays: 1 });
+  await quote(a.id, sw.id, [[118_000, 6, 'SNW-Q-1019']], { leadTimeDays: 3, minOrderQty: 2 });
+  await quote(b.id, sw.id, [[124_000, 45, 'ETD-1980']], { leadTimeDays: 1 });
+  await quote(b.id, laptop.id, [[685_000, 4, 'ETD-2215']], { leadTimeDays: 2 });
+  await quote(c.id, laptop.id, [[662_000, 12, 'DPS-311']], { leadTimeDays: 7 });
+  await quote(c.id, ups.id, [[96_000, 2, 'DPS-318']], { leadTimeDays: 5 });
+  await quote(b.id, ups.id, [[101_500, 8, 'ETD-2201']], { leadTimeDays: 1, availability: 'UNAVAILABLE' });
+
+  await catalogue.update(router.id, { sellingPrice: 50_000, priceReason: 'Launch price' }, FA);
+  await catalogue.update(sw.id, { sellingPrice: 145_000, priceReason: 'Launch price' }, FA);
+  await catalogue.update(laptop.id, { sellingPrice: 760_000, priceReason: 'Launch price' }, FA);
+  await catalogue.update(router.id, { availability: 'AVAILABLE_FOR_QUOTATION', brand: 'Example brand', model: 'EX-AX1500 (sample)' }, PR);
+  void F;
 }

@@ -12,17 +12,22 @@ import { useToast } from '@/components/Toast';
 import { Card, Chip, Empty, ErrorBox, Skeleton, Tabs } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const ROLES: Role[] = ['FOUNDER', 'PARTNER', 'FINANCE_ADMIN', 'STAFF'];
+const ROLES: Role[] = ['FOUNDER', 'PARTNER', 'FINANCE_ADMIN', 'STAFF', 'SALES', 'PROCUREMENT', 'VIEWER'];
+// Columns: Founder, Partner, Finance Admin, Staff, Hardware Sales, Hardware Procurement, Hardware Viewer.
 const MATRIX: [string, boolean[]][] = [
-  ['See dashboard, clients, invoices and reports', [true, true, true, false]],
-  ['Create quotations, invoices and payment links', [true, true, true, false]],
-  ['Record payments, match bank lines, settle Bachs payouts', [true, false, true, false]],
-  ['Approve expenses up to the threshold', [true, false, true, false]],
-  ['Approve expenses above the threshold and discounts', [true, false, false, false]],
-  ['Post and reverse manual journals', [true, false, true, false]],
-  ['Lock and unlock periods', [true, false, false, false]],
-  ['Invite people, change roles, edit settings', [true, false, false, false]],
-  ['Submit own expenses with receipts', [true, true, true, true]],
+  ['See dashboard, clients, invoices and reports', [true, true, true, false, false, false, false]],
+  ['Create quotations, invoices and payment links', [true, true, true, false, false, false, false]],
+  ['Record payments, match bank lines, settle Bachs payouts', [true, false, true, false, false, false, false]],
+  ['Approve expenses up to the threshold', [true, false, true, false, false, false, false]],
+  ['Approve expenses above the threshold and discounts', [true, false, false, false, false, false, false]],
+  ['Post and reverse manual journals', [true, false, true, false, false, false, false]],
+  ['Lock and unlock periods', [true, false, false, false, false, false, false]],
+  ['Invite people, change roles, edit settings', [true, false, false, false, false, false, false]],
+  ['Submit own expenses with receipts', [true, true, true, true, false, false, false]],
+  ['Hardware: browse the catalogue with selling prices and VAT', [true, true, true, false, true, true, true]],
+  ['Hardware: see suppliers, supplier prices, landed costs and margins', [true, true, true, false, false, true, false]],
+  ['Hardware: add and edit products, categories, suppliers and supplier prices', [true, false, false, false, false, true, false]],
+  ['Hardware: set selling prices', [true, false, true, false, false, false, false]],
 ];
 
 export default function TeamPage() {

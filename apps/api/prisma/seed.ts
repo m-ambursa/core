@@ -81,7 +81,14 @@ async function demo() {
   await seedDemo();
 }
 
+async function hardware() {
+  if (process.env.SEED_HW_CATALOGUE === 'false') return console.log('Hardware catalogue skipped (SEED_HW_CATALOGUE=false).');
+  const { seedHardwareCatalogue } = await import('./seed-hardware');
+  await seedHardwareCatalogue();
+}
+
 base()
+  .then(hardware)
   .then(demo)
   .then(() => prisma.$disconnect())
   .catch(async (e) => {
