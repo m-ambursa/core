@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useUser } from '@/lib/user';
-import { homeFor, hwCosts, hwView, isFinance, isFounder, isManagement } from '@/lib/roles';
+import { homeFor, hwCosts, hwReports, hwView, isFinance, isFounder, isManagement } from '@/lib/roles';
 import { Icon } from './Icon';
 import { Emblem, Logo } from './Logo';
 import { useNav } from '@/lib/nav';
@@ -57,6 +57,11 @@ export function Sidebar() {
     {
       title: 'Hardware',
       items: [
+        { href: '/hardware', label: 'Overview', icon: 'dashboard', show: m },
+        { href: '/hardware/enquiries', label: 'Enquiries', icon: 'bell', show: hwView(user.role) },
+        { href: '/hardware/quotes', label: 'Hardware quotes', icon: 'quote', show: hwView(user.role) },
+        { href: '/hardware/orders', label: 'Orders', icon: 'invoice', show: hwView(user.role) },
+        { href: '/hardware/reports', label: 'Hardware reports', icon: 'reports', show: hwReports(user.role) },
         { href: '/hardware/products', label: 'Products', icon: 'box', show: hwView(user.role) },
         { href: '/hardware/categories', label: 'Categories', icon: 'tree', show: hwView(user.role) },
         { href: '/hardware/suppliers', label: 'Suppliers', icon: 'truck', show: hwCosts(user.role) },
@@ -102,7 +107,7 @@ export function Sidebar() {
               <span className="eyebrow">{g.title}</span>
               {items.map((i) => {
                 const active =
-                  path === i.href || (path.startsWith(i.href + '/') && !(i.href === '/accounting' && false));
+                  path === i.href || (path.startsWith(i.href + '/') && i.href !== '/hardware');
                 return (
                   <Link
                     key={i.href}

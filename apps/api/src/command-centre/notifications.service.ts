@@ -171,7 +171,7 @@ export class NotificationsService {
       ...payments.map((p) => ({
         key: `payment:${p.id}:${p.status}`,
         group: 'Money',
-        line: `${mark}Payment ${p.status === 'FAILED' ? 'failed' : 'received'}: ${fmt(p.amount, p.currency)} for ${p.invoice.number}`,
+        line: `${mark}Payment ${p.status === 'FAILED' ? 'failed' : 'received'}: ${fmt(p.amount, p.currency)} for ${p.invoice?.number ?? 'a hardware order'}`,
       })),
       ...unmatched.map((x) => ({
         key: `unmatched:${x.id}`,

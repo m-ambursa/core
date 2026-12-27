@@ -35,3 +35,9 @@ ngrok http 4000
 ```
 
 Set `PAY_PORTAL_URL` to the public address of the web app's `/pay` path if clients will open links from other devices.
+
+## Hardware orders
+
+A link made before delivery takes a deposit against the order. When the order is delivered and invoiced, the same link pays the invoice balance. A bank transfer noted by Sales posts nothing until Finance verifies it.
+
+To email hardware documents, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM` on the API. Without them the Email buttons stay hidden.

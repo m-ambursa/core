@@ -4,8 +4,12 @@ import { daysBetween, today } from './dates';
 
 export const OPEN_STATUSES: InvoiceStatus[] = ['ISSUED', 'PARTIALLY_PAID'];
 
-export function balanceOf(inv: { total: Dec | number | string; amountPaid: Dec | number | string }): Dec {
-  return r2(D(inv.total).minus(D(inv.amountPaid)));
+export function balanceOf(inv: {
+  total: Dec | number | string;
+  amountPaid: Dec | number | string;
+  creditedAmount?: Dec | number | string | null;
+}): Dec {
+  return r2(D(inv.total).minus(D(inv.amountPaid)).minus(D(inv.creditedAmount)));
 }
 
 export function isOpen(inv: { status: InvoiceStatus }) {

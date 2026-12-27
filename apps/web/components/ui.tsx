@@ -70,6 +70,7 @@ export function PaymentChip({ status }: { status: string }) {
     PENDING: ['info', 'Pending'],
     FAILED: ['bad', 'Failed'],
     REFUNDED: ['neutral', 'Refunded'],
+    PENDING_VERIFICATION: ['warn', 'To be verified'],
   };
   const [tone, label] = map[status] ?? ['neutral', status];
   return <Chip tone={tone}>{label}</Chip>;

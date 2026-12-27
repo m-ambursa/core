@@ -63,7 +63,7 @@ export default function ApprovalsPage() {
   return (
     <Page
       title="Approvals"
-      sub="Expenses and discounts waiting for a decision. Every decision is logged."
+      sub="Expenses, discounts, prices and refunds waiting for a decision. Every decision is logged."
       eyebrow="03 — Control"
     >
       <Tabs
@@ -119,15 +119,35 @@ export default function ApprovalsPage() {
           {sel && (
             <Card
               title={title(sel)}
-              sub={sel.type === 'EXPENSE' ? 'Expense approval' : 'Quotation discount approval'}
+              sub={
+                sel.type === 'EXPENSE'
+                  ? 'Expense approval'
+                  : sel.type === 'PRICE_OVERRIDE'
+                    ? 'Hardware price below the minimum margin'
+                    : sel.type === 'REFUND'
+                      ? 'Hardware refund'
+                      : 'Quotation discount approval'
+              }
               actions={<ApprovalChip status={sel.status} />}
             >
               <div className="stack">
                 <div className="amount-xl">
                   {sel.expense
                     ? money(sel.expense.amount, sel.expense.currency)
-                    : money(sel.quotation?.discountAmount, sel.quotation?.currency)}
+                    : sel.quotation
+                      ? money(sel.quotation.discountAmount, sel.quotation.currency)
+                      : money(sel.amountNgn)}
                 </div>
+                {(sel.type === 'PRICE_OVERRIDE' || sel.type === 'REFUND') && (
+                  <Link
+                    className="link"
+                    href={
+                      sel.type === 'PRICE_OVERRIDE' ? `/hardware/quotes/${sel.refId}` : '/hardware/orders'
+                    }
+                  >
+                    {sel.type === 'PRICE_OVERRIDE' ? 'Open the quotation' : 'Open hardware orders'}
+                  </Link>
+                )}
                 {sel.expense && (
                   <dl className="kv">
                     <dt>Description</dt>
@@ -268,7 +288,9 @@ export default function ApprovalsPage() {
             decide === 'APPROVE'
               ? sel.expense
                 ? `Posts Dr ${CATEGORIES.find((c) => c[0] === sel.expense.category)?.[2] ?? 'expense'} / Cr 2100 payables for ${money(sel.amountNgn)}. Finance can then pay it.`
-                : 'The quotation can then be sent to the client.'
+                : sel.type === 'REFUND'
+                  ? 'Finance can then send the money and record it. Nothing is paid automatically.'
+                  : 'The quotation can then be sent to the client.'
               : 'The requester will see your comment and can correct and resubmit.'
           }
         >

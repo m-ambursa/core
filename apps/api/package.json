@@ -14,6 +14,7 @@
     "test:e2e": "node --test --test-concurrency=1 test/acceptance.test.mjs",
     "test:finance": "node --test --test-concurrency=1 test/finance-summary.test.mjs",
     "test:command": "node --test --test-concurrency=1 test/command-centre.test.mjs",
+    "test:hardware": "node --test --test-concurrency=1 test/hardware.test.mjs",
     "vercel-build": "prisma generate && node scripts/vercel-migrate.mjs && nest build"
   },
   "dependencies": {
@@ -32,6 +33,7 @@
     "dotenv": "^16.5.0",
     "helmet": "^8.1.0",
     "multer": "^2.0.0",
+    "nodemailer": "^11.4.1",
     "otplib": "12.0.1",
     "pdfkit": "^0.17.1",
     "pg": "^8.16.0",
@@ -44,6 +46,7 @@
     "@types/express": "^5.0.2",
     "@types/multer": "^1.4.12",
     "@types/node": "^22.15.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/pdfkit": "^0.14.0",
     "@types/pg": "^8.15.0",
     "prisma": "6.19.3",

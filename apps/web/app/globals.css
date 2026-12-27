@@ -812,10 +812,13 @@ textarea.input {
   display: inline-flex;
   border: 1px solid var(--field);
   border-radius: var(--r-ctl);
-  overflow: hidden;
+  /* Scrolls inside itself when there are more choices than fit on a phone. */
+  max-width: 100%;
+  overflow-x: auto;
   background: var(--white);
 }
 .seg button {
+  flex: none;
   height: 34px;
   padding: 0 12px;
   border: 0;

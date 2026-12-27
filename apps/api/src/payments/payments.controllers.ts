@@ -351,16 +351,21 @@ export class PaymentsController {
       where: {
         active: true,
         expiresAt: { gte: new Date() },
-        invoice: { status: { in: ['ISSUED', 'PARTIALLY_PAID'] } },
+        OR: [
+          { invoice: { status: { in: ['ISSUED', 'PARTIALLY_PAID'] } } },
+          { hardwareOrder: { stage: { not: 'CANCELLED' } } },
+        ],
       },
       orderBy: { createdAt: 'desc' },
       include: {
+        hardwareOrder: { select: { number: true, total: true, client: { select: { name: true } } } },
         invoice: {
           select: {
             id: true,
             number: true,
             total: true,
             amountPaid: true,
+            creditedAmount: true,
             currency: true,
             client: { select: { name: true } },
           },

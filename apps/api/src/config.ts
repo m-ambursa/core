@@ -46,6 +46,14 @@ export const config = {
       settings: '4414e473865e816b9367d8695d27d48b',
     },
   },
+  /** Outgoing email (Zoho or any SMTP). Off until host, user and password are set. */
+  smtp: {
+    host: (process.env.SMTP_HOST ?? '').trim(),
+    port: Number(process.env.SMTP_PORT ?? 465),
+    user: (process.env.SMTP_USER ?? '').trim(),
+    password: process.env.SMTP_PASSWORD ?? '',
+    from: (process.env.SMTP_FROM ?? '').trim(),
+  },
   telegram: {
     botToken: (process.env.TELEGRAM_BOT_TOKEN ?? '').trim(),
     baseUrl: (process.env.TELEGRAM_BASE_URL ?? 'https://api.telegram.org').replace(/\/$/, ''),

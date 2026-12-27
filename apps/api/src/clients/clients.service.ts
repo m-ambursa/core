@@ -80,6 +80,7 @@ export class ClientsService {
           select: {
             total: true,
             amountPaid: true,
+            creditedAmount: true,
             fxRate: true,
             status: true,
             dueDate: true,
@@ -125,7 +126,7 @@ export class ClientsService {
           include: {
             invoices: {
               where: { status: { notIn: ['DRAFT', 'VOID'] } },
-              select: { subtotal: true, discountAmount: true, total: true, amountPaid: true },
+              select: { subtotal: true, discountAmount: true, total: true, amountPaid: true, creditedAmount: true },
             },
           },
         },
@@ -149,6 +150,7 @@ export class ClientsService {
     const lastPay = new Map<string, Date>();
     for (const p of c.payments) {
       if (!p.paidAt) continue;
+      if (!p.invoiceId) continue;
       const prev = lastPay.get(p.invoiceId);
       if (!prev || prev < p.paidAt) lastPay.set(p.invoiceId, p.paidAt);
     }

@@ -28,7 +28,7 @@ export default function PaymentsPage() {
     (p) => (p.paidAt ?? p.createdAt).slice(0, 7) === new Date().toISOString().slice(0, 7),
   );
   const online = ok.filter((p) => p.provider === 'bachs');
-  const review = payments.filter((p) => p.status === 'PENDING' || p.status === 'REVIEW');
+  const review = payments.filter((p) => p.status === 'PENDING' || p.status === 'PENDING_VERIFICATION' || p.status === 'REVIEW');
   return (
     <Page
       title="Payments"
@@ -112,9 +112,15 @@ export default function PaymentsPage() {
                         <td className="nowrap">{date(p.paidAt ?? p.createdAt)}</td>
                         <td>{p.client?.name}</td>
                         <td>
-                          <Link className="link mono" href={`/invoices/${p.invoice.id}`}>
-                            {p.invoice.number}
-                          </Link>
+                          {p.invoice ? (
+                            <Link className="link mono" href={`/invoices/${p.invoice.id}`}>
+                              {p.invoice.number}
+                            </Link>
+                          ) : (
+                            <Link className="link" href={`/hardware/orders/${p.hardwareOrderId}`}>
+                              Hardware deposit
+                            </Link>
+                          )}
                         </td>
                         <td>
                           {METHOD[p.method]}
@@ -144,8 +150,12 @@ export default function PaymentsPage() {
               </div>
               <div className="mobile-list">
                 {payments.map((p) => (
-                  <Link key={p.id} href={`/invoices/${p.invoice.id}`} className="mobile-item">
-                    <span className="mono">{p.receiptNumber ?? p.invoice.number}</span>
+                  <Link
+                    key={p.id}
+                    href={p.invoice ? `/invoices/${p.invoice.id}` : `/hardware/orders/${p.hardwareOrderId}`}
+                    className="mobile-item"
+                  >
+                    <span className="mono">{p.receiptNumber ?? p.invoice?.number ?? 'Deposit'}</span>
                     <PaymentChip status={p.status} />
                     <span className="muted small">
                       {p.client?.name} · {METHOD[p.method]} · {date(p.paidAt ?? p.createdAt)}
@@ -182,15 +192,23 @@ export default function PaymentsPage() {
                 {links.map((l) => (
                   <tr key={l.id}>
                     <td>
-                      <Link className="link mono" href={`/invoices/${l.invoice.id}`}>
-                        {l.invoice.number}
-                      </Link>
+                      {l.invoice ? (
+                        <Link className="link mono" href={`/invoices/${l.invoice.id}`}>
+                          {l.invoice.number}
+                        </Link>
+                      ) : (
+                        <Link className="link mono" href={`/hardware/orders/${l.hardwareOrderId}`}>
+                          {l.hardwareOrder?.number ?? 'Hardware order'}
+                        </Link>
+                      )}
                     </td>
-                    <td>{l.invoice.client.name}</td>
+                    <td>{l.invoice?.client.name ?? l.hardwareOrder?.client.name}</td>
                     <td className="small">{l.methods.map((m: string) => METHOD[m]).join(' · ')}</td>
                     <td className="nowrap">{date(l.expiresAt)}</td>
                     <td className="num">
-                      {money(n(l.invoice.total) - n(l.invoice.amountPaid), l.invoice.currency)}
+                      {l.invoice
+                        ? money(n(l.invoice.total) - n(l.invoice.amountPaid) - n(l.invoice.creditedAmount), l.invoice.currency)
+                        : money(l.amount ?? l.hardwareOrder?.total)}
                     </td>
                     <td className="nowrap">
                       <button

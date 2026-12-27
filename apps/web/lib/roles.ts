@@ -25,6 +25,12 @@ export const hwPrice = (r?: Role) => r === 'FOUNDER' || r === 'FINANCE_ADMIN';
 export const hwCosts = (r?: Role) =>
   r === 'FOUNDER' || r === 'PARTNER' || r === 'FINANCE_ADMIN' || r === 'PROCUREMENT';
 
+export const hwSell = (r?: Role) => r === 'FOUNDER' || r === 'SALES';
+export const hwBuy = (r?: Role) => r === 'FOUNDER' || r === 'PROCUREMENT';
+export const hwCollect = (r?: Role) => r === 'FOUNDER' || r === 'FINANCE_ADMIN';
+export const hwLinks = (r?: Role) => hwSell(r) || hwCollect(r) || r === 'PROCUREMENT';
+export const hwReports = (r?: Role) => isManagement(r) || r === 'SALES';
+
 /** Where each role lands after signing in. */
 export const homeFor = (r?: Role) =>
   r === 'FOUNDER'
@@ -32,7 +38,7 @@ export const homeFor = (r?: Role) =>
     : isManagement(r)
       ? '/dashboard'
       : isHardwareOnly(r)
-        ? '/hardware/products'
+        ? '/hardware/orders'
         : '/expenses';
 
 /** Screens a role may open; management roles may open everything. */
@@ -40,11 +46,10 @@ export function allowedPath(r: Role | undefined, path: string) {
   if (isManagement(r)) return true;
   if (path.startsWith('/settings/account')) return true;
   if (r === 'STAFF') return ['/projects', '/expenses'].some((p) => path.startsWith(p));
+  const sales = ['/hardware/products', '/hardware/categories', '/hardware/enquiries', '/hardware/quotes', '/hardware/orders'];
   if (r === 'PROCUREMENT')
-    return ['/hardware/products', '/hardware/categories', '/hardware/suppliers', '/hardware/pricing'].some(
-      (p) => path.startsWith(p),
-    );
-  if (r === 'SALES' || r === 'VIEWER')
-    return ['/hardware/products', '/hardware/categories'].some((p) => path.startsWith(p));
+    return [...sales, '/hardware/suppliers', '/hardware/pricing'].some((p) => path.startsWith(p));
+  if (r === 'SALES') return [...sales, '/hardware/reports'].some((p) => path.startsWith(p));
+  if (r === 'VIEWER') return sales.some((p) => path.startsWith(p));
   return false;
 }

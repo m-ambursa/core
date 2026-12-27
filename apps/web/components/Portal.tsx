@@ -33,7 +33,7 @@ export function PortalShell({
         {billingEmail && (
           <>
             {' '}
-            Questions about this invoice? Email{' '}
+            Questions about this payment? Email{' '}
             <a className="link" href={`mailto:${billingEmail}`}>
               {billingEmail}
             </a>

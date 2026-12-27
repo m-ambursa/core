@@ -99,6 +99,7 @@ enum PaymentStatus {
   SUCCESSFUL
   FAILED
   REFUNDED
+  PENDING_VERIFICATION
 }
 
 enum TxnDirection {
@@ -152,6 +153,7 @@ enum ApprovalType {
   EXPENSE
   QUOTATION_DISCOUNT
   REFUND
+  PRICE_OVERRIDE
 }
 
 enum ApprovalStatus {
@@ -212,6 +214,9 @@ model Client {
   quotations       Quotation[]
   invoices         Invoice[]
   payments         Payment[]
+  enquiries        Enquiry[]
+  hardwareQuotes   HardwareQuote[]
+  hardwareOrders   HardwareOrder[]
 }
 
 model Contact {
@@ -339,8 +344,14 @@ model Invoice {
   voidedAt         DateTime?
   voidReason       String?
   journalEntryId   String?
+  /// Set on hardware sales invoices: one per order.
+  hardwareOrderId  String?       @unique
+  hardwareOrder    HardwareOrder? @relation(fields: [hardwareOrderId], references: [id])
+  /// Part of the balance cancelled by credit notes.
+  creditedAmount   Decimal       @default(0) @db.Decimal(18, 2)
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
+  creditNotes      CreditNote[]
   lines            InvoiceLine[]
   links            PaymentLink[]
   payments         Payment[]
@@ -366,8 +377,10 @@ model InvoiceLine {
 model PaymentLink {
   id           String          @id @default(cuid())
   token        String          @unique
-  invoiceId    String
-  invoice      Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoiceId    String?
+  invoice      Invoice?        @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  hardwareOrderId String?
+  hardwareOrder   HardwareOrder? @relation(fields: [hardwareOrderId], references: [id])
   amount       Decimal?        @db.Decimal(18, 2)
   allowPartial Boolean         @default(false)
   methods      PaymentMethod[]
@@ -380,8 +393,10 @@ model PaymentLink {
 model Payment {
   id             String        @id @default(cuid())
   receiptNumber  String?       @unique
-  invoiceId      String
-  invoice        Invoice       @relation(fields: [invoiceId], references: [id])
+  invoiceId      String?
+  invoice        Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  hardwareOrderId String?
+  hardwareOrder   HardwareOrder? @relation(fields: [hardwareOrderId], references: [id])
   clientId       String
   client         Client        @relation(fields: [clientId], references: [id])
   amount         Decimal       @db.Decimal(18, 2)
@@ -401,6 +416,7 @@ model Payment {
   updatedAt      DateTime      @updatedAt
 
   @@index([invoiceId])
+  @@index([hardwareOrderId])
 }
 
 model BankAccount {
@@ -749,4 +765,252 @@ model SupplierQuote {
   createdAt             DateTime        @default(now())
 
   @@index([supplierProductId, quotedOn])
+}
+
+// ---------- NexCove Hardware: sales, fulfilment and public API (NGN only) ----------
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  QUOTED
+  CLOSED
+}
+
+enum HardwareQuoteStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  CONVERTED
+}
+
+enum OrderStage {
+  CONFIRMED
+  PROCUREMENT
+  COMPLETED
+  CANCELLED
+}
+
+enum RefundStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  PAID
+}
+
+model Enquiry {
+  id         String          @id @default(cuid())
+  number     String          @unique
+  clientId   String?
+  client     Client?         @relation(fields: [clientId], references: [id])
+  name       String
+  company    String?
+  email      String?
+  phone      String?
+  message    String
+  items      Json?
+  source     String          @default("staff")
+  status     EnquiryStatus   @default(NEW)
+  assigneeId String?
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  quotes     HardwareQuote[]
+
+  @@index([status, createdAt])
+}
+
+model HardwareQuote {
+  id                 String              @id @default(cuid())
+  number             String              @unique
+  clientId           String
+  client             Client              @relation(fields: [clientId], references: [id])
+  enquiryId          String?
+  enquiry            Enquiry?            @relation(fields: [enquiryId], references: [id])
+  status             HardwareQuoteStatus @default(DRAFT)
+  issueDate          DateTime            @db.Date
+  validUntil         DateTime            @db.Date
+  discountAmount     Decimal             @default(0) @db.Decimal(18, 2)
+  deliveryCharge     Decimal             @default(0) @db.Decimal(18, 2)
+  vatRate            Decimal             @db.Decimal(5, 2)
+  subtotal           Decimal             @db.Decimal(18, 2)
+  vatAmount          Decimal             @db.Decimal(18, 2)
+  total              Decimal             @db.Decimal(18, 2)
+  notes              String?
+  overrideApprovedAt DateTime?
+  createdById        String?
+  sentAt             DateTime?
+  acceptedAt         DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  lines              HardwareQuoteLine[]
+  order              HardwareOrder?
+
+  @@index([status])
+}
+
+model HardwareQuoteLine {
+  id              String        @id @default(cuid())
+  quoteId         String
+  quote           HardwareQuote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  productId       String?
+  description     String
+  quantity        Int
+  unitPrice       Decimal       @db.Decimal(18, 2)
+  amount          Decimal       @db.Decimal(18, 2)
+  supplierId      String?
+  supplierQuoteId String?
+  /// Per unit, saved when the line is written and never recomputed from later prices.
+  supplierPrice   Decimal?      @db.Decimal(18, 2)
+  transport       Decimal       @default(0) @db.Decimal(18, 2)
+  handling        Decimal       @default(0) @db.Decimal(18, 2)
+  otherCost       Decimal       @default(0) @db.Decimal(18, 2)
+  landedCost      Decimal?      @db.Decimal(18, 2)
+  sort            Int           @default(0)
+}
+
+model HardwareOrder {
+  id               String              @id @default(cuid())
+  number           String              @unique
+  clientId         String
+  client           Client              @relation(fields: [clientId], references: [id])
+  quoteId          String?             @unique
+  quote            HardwareQuote?      @relation(fields: [quoteId], references: [id])
+  stage            OrderStage          @default(CONFIRMED)
+  discountAmount   Decimal             @default(0) @db.Decimal(18, 2)
+  deliveryCharge   Decimal             @default(0) @db.Decimal(18, 2)
+  vatRate          Decimal             @db.Decimal(5, 2)
+  subtotal         Decimal             @db.Decimal(18, 2)
+  vatAmount        Decimal             @db.Decimal(18, 2)
+  total            Decimal             @db.Decimal(18, 2)
+  notes            String?
+  assigneeId       String?
+  expectedDate     DateTime?           @db.Date
+  completedAt      DateTime?
+  cancelledAt      DateTime?
+  cancelReason     String?
+  proformaNumber   String?             @unique
+  proformaIssuedAt DateTime?
+  createdById      String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  lines            HardwareOrderLine[]
+  procurements     ProcurementRecord[]
+  deliveries       Delivery[]
+  invoice          Invoice?
+  payments         Payment[]
+  links            PaymentLink[]
+  refunds          Refund[]
+
+  @@index([stage])
+  @@index([clientId])
+}
+
+model HardwareOrderLine {
+  id           String              @id @default(cuid())
+  orderId      String
+  order        HardwareOrder       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId    String?
+  description  String
+  quantity     Int
+  unitPrice    Decimal             @db.Decimal(18, 2)
+  amount       Decimal             @db.Decimal(18, 2)
+  supplierId   String?
+  /// Expected landed cost per unit, fixed when the order is confirmed.
+  expectedCost Decimal?            @db.Decimal(18, 2)
+  sort         Int                 @default(0)
+  procurements ProcurementRecord[]
+}
+
+model ProcurementRecord {
+  id               String            @id @default(cuid())
+  orderId          String
+  order            HardwareOrder     @relation(fields: [orderId], references: [id])
+  lineId           String
+  line             HardwareOrderLine @relation(fields: [lineId], references: [id])
+  supplierId       String
+  quantity         Int
+  unitCost         Decimal           @db.Decimal(18, 2)
+  transport        Decimal           @default(0) @db.Decimal(18, 2)
+  otherCost        Decimal           @default(0) @db.Decimal(18, 2)
+  total            Decimal           @db.Decimal(18, 2)
+  supplierInvoice  String?
+  purchasedOn      DateTime          @db.Date
+  /// Null while the supplier is still owed (held in accounts payable).
+  paidFrom         String?
+  paidOn           DateTime?         @db.Date
+  journalEntryId   String?
+  paymentJournalId String?
+  reversedAt       DateTime?
+  createdById      String?
+  createdAt        DateTime          @default(now())
+
+  @@index([orderId])
+}
+
+model Delivery {
+  id             String        @id @default(cuid())
+  orderId        String
+  order          HardwareOrder @relation(fields: [orderId], references: [id])
+  deliveredOn    DateTime      @db.Date
+  method         String
+  cost           Decimal       @default(0) @db.Decimal(18, 2)
+  deliveredTo    String
+  proofNote      String?
+  /// The final delivery completes the order and raises the sales invoice.
+  isFinal        Boolean       @default(false)
+  journalEntryId String?
+  createdById    String?
+  createdAt      DateTime      @default(now())
+
+  @@index([orderId])
+}
+
+model CreditNote {
+  id             String   @id @default(cuid())
+  number         String   @unique
+  invoiceId      String
+  invoice        Invoice  @relation(fields: [invoiceId], references: [id])
+  reason         String
+  netAmount      Decimal  @db.Decimal(18, 2)
+  vatAmount      Decimal  @db.Decimal(18, 2)
+  total          Decimal  @db.Decimal(18, 2)
+  /// How much of the total cancelled money still owed. The rest is owed back to the customer.
+  appliedAmount  Decimal  @db.Decimal(18, 2)
+  journalEntryId String?
+  createdById    String?
+  createdAt      DateTime @default(now())
+
+  @@index([invoiceId])
+}
+
+model Refund {
+  id             String        @id @default(cuid())
+  number         String        @unique
+  orderId        String
+  order          HardwareOrder @relation(fields: [orderId], references: [id])
+  amount         Decimal       @db.Decimal(18, 2)
+  reason         String
+  status         RefundStatus  @default(PENDING_APPROVAL)
+  /// True when returned from a deposit (no invoice yet), false when returned against a credit note.
+  fromDeposit    Boolean       @default(false)
+  paidFrom       String?
+  reference      String?
+  paidAt         DateTime?
+  journalEntryId String?
+  createdById    String?
+  createdAt      DateTime      @default(now())
+
+  @@index([orderId])
+}
+
+/// A website allowed to use the public catalogue API. Only a hash of its key is kept.
+model ApiClient {
+  id             String    @id @default(cuid())
+  name           String
+  keyPrefix      String
+  keyHash        String    @unique
+  allowedOrigins String[]
+  active         Boolean   @default(true)
+  lastUsedAt     DateTime?
+  createdAt      DateTime  @default(now())
 }

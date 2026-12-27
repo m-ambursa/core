@@ -75,7 +75,7 @@ export class TransactionsService {
     });
     const byTxn = new Map<string, { id: string; number: string }[]>();
     for (const p of payments)
-      byTxn.set(p.transactionId!, [...(byTxn.get(p.transactionId!) ?? []), p.invoice]);
+      if (p.invoice) byTxn.set(p.transactionId!, [...(byTxn.get(p.transactionId!) ?? []), p.invoice]);
     return rows.map(({ raw, ...t }) => ({
       ...t,
       signedAmount: t.direction === 'IN' ? t.amount : D(t.amount).negated(),

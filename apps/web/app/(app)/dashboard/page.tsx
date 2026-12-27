@@ -36,6 +36,7 @@ export default function Dashboard() {
   const r = useMemo(() => range(period), [period]);
   const { data, error, loading, reload } = useApi<any>(`/dashboard${qs(r)}`);
   const k = data?.kpis;
+  const { data: hw } = useApi<any>('/hardware/overview');
 
   return (
     <Page
@@ -429,6 +430,28 @@ export default function Dashboard() {
           </Card>
         </div>
       </div>
+      {hw && (
+        <Card
+          className="mt16"
+          title="Hardware this month"
+          actions={
+            <Link className="link" href="/hardware">
+              Open hardware
+            </Link>
+          }
+        >
+          <dl className="kv">
+            <dt>Sales</dt>
+            <dd>{money(hw.sales)}</dd>
+            <dt>Gross profit</dt>
+            <dd>{money(hw.grossProfit)}</dd>
+            <dt>Deposits held</dt>
+            <dd>{money(hw.depositsHeld)}</dd>
+            <dt>Transfers to verify</dt>
+            <dd>{hw.pendingTransfers}</dd>
+          </dl>
+        </Card>
+      )}
     </Page>
   );
 }

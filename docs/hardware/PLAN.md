@@ -307,3 +307,19 @@ Built:
 - Starter catalogue: `apps/api/prisma/data/hardware-starter-catalogue.csv` (17 categories, 161 generic product types, no brands or prices). It loads on seed when the catalogue is empty and is meant to be replaced by the master catalogue via Import.
 
 Migration `20261227132338_hardware_catalogue` is additive only (new enum values, one defaulted column on Client, new tables, CHECK constraints). Before production: rehearse on a Neon branch, then deploy with approval.
+
+## Phases 2 to 6 status (built on the `hardware-phases-2-6` branch, not deployed)
+
+Built: enquiries, quotations with a minimum-margin approval, orders, purchases, delivery and invoicing, deposits, payment links, bank-transfer checking, credit notes and refunds, PDF documents and email, 14 reports, the screens, and the public catalogue API (closed until the Founder creates a key).
+
+Where this differs from the plan above:
+
+- A proforma is a numbered PDF on the order, not an invoice record, so it can never appear in receivables.
+- Hardware is priced and invoiced in naira only.
+- Hardware costs are recorded as purchases and deliveries. There is no separate hardware view of Expenses.
+- Verifying a bank transfer is not linked to an imported bank line. Do not record the same money twice.
+- Money sitting in suspense cannot be matched to an order that has not been invoiced yet.
+- Refunds are sent by a person and then recorded. Nothing calls the payment provider.
+- VAT on a deposit is moved to VAT payable when the deposit arrives. An accountant still has to confirm this.
+
+The upgrade was rehearsed on a local database built from the live structure with sample rows, not on a copy of live data.

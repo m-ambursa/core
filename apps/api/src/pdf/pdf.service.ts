@@ -30,7 +30,7 @@ export class PdfService {
     private settings: SettingsService,
   ) {}
 
-  private render(build: (doc: Doc) => Promise<void> | void): Promise<Buffer> {
+  render(build: (doc: Doc) => Promise<void> | void): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({
         size: 'A4',
@@ -68,7 +68,7 @@ export class PdfService {
       });
   }
 
-  private async header(doc: Doc, title: string, number: string) {
+  async header(doc: Doc, title: string, number: string) {
     const org = await this.settings.get('org');
     this.logo(doc, 48, 48);
     doc
@@ -97,7 +97,7 @@ export class PdfService {
     return org;
   }
 
-  private label(doc: Doc, text: string, x: number, y: number, w = 160) {
+  label(doc: Doc, text: string, x: number, y: number, w = 160) {
     doc
       .font('Helvetica')
       .fontSize(7)
@@ -105,7 +105,7 @@ export class PdfService {
       .text(text.toUpperCase(), x, y, { width: w, characterSpacing: 0.8 });
   }
 
-  private kv(doc: Doc, pairs: [string, string][], x: number, y: number) {
+  kv(doc: Doc, pairs: [string, string][], x: number, y: number) {
     let yy = y;
     for (const [k, v] of pairs) {
       this.label(doc, k, x, yy, 90);
@@ -118,7 +118,7 @@ export class PdfService {
     }
   }
 
-  private table(doc: Doc, rows: Row[], currency: string, y: number): number {
+  table(doc: Doc, rows: Row[], currency: string, y: number): number {
     const cols = { desc: 48, qty: 330, price: 380, amount: 460 };
     doc.rect(48, y, 499, 20).fill('#FAFAF8');
     this.label(doc, 'Description', cols.desc + 6, y + 7, 250);
@@ -169,7 +169,7 @@ export class PdfService {
     return yy;
   }
 
-  private totals(doc: Doc, pairs: [string, string, boolean?][], y: number) {
+  totals(doc: Doc, pairs: [string, string, boolean?][], y: number) {
     let yy = y + 6;
     for (const [k, v, strong] of pairs) {
       doc
@@ -183,7 +183,7 @@ export class PdfService {
     return yy;
   }
 
-  private footer(doc: Doc, text: string) {
+  footer(doc: Doc, text: string) {
     doc.font('Helvetica').fontSize(7.5).fillColor(MUTED).text(text, 48, 770, { width: 499, align: 'center' });
   }
 
@@ -344,7 +344,7 @@ export class PdfService {
   async receipt(paymentId: string): Promise<Buffer> {
     const p = await this.prisma.payment.findUnique({
       where: { id: paymentId },
-      include: { invoice: true, client: true },
+      include: { invoice: true, client: true, hardwareOrder: true },
     });
     if (!p || p.status !== 'SUCCESSFUL') throw new NotFoundException('Receipt not found.');
     const meta = (p.metadata ?? {}) as Record<string, unknown>;
@@ -364,12 +364,16 @@ export class PdfService {
       this.kv(
         doc,
         [
-          ['Invoice', p.invoice.number],
+          [p.invoice ? 'Invoice' : 'Order', p.invoice?.number ?? p.hardwareOrder!.number],
           ['Paid on', fmtDate(p.paidAt)],
           ['Method', p.method.replace('_', ' ').toLowerCase() + (meta.last4 ? ` ending ${meta.last4}` : '')],
           ['Reference', p.providerRef ?? (meta.reference as string) ?? '—'],
-          ['Invoice total', fmtPdf(p.invoice.total, p.currency)],
-          ['Balance remaining', fmtPdf(balanceOf(p.invoice), p.currency)],
+          ...((p.invoice
+            ? [
+                ['Invoice total', fmtPdf(p.invoice.total, p.currency)],
+                ['Balance remaining', fmtPdf(balanceOf(p.invoice), p.currency)],
+              ]
+            : [['Order total', fmtPdf(p.hardwareOrder!.total, p.currency)]]) as [string, string][]),
         ],
         48,
         260,

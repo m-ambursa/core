@@ -83,6 +83,9 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
         </div>
       </PortalShell>
     );
+  // A deposit is paid against an order, before there is an invoice.
+  const noun = v.orderId ? 'order' : 'invoice';
+  const Noun = v.orderId ? 'Order' : 'Invoice';
   const shell = (c: React.ReactNode) => (
     <PortalShell billingEmail={v.billingEmail} invoiceNumber={v.invoiceNumber}>
       {c}
@@ -90,14 +93,14 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
   );
   if (v.state === 'void')
     return shell(
-      <StateCard icon="x" title="This invoice has been cancelled">
+      <StateCard icon="x" title={`This ${noun} has been cancelled`}>
         {v.invoiceNumber} was voided and no payment is due. If you think this is a mistake, contact{' '}
         {v.billingEmail}.
       </StateCard>,
     );
   if (v.state === 'paid')
     return shell(
-      <StateCard icon="check" tone="ok" title="This invoice is paid">
+      <StateCard icon="check" tone="ok" title={`This ${noun} is paid`}>
         Thank you, {v.clientName}. {v.invoiceNumber} is settled in full.
         {v.receipt && (
           <div className="mt16">
@@ -190,7 +193,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
   return shell(
     <div className="portal-grid">
       <section className="card" style={{ padding: 24 }}>
-        <div className="eyebrow">Invoice {v.invoiceNumber}</div>
+        <div className="eyebrow">{Noun} {v.invoiceNumber}</div>
         <h1 style={{ fontSize: 22, margin: '6px 0 2px' }}>{v.clientName}</h1>
         <div className="muted small">
           {v.projectName ? `${v.projectName} · ` : ''}Issued {date(v.issueDate)} · due {date(v.dueDate)}
@@ -255,13 +258,13 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
           }}
         >
           <Icon name="download" />
-          Print this invoice
+          Print this {noun}
         </a>
       </section>
       <section className="card" style={{ padding: 24 }}>
         {v.state === 'review' && (
           <div className="alert info" style={{ marginBottom: 16 }}>
-            We have a transfer for this invoice waiting to be confirmed by our finance team. You do not need
+            We have a transfer for this {noun} waiting to be confirmed by our finance team. You do not need
             to pay again unless asked.
           </div>
         )}
@@ -322,7 +325,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
                   {m === 'CARD'
                     ? 'Card, bank transfer or OPay through Bachs. Confirmed automatically.'
                     : m === 'VIRTUAL_ACCOUNT'
-                      ? 'Put the invoice number in the narration. Confirmed automatically.'
+                      ? `Put the ${noun} number in the narration. Confirmed automatically.`
                       : 'Pay into our account and tell us the reference.'}
                 </div>
               </div>
@@ -373,7 +376,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
                 <Copy label="Amount" value={money(amount || v.amountDue, ccy)} />
                 <p className="small muted mt8">
                   Put <strong>{(va ?? v.virtualAccount).narration ?? v.invoiceNumber}</strong> in your
-                  transfer narration so we can match it to this invoice automatically. Without it, our finance
+                  transfer narration so we can match it to this {noun} automatically. Without it, our finance
                   team will match it by hand.
                 </p>
               </div>
@@ -417,7 +420,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
                     I have made the transfer
                   </button>
                   <p className="small muted">
-                    This does not mark the invoice paid. Our finance team confirms once the money arrives.
+                    This does not mark the {noun} paid. Our finance team confirms once the money arrives.
                   </p>
                 </div>
               )}

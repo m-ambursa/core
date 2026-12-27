@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { ApiKeys } from '@/components/ApiKeys';
 import { useEffect, useState } from 'react';
 import { patch, post, put } from '@/lib/api';
 import { date, money, n } from '@/lib/format';
@@ -244,7 +245,12 @@ export default function SettingsPage() {
               )}
             </Card>
           )}
-          {tab === 'hardware' && <HardwareSettings founder={founder} />}
+          {tab === 'hardware' && (
+            <div className="stack">
+              <HardwareSettings founder={founder} />
+              {founder && <ApiKeys />}
+            </div>
+          )}
           {tab === 'payments' && (
             <div className="grid g2" style={{ alignItems: 'start' }}>
               <Card

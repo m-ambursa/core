@@ -7,12 +7,13 @@ import { PrismaService } from '../core/prisma.service';
 import { balanceOf, isOpen } from '../common/invoice-utils';
 import { D, fmt, r2 } from '../common/money';
 import { InvoicesService } from '../invoices/invoices.service';
+import { OrderMoneyService } from '../hardware/order-money.service';
 import { Collection } from './bachs.client';
 
 export type BookingResult =
   | { status: 'duplicate'; paymentId?: string | null }
   | { status: 'failed'; reason: string }
-  | { status: 'booked'; paymentId: string; invoiceId: string; receiptNumber: string }
+  | { status: 'booked'; paymentId: string; invoiceId?: string; orderId?: string; receiptNumber: string }
   | { status: 'review'; transactionId: string };
 
 /** How a Bachs collection shows on a payment: card, checkout bank transfer, our fixed virtual account, or another rail. */
@@ -46,6 +47,7 @@ export class GatewayService {
     private invoices: InvoicesService,
     private counters: CounterService,
     private audit: AuditService,
+    private orderMoney: OrderMoneyService,
   ) {}
 
   /**
@@ -101,14 +103,34 @@ export class GatewayService {
           const named = open.filter((i) => narration.includes(squash(i.number)));
           if (named.length === 1) invoiceId = named[0].id;
         }
+        // Money for a hardware order: a deposit until the order is invoiced, then a normal invoice payment.
+        let orderId: string | null =
+          intent?.hardwareOrderId ?? (typeof m.hardwareOrderId === 'string' ? m.hardwareOrderId : null);
+        if (!invoiceId && !orderId && method === 'VIRTUAL_ACCOUNT' && narration.length >= 4) {
+          const orders = await tx.hardwareOrder.findMany({
+            where: { stage: { not: 'CANCELLED' } },
+            select: { id: true, number: true },
+          });
+          const named = orders.filter((o) => narration.includes(squash(o.number)));
+          if (named.length === 1) orderId = named[0].id;
+        }
+        const order =
+          !invoiceId && orderId
+            ? await tx.hardwareOrder.findUnique({ where: { id: orderId }, include: { client: true, invoice: true } })
+            : null;
+        if (order?.invoice) invoiceId = order.invoice.id;
+        const deposit =
+          !!order &&
+          !order.invoice &&
+          order.stage !== 'CANCELLED' &&
+          c.currency === 'NGN' &&
+          amount.lessThanOrEqualTo(await this.orderMoney.outstanding(order, tx));
         const invoice = invoiceId
           ? await tx.invoice.findUnique({ where: { id: invoiceId }, include: { client: true } })
           : null;
         if (invoice) clientId = invoice.clientId;
-        const client =
-          !invoice && clientId
-            ? await tx.client.findUnique({ where: { id: clientId } })
-            : (invoice?.client ?? null);
+        if (!clientId && order) clientId = order.clientId;
+        const client = invoice?.client ?? order?.client ?? null;
         const applicable =
           !!invoice &&
           isOpen(invoice) &&
@@ -130,12 +152,14 @@ export class GatewayService {
               client?.name ?? c.transfer?.senderName ?? c.customerName ?? c.customerEmail ?? 'Bachs customer',
             narration: invoice
               ? `${label} for ${invoice.number}`
+              : deposit
+                ? `${label} deposit for ${order!.number}`
               : `${label}${c.transfer?.narration ? ` “${c.transfer.narration.slice(0, 60)}”` : ''} — no matching invoice`,
             providerRef: ref,
             channel: c.paymentMethod ?? null,
             occurredAt: paidAt,
             settlementStatus: 'Pending settlement',
-            matchStatus: applicable ? 'MATCHED' : 'UNMATCHED',
+            matchStatus: applicable || deposit ? 'MATCHED' : 'UNMATCHED',
             raw: {
               ...(c as unknown as Record<string, unknown>),
               invoiceHint: invoice?.id ?? null,
@@ -147,6 +171,48 @@ export class GatewayService {
           { account: '1150', debit: net, description: `Bachs ${ref} net of fees`, clientId },
           { account: '5900', debit: fee, description: `Bachs fee ${ref}`, clientId },
         ];
+
+        const details = {
+          ...m,
+          last4: c.card?.last4 ?? null,
+          cardType: c.card?.brand ?? null,
+          bank: c.transfer?.senderBank ?? null,
+          senderName: c.transfer?.senderName ?? null,
+          channel: c.paymentMethod ?? null,
+          checkoutId: c.checkoutId,
+          chargeId: c.chargeId,
+          providerStatus: c.providerStatus,
+        };
+        if (deposit) {
+          const booked = await this.orderMoney.bookDeposit(tx, {
+            orderId: order!.id,
+            amount,
+            debits: gatewayDebits,
+            paidAt,
+            method,
+            provider: 'bachs',
+            providerRef: ref,
+            fee,
+            transactionId: txn.id,
+            paymentId: intent?.id,
+            metadata: { ...((intent?.metadata as object) ?? {}), ...details } as Prisma.InputJsonValue,
+          });
+          await this.audit.log(
+            {
+              action: 'gateway.payment',
+              entity: 'HardwareOrder',
+              entityId: order!.id,
+              summary: `Bachs payment ${ref} of ${fmt(amount)} taken as a deposit on ${order!.number}; receipt ${booked.payment.receiptNumber}.`,
+            },
+            tx,
+          );
+          return {
+            status: 'booked' as const,
+            paymentId: booked.payment.id,
+            orderId: order!.id,
+            receiptNumber: booked.payment.receiptNumber!,
+          };
+        }
 
         if (!applicable || !invoice) {
           const entry = await this.ledger.post(
@@ -171,7 +237,9 @@ export class GatewayService {
                 metadata: { ...((intent.metadata as object) ?? {}), review: true },
               },
             });
-          const why = !invoice
+          const why = order && !invoice
+            ? `${order.number} could not take it`
+            : !invoice
             ? 'no matching invoice was found'
             : !isOpen(invoice)
               ? `${invoice.number} is ${invoice.status.toLowerCase()}`
@@ -205,17 +273,7 @@ export class GatewayService {
           tx,
         );
         await tx.transaction.update({ where: { id: txn.id }, data: { journalEntryId: entry.id } });
-        const metadata = {
-          ...m,
-          last4: c.card?.last4 ?? null,
-          cardType: c.card?.brand ?? null,
-          bank: c.transfer?.senderBank ?? null,
-          senderName: c.transfer?.senderName ?? null,
-          channel: c.paymentMethod ?? null,
-          checkoutId: c.checkoutId,
-          chargeId: c.chargeId,
-          providerStatus: c.providerStatus,
-        };
+        const metadata = details;
         let payment;
         if (intent) {
           const receiptNumber = await this.counters.next('RCT', tx, paidAt);
@@ -224,6 +282,7 @@ export class GatewayService {
             data: {
               receiptNumber,
               invoiceId: invoice.id,
+              hardwareOrderId: invoice.hardwareOrderId,
               amount,
               fee,
               method,

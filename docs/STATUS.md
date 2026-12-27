@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 26 December 2026
+Last updated: 27 December 2026
 
 ## What works now
 
@@ -15,6 +15,10 @@ Last updated: 26 December 2026
 | Scheduled tasks                               | Jobs 1, 2, 3 and 5 exist, switched off. Jobs 4 and 6 to 11 are not created        |
 
 The live website and API have run this combined project since 26 December 2026. To go back, see [Deployment](DEPLOYMENT.md).
+
+## Waiting to go live
+
+NexCove Hardware (all phases) is built and tested on the `hardware-phases-2-6` branch. The live site does not have it. Before going live, enter the real bank details in **Settings**: the live database has none, so payment pages would show placeholders.
 
 ## Next steps
 

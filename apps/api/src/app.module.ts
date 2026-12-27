@@ -47,6 +47,13 @@ import { TransactionsService } from './transactions/transactions.service';
 import { UsersController } from './users/users.controller';
 import { CatalogueService } from './hardware/catalogue.service';
 import { SuppliersService } from './hardware/suppliers.service';
+import { DocumentsService } from './hardware/documents.service';
+import { HardwareReportsService } from './hardware/hw-reports.service';
+import { OrderMoneyService } from './hardware/order-money.service';
+import { OrdersService } from './hardware/orders.service';
+import { ApiKeyGuard, PublicCatalogueController } from './hardware/public.controller';
+import { HardwareSalesController } from './hardware/sales.controller';
+import { SalesService } from './hardware/sales.service';
 import {
   HardwareCategoriesController,
   HardwareMiscController,
@@ -101,6 +108,8 @@ class HealthController {
     HardwareSuppliersController,
     HardwareSupplierProductsController,
     HardwareMiscController,
+    HardwareSalesController,
+    PublicCatalogueController,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
@@ -126,6 +135,12 @@ class HealthController {
     NotificationsService,
     CatalogueService,
     SuppliersService,
+    OrderMoneyService,
+    SalesService,
+    OrdersService,
+    HardwareReportsService,
+    DocumentsService,
+    ApiKeyGuard,
   ],
 })
 /** Connects every part of the API. */

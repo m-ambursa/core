@@ -324,6 +324,9 @@ export class InvoicesService {
       });
       const arNgn = r2(D(inv.total).times(rate));
       const tag = { clientId: inv.clientId, projectId: inv.projectId, currency: inv.currency, fxRate: rate };
+      // Hardware sales show discounts in their own account: revenue gross, discount as a debit.
+      const hwDiscount = inv.hardwareOrderId && !discount.isZero() ? r2(discount.times(rate)) : null;
+      if (hwDiscount) revenue[0].netFx = r2(revenue[0].netFx.plus(discount));
       const credits: PostLine[] = revenue.map((r) => ({
         account: r.code,
         credit: r2(r.netFx.times(rate)),
@@ -340,7 +343,7 @@ export class InvoicesService {
           ...tag,
         });
       // Absorb kobo rounding from FX conversion in the last credit line.
-      const diff = arNgn.minus(sum(credits.map((c) => c.credit)));
+      const diff = arNgn.plus(hwDiscount ?? 0).minus(sum(credits.map((c) => c.credit)));
       if (!diff.isZero())
         credits[credits.length - 1].credit = D(credits[credits.length - 1].credit).plus(diff);
 
@@ -360,6 +363,7 @@ export class InvoicesService {
               ...tag,
             },
             ...credits,
+            ...(hwDiscount ? [{ account: '4190', debit: hwDiscount, description: 'Discount', ...tag }] : []),
           ],
         },
         t,
@@ -396,6 +400,10 @@ export class InvoicesService {
       const inv = await t.invoice.findUnique({ where: { id } });
       if (!inv) throw new NotFoundException('Invoice not found.');
       if (inv.status === 'VOID') throw new BadRequestException(`${inv.number} is already void.`);
+      if (inv.hardwareOrderId)
+        throw new BadRequestException(
+          `${inv.number} belongs to a hardware order. Raise a credit note instead of voiding it.`,
+        );
       if (!D(inv.amountPaid).isZero())
         throw new BadRequestException(
           `${inv.number} has payments of ${fmt(inv.amountPaid, inv.currency)}. Refund or reallocate them before voiding.`,
@@ -456,7 +464,7 @@ export class InvoicesService {
     const newPaid = r2(oldPaid.plus(amount));
     const rate = D(inv.fxRate);
     const relief = r2(newPaid.times(rate)).minus(r2(oldPaid.times(rate)));
-    const paid = newPaid.equals(D(inv.total));
+    const paid = newPaid.plus(D(inv.creditedAmount)).equals(D(inv.total));
     const updated = await tx.invoice.update({
       where: { id: inv.id },
       data: { amountPaid: newPaid, status: paid ? 'PAID' : 'PARTIALLY_PAID' },
@@ -595,6 +603,7 @@ export class InvoicesService {
       data: {
         receiptNumber,
         invoiceId: p.invoice.id,
+        hardwareOrderId: p.invoice.hardwareOrderId,
         clientId: p.invoice.clientId,
         amount: p.amount,
         currency: p.invoice.currency,
@@ -674,8 +683,8 @@ export class InvoicesService {
       userId: user.id,
       action: 'link.disable',
       entity: 'Invoice',
-      entityId: link.invoiceId,
-      summary: `${user.name} disabled a payment link for ${link.invoice.number}.`,
+      entityId: link.invoiceId ?? link.hardwareOrderId,
+      summary: `${user.name} disabled a payment link for ${link.invoice?.number ?? 'a hardware order'}.`,
     });
     return { ok: true };
   }

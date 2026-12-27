@@ -273,7 +273,7 @@ export default function ClientProfile({ params }: { params: Promise<{ id: string
                     {c.payments.map((p: any) => (
                       <tr key={p.id}>
                         <td className="mono">{p.receiptNumber}</td>
-                        <td className="mono">{p.invoice.number}</td>
+                        <td className="mono">{p.invoice?.number ?? 'Hardware deposit'}</td>
                         <td className="nowrap">{date(p.paidAt)}</td>
                         <td className="small">{p.method.replace('_', ' ').toLowerCase()}</td>
                         <td className="num">{money(p.amount, p.currency)}</td>
