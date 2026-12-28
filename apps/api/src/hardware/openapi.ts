@@ -10,9 +10,19 @@ const add = (method: Method, path: string, summary: string, publicKey = false) =
 const PUBLIC = '/public/v1/hardware';
 add('get', `${PUBLIC}/categories`, 'Public categories', true);
 add('get', `${PUBLIC}/products`, 'Public products. Query: category (slug), search, page', true);
-add('get', `${PUBLIC}/products/{slug}`, 'One public product. price is null when it is "Request a quote"', true);
+add(
+  'get',
+  `${PUBLIC}/products/{slug}`,
+  'One public product. price is null when it is "Request a quote"',
+  true,
+);
 add('get', `${PUBLIC}/images/{id}`, 'An image of a public product. No key needed');
-add('post', `${PUBLIC}/enquiries`, 'Send an enquiry: name, email or phone, message, items; website must be empty', true);
+add(
+  'post',
+  `${PUBLIC}/enquiries`,
+  'Send an enquiry: name, email or phone, message, items; website must be empty',
+  true,
+);
 
 add('get', '/hardware/enquiries', 'List enquiries');
 add('post', '/hardware/enquiries', 'Add an enquiry');
@@ -33,13 +43,14 @@ add('post', '/hardware/procurement/{id}/reverse', 'Reverse a purchase entered by
 add('post', '/hardware/orders/{id}/delivery', 'Record a delivery; the final one raises the invoice');
 add('post', '/hardware/orders/{id}/proforma', 'Issue a proforma');
 add('post', '/hardware/orders/{id}/links', 'Create a payment link');
-add('post', '/hardware/orders/{id}/transfers', 'Note a bank transfer to be verified');
-add('post', '/hardware/transfers/{id}/verify', 'Verify a transfer and post it');
-add('post', '/hardware/transfers/{id}/reject', 'Reject a transfer');
 add('post', '/hardware/orders/{id}/credit-notes', 'Credit an invoice');
 add('post', '/hardware/orders/{id}/refunds', 'Ask for a refund (the Founder approves)');
 add('post', '/hardware/refunds/{id}/paid', 'Record an approved refund as sent');
-add('get', '/hardware/documents/{kind}/{id}', 'PDF: quotation, proforma, invoice, credit-note, refund-note, receipt');
+add(
+  'get',
+  '/hardware/documents/{kind}/{id}',
+  'PDF: quotation, proforma, invoice, credit-note, refund-note, receipt',
+);
 add('post', '/hardware/documents/{kind}/{id}/email', 'Email a document');
 add('get', '/hardware/overview', 'Headline figures for this month');
 add('get', '/hardware/reports', 'Available reports');

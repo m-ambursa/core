@@ -137,7 +137,6 @@ export class PortalService {
     const link = await this.load(token);
     const inv = link.invoice;
     const org = await this.settings.get('org');
-    const bank = await this.settings.get('bank');
     const billingEmail = org.email;
     const base = {
       billingEmail,
@@ -160,7 +159,6 @@ export class PortalService {
     });
     const balance = balanceOf(inv);
     const amountDue = link.amount && D(link.amount).lessThan(balance) ? D(link.amount) : balance;
-    const acct = inv.currency === 'NGN' ? bank.NGN : inv.currency === 'GBP' ? bank.GBP : bank.USD;
     return {
       state: review ? 'review' : 'payable',
       ...base,
@@ -185,7 +183,7 @@ export class PortalService {
       amountDue,
       allowPartial: link.allowPartial,
       minPartAmount: inv.minPartAmount,
-      methods: link.methods,
+      methods: link.methods.filter((m) => m === 'CARD' || m === 'VIRTUAL_ACCOUNT'),
       cardAvailable: this.bachs.configured() && inv.currency === 'NGN' && link.methods.includes('CARD'),
       virtualAccountAvailable:
         inv.currency === 'NGN' &&
@@ -193,7 +191,6 @@ export class PortalService {
         (await this.collectionAccountReady()),
       prefillEmail: inv.client.contacts[0]?.email ?? inv.client.email ?? null,
       virtualAccount: null,
-      bankTransfer: { ...acct, narration: inv.number },
       expiresAt: link.expiresAt,
     };
   }
@@ -244,7 +241,7 @@ export class PortalService {
     const link = await this.payable(token);
     const inv = link.invoice;
     if (inv.currency !== 'NGN' || !link.methods.includes('CARD'))
-      throw new BadRequestException('Online payment is not available for this invoice. Use bank transfer.');
+      throw new BadRequestException('Online payment is not available for this invoice.');
     const amount = this.resolveAmount(link, body.amount);
     const email = inv.client.contacts[0]?.email || inv.client.email || body.email;
     if (!email) throw new BadRequestException('Enter the email address the receipt should go to.');
@@ -302,7 +299,7 @@ export class PortalService {
     const va = await this.bachs.virtualAccount();
     if (!va)
       throw new BadRequestException(
-        `Transfer to our account is not available right now. Use bank transfer, or email ${(await this.settings.get('org')).email}.`,
+        `Transfer to our account is not available right now. Pay online, or email ${(await this.settings.get('org')).email}.`,
       );
     return {
       accountNumber: va.account_number,
@@ -365,29 +362,6 @@ export class PortalService {
       return { status: review ? 'review' : 'pending' };
     }
     return { status: 'success', receipt: this.receiptView(p, inv) };
-  }
-
-  async transferNotice(token: string, body: { payerName?: string; amount?: number; reference?: string }) {
-    const link = await this.load(token);
-    const inv = link.invoice;
-    const parts = [
-      body.payerName ? `from ${body.payerName}` : null,
-      body.amount ? `for ${fmt(body.amount, inv.currency)}` : null,
-      body.reference ? `reference ${body.reference}` : null,
-    ]
-      .filter(Boolean)
-      .join(', ');
-    await this.audit.log({
-      action: 'portal.transfer-notice',
-      entity: link.orderId ? 'HardwareOrder' : 'Invoice',
-      entityId: inv.id,
-      summary: `Client reported a bank transfer for ${inv.number}${parts ? ` (${parts})` : ''}. It will be booked when the bank line is reconciled.`,
-      data: body,
-    });
-    return {
-      ok: true,
-      message: 'Thank you. Our finance team will confirm the transfer once it reaches our account.',
-    };
   }
 
   async receiptFor(token: string, paymentId: string) {

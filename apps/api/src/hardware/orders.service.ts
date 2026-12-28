@@ -22,8 +22,6 @@ import {
   ProcurementDto,
   RefundDto,
   RefundPaidDto,
-  TransferDto,
-  VerifyDto,
 } from './sales.dto';
 
 const ORDER_INCLUDE = {
@@ -96,7 +94,13 @@ export class OrdersService implements OnModuleInit {
 
   private async note(tx: Tx, user: AuthUser, action: string, orderId: string, summary: string) {
     await this.audit.log(
-      { userId: user.id, action, entity: 'HardwareOrder', entityId: orderId, summary: `${user.name} ${summary}` },
+      {
+        userId: user.id,
+        action,
+        entity: 'HardwareOrder',
+        entityId: orderId,
+        summary: `${user.name} ${summary}`,
+      },
       tx,
     );
   }
@@ -137,9 +141,6 @@ export class OrdersService implements OnModuleInit {
       createdAt: o.createdAt,
       invoiceNumber: o.invoice?.number ?? null,
       payment: paymentState(o),
-      pendingTransfers: canSeeCosts(user.role)
-        ? o.payments.filter((p) => p.status === 'PENDING_VERIFICATION').length
-        : 0,
     }));
   }
 
@@ -149,9 +150,12 @@ export class OrdersService implements OnModuleInit {
     const costs = canSeeCosts(user.role);
     const supplierIds = [...new Set(o.procurements.map((p) => p.supplierId))];
     const suppliers = new Map(
-      (await this.prisma.supplier.findMany({ where: { id: { in: supplierIds } }, select: { id: true, name: true } })).map(
-        (s) => [s.id, s.name],
-      ),
+      (
+        await this.prisma.supplier.findMany({
+          where: { id: { in: supplierIds } },
+          select: { id: true, name: true },
+        })
+      ).map((s) => [s.id, s.name]),
     );
     const bought = o.procurements.filter((p) => !p.reversedAt);
     const lines = o.lines.map((l) => {
@@ -180,7 +184,7 @@ export class OrdersService implements OnModuleInit {
         cost === null
           ? null
           : { cost: cost.toFixed(2), profit: r2(rev.minus(cost)).toFixed(2), margin: marginOf(rev, cost) };
-      const known = <T,>(rows: T[], f: (r: T) => Dec | null) =>
+      const known = <T>(rows: T[], f: (r: T) => Dec | null) =>
         rows.length && rows.every((r) => f(r) !== null) ? r2(sum(rows.map((r) => f(r)!))) : null;
       const actualCost = o.invoice
         ? r2(sum(bought.map((p) => p.total)).plus(sum(o.deliveries.map((d) => d.cost))))
@@ -210,7 +214,11 @@ export class OrdersService implements OnModuleInit {
       deliveries: costs ? o.deliveries : o.deliveries.map(({ cost, ...d }) => d),
       // Processor fees and raw processor details are ours, not part of the sale.
       payments: costs ? o.payments : o.payments.map(({ fee, metadata, ...p }) => p),
-      links: links.map((l) => ({ ...l, url: linkUrl(l.token), usable: l.active && l.expiresAt >= new Date() })),
+      links: links.map((l) => ({
+        ...l,
+        url: linkUrl(l.token),
+        usable: l.active && l.expiresAt >= new Date(),
+      })),
       payment: paymentState(o),
       profit,
       activity,
@@ -264,9 +272,7 @@ export class OrdersService implements OnModuleInit {
       if (!line) throw new BadRequestException('That line is not on this order.');
       const supplier = await tx.supplier.findUnique({ where: { id: dto.supplierId } });
       if (!supplier) throw new BadRequestException('Choose a supplier.');
-      const total = r2(
-        D(dto.unitCost).times(dto.quantity).plus(D(dto.transport)).plus(D(dto.otherCost)),
-      );
+      const total = r2(D(dto.unitCost).times(dto.quantity).plus(D(dto.transport)).plus(D(dto.otherCost)));
       const date = dto.purchasedOn ? parseDate(dto.purchasedOn) : today();
       if (date > today()) throw new BadRequestException('The purchase date cannot be in the future.');
       const rec = await tx.procurementRecord.create({
@@ -328,7 +334,8 @@ export class OrdersService implements OnModuleInit {
     return this.prisma.run(async (tx) => {
       const o = await this.lock(tx, found.orderId);
       const rec = await tx.procurementRecord.findUniqueOrThrow({ where: { id: recordId } });
-      if (rec.paidFrom || rec.reversedAt) throw new BadRequestException('There is nothing to pay on this purchase.');
+      if (rec.paidFrom || rec.reversedAt)
+        throw new BadRequestException('There is nothing to pay on this purchase.');
       const date = dto.date ? parseDate(dto.date) : today();
       const entry = await this.ledger.post(
         {
@@ -348,7 +355,13 @@ export class OrdersService implements OnModuleInit {
         where: { id: recordId },
         data: { paidFrom: dto.paidFrom, paidOn: date, paymentJournalId: entry.id },
       });
-      await this.note(tx, user, 'hw.procurement.pay', o.id, `paid ${fmt(rec.total)} to a supplier for ${o.number}.`);
+      await this.note(
+        tx,
+        user,
+        'hw.procurement.pay',
+        o.id,
+        `paid ${fmt(rec.total)} to a supplier for ${o.number}.`,
+      );
       return updated;
     });
   }
@@ -366,11 +379,24 @@ export class OrdersService implements OnModuleInit {
         if (entryId)
           await this.ledger.reverse(
             entryId,
-            { memo: `Purchase for ${o.number} reversed: ${reason}`, userId: user.id, source: 'HW_PROCUREMENT' },
+            {
+              memo: `Purchase for ${o.number} reversed: ${reason}`,
+              userId: user.id,
+              source: 'HW_PROCUREMENT',
+            },
             tx,
           );
-      const updated = await tx.procurementRecord.update({ where: { id: recordId }, data: { reversedAt: new Date() } });
-      await this.note(tx, user, 'hw.procurement.reverse', o.id, `reversed a purchase on ${o.number}: ${reason}`);
+      const updated = await tx.procurementRecord.update({
+        where: { id: recordId },
+        data: { reversedAt: new Date() },
+      });
+      await this.note(
+        tx,
+        user,
+        'hw.procurement.reverse',
+        o.id,
+        `reversed a purchase on ${o.number}: ${reason}`,
+      );
       return updated;
     });
   }
@@ -390,8 +416,9 @@ export class OrdersService implements OnModuleInit {
       if (isFinal) {
         const short = o.lines.filter(
           (l) =>
-            o.procurements.filter((p) => p.lineId === l.id && !p.reversedAt).reduce((a, p) => a + p.quantity, 0) <
-            l.quantity,
+            o.procurements
+              .filter((p) => p.lineId === l.id && !p.reversedAt)
+              .reduce((a, p) => a + p.quantity, 0) < l.quantity,
         );
         if (short.length)
           throw new BadRequestException(
@@ -427,7 +454,13 @@ export class OrdersService implements OnModuleInit {
         );
         await tx.delivery.update({ where: { id: delivery.id }, data: { journalEntryId: entry.id } });
       }
-      await this.note(tx, user, 'hw.delivery.add', orderId, `recorded a delivery for ${o.number} to ${dto.deliveredTo}.`);
+      await this.note(
+        tx,
+        user,
+        'hw.delivery.add',
+        orderId,
+        `recorded a delivery for ${o.number} to ${dto.deliveredTo}.`,
+      );
       if (isFinal) await this.complete(tx, o, date, user);
       return delivery;
     });
@@ -487,7 +520,12 @@ export class OrdersService implements OnModuleInit {
           lines: [
             { account: '2200', debit: r2(held.minus(vat)), clientId: o.clientId },
             { account: '2310', debit: vat, clientId: o.clientId },
-            { account: '1200', credit: held, clientId: o.clientId, description: `Deposit on ${invoice.number}` },
+            {
+              account: '1200',
+              credit: held,
+              clientId: o.clientId,
+              description: `Deposit on ${invoice.number}`,
+            },
           ],
         },
         tx,
@@ -510,11 +548,20 @@ export class OrdersService implements OnModuleInit {
         },
         tx,
       );
-    await tx.hardwareOrder.update({ where: { id: o.id }, data: { stage: 'COMPLETED', completedAt: new Date() } });
-    await this.note(tx, user, 'hw.order.complete', o.id, `completed ${o.number} and issued ${invoice.number}.`);
+    await tx.hardwareOrder.update({
+      where: { id: o.id },
+      data: { stage: 'COMPLETED', completedAt: new Date() },
+    });
+    await this.note(
+      tx,
+      user,
+      'hw.order.complete',
+      o.id,
+      `completed ${o.number} and issued ${invoice.number}.`,
+    );
   }
 
-  // ---------- proforma, links and transfers ----------
+  // ---------- proforma and links ----------
 
   /** A proforma is a request for payment. It gets a number and nothing is posted. */
   async issueProforma(orderId: string, user: AuthUser) {
@@ -533,7 +580,10 @@ export class OrdersService implements OnModuleInit {
   }
 
   async createLink(orderId: string, dto: OrderLinkDto, user: AuthUser) {
-    const o = await this.prisma.hardwareOrder.findUnique({ where: { id: orderId }, include: { invoice: true } });
+    const o = await this.prisma.hardwareOrder.findUnique({
+      where: { id: orderId },
+      include: { invoice: true },
+    });
     if (!o) throw new NotFoundException('Order not found.');
     if (o.stage === 'CANCELLED') throw new BadRequestException(`${o.number} is cancelled.`);
     if (o.invoice)
@@ -550,7 +600,7 @@ export class OrdersService implements OnModuleInit {
         throw new BadRequestException(`The link amount is more than the ${fmt(due)} still owed.`);
       const expiresAt = dto.expiresAt ? new Date(dto.expiresAt) : addDays(new Date(), 14);
       if (expiresAt < new Date()) throw new BadRequestException('The expiry date must be in the future.');
-      const methods: PaymentMethod[] = ['CARD', 'VIRTUAL_ACCOUNT', 'BANK_TRANSFER'];
+      const methods: PaymentMethod[] = ['CARD', 'VIRTUAL_ACCOUNT'];
       const link = await tx.paymentLink.create({
         data: {
           token: randomBytes(16).toString('base64url'),
@@ -567,114 +617,6 @@ export class OrdersService implements OnModuleInit {
     });
   }
 
-  /** A bank transfer someone says was made. Nothing is posted until Finance checks the bank. */
-  async addTransfer(orderId: string, dto: TransferDto, user: AuthUser) {
-    return this.prisma.run(async (tx) => {
-      const o = await this.lock(tx, orderId);
-      if (o.stage === 'CANCELLED') throw new BadRequestException(`${o.number} is cancelled.`);
-      const pending = sum(o.payments.filter((p) => p.status === 'PENDING_VERIFICATION').map((p) => p.amount));
-      const due = paymentState(o).balance.minus(pending);
-      if (r2(dto.amount).greaterThan(due))
-        throw new BadRequestException(`Only ${fmt(due)} is still owed and not already waiting to be checked.`);
-      const payment = await tx.payment.create({
-        data: {
-          hardwareOrderId: orderId,
-          invoiceId: o.invoice?.id ?? null,
-          clientId: o.clientId,
-          amount: r2(dto.amount),
-          currency: 'NGN',
-          method: 'BANK_TRANSFER',
-          provider: 'manual',
-          status: 'PENDING_VERIFICATION',
-          paidAt: dto.date ? parseDate(dto.date) : today(),
-          metadata: { reference: dto.reference ?? null, recordedBy: user.name },
-        },
-      });
-      await this.note(tx, user, 'hw.transfer.add', orderId, `noted a ${fmt(dto.amount)} transfer on ${o.number}, waiting to be verified.`);
-      return payment;
-    });
-  }
-
-  async verifyTransfer(paymentId: string, dto: VerifyDto, user: AuthUser) {
-    const found = await this.prisma.payment.findUnique({ where: { id: paymentId } });
-    if (!found?.hardwareOrderId) throw new NotFoundException('Transfer not found.');
-    return this.prisma.run(async (tx) => {
-      const o = await this.lock(tx, found.hardwareOrderId!);
-      const p = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
-      if (p.status !== 'PENDING_VERIFICATION') throw new BadRequestException('This transfer has already been dealt with.');
-      const bankCode = dto.bankAccountCode ?? '1100';
-      const date = dto.date ? parseDate(dto.date) : (p.paidAt ?? today());
-      const reference = (p.metadata as { reference?: string } | null)?.reference ?? undefined;
-      let result;
-      if (o.invoice) {
-        const r = await this.invoices.recordManualPayment(
-          o.invoice.id,
-          {
-            amount: D(p.amount).toNumber(),
-            date: date.toISOString().slice(0, 10),
-            method: 'BANK_TRANSFER',
-            reference,
-            bankAccountCode: bankCode,
-          } as never,
-          user,
-          tx,
-        );
-        // The verified payment replaces the unverified note of it.
-        await tx.payment.delete({ where: { id: p.id } });
-        result = r.payment;
-      } else {
-        const bank = await tx.bankAccount.findUnique({ where: { ledgerAccountCode: bankCode } });
-        const txn = await tx.transaction.create({
-          data: {
-            ref: await this.counters.next('TXN', tx, date),
-            direction: 'IN',
-            source: 'MANUAL',
-            status: 'SUCCESSFUL',
-            amount: p.amount,
-            currency: 'NGN',
-            counterparty: o.client.name,
-            narration: `Deposit for ${o.number}`,
-            bankRef: reference ?? null,
-            channel: 'bank_transfer',
-            occurredAt: date,
-            matchStatus: 'MATCHED',
-            bankAccountId: bank?.id ?? null,
-          },
-        });
-        result = (
-          await this.money.bookDeposit(tx, {
-            orderId: o.id,
-            amount: D(p.amount),
-            debits: [{ account: bankCode, debit: p.amount, clientId: o.clientId, description: `Received from ${o.client.name}` }],
-            paidAt: date,
-            method: 'BANK_TRANSFER',
-            provider: 'manual',
-            providerRef: null,
-            transactionId: txn.id,
-            paymentId: p.id,
-            userId: user.id,
-            metadata: p.metadata as Prisma.InputJsonValue,
-          })
-        ).payment;
-      }
-      await this.note(tx, user, 'hw.transfer.verify', o.id, `verified a ${fmt(p.amount)} transfer on ${o.number}; receipt ${result.receiptNumber}.`);
-      return result;
-    });
-  }
-
-  async rejectTransfer(paymentId: string, reason: string, user: AuthUser) {
-    const p = await this.prisma.payment.findUnique({ where: { id: paymentId } });
-    if (!p?.hardwareOrderId || p.status !== 'PENDING_VERIFICATION') throw new NotFoundException('Transfer not found.');
-    return this.prisma.run(async (tx) => {
-      const updated = await tx.payment.update({
-        where: { id: paymentId },
-        data: { status: 'FAILED', metadata: { ...((p.metadata as object) ?? {}), rejected: reason } },
-      });
-      await this.note(tx, user, 'hw.transfer.reject', p.hardwareOrderId!, `rejected a ${fmt(p.amount)} transfer: ${reason}`);
-      return updated;
-    });
-  }
-
   // ---------- credit notes and refunds ----------
 
   async creditNote(orderId: string, dto: CreditNoteDto, user: AuthUser) {
@@ -685,7 +627,9 @@ export class OrdersService implements OnModuleInit {
       const amount = r2(dto.amount);
       const before = sum(inv.creditNotes.map((c) => c.total));
       if (amount.greaterThan(D(inv.total).minus(before)))
-        throw new BadRequestException(`Only ${fmt(D(inv.total).minus(before))} of ${inv.number} is left to credit.`);
+        throw new BadRequestException(
+          `Only ${fmt(D(inv.total).minus(before))} of ${inv.number} is left to credit.`,
+        );
       const share = (x: Dec) => vatShare(inv, x);
       const vat = share(before.plus(amount)).minus(share(before));
       const net = r2(amount.minus(vat));
@@ -726,7 +670,13 @@ export class OrdersService implements OnModuleInit {
         data: { creditedAmount: credited, ...(settled ? { status: 'PAID' as const } : {}) },
       });
       if (settled) await tx.paymentLink.updateMany({ where: { invoiceId: inv.id }, data: { active: false } });
-      await this.note(tx, user, 'hw.creditnote.create', orderId, `credited ${fmt(amount)} on ${inv.number} (${number}): ${dto.reason}`);
+      await this.note(
+        tx,
+        user,
+        'hw.creditnote.create',
+        orderId,
+        `credited ${fmt(amount)} on ${inv.number} (${number}): ${dto.reason}`,
+      );
       return note;
     });
   }
@@ -779,7 +729,13 @@ export class OrdersService implements OnModuleInit {
           },
           tx,
         );
-      await this.note(tx, user, 'hw.refund.request', orderId, `${founder ? 'approved' : 'asked for'} a ${fmt(amount)} refund on ${o.number}: ${dto.reason}`);
+      await this.note(
+        tx,
+        user,
+        'hw.refund.request',
+        orderId,
+        `${founder ? 'approved' : 'asked for'} a ${fmt(amount)} refund on ${o.number}: ${dto.reason}`,
+      );
       return refund;
     });
   }
@@ -793,12 +749,15 @@ export class OrdersService implements OnModuleInit {
       const r = await tx.refund.findUniqueOrThrow({ where: { id: refundId } });
       if (r.status !== 'APPROVED') throw new BadRequestException('Only an approved refund can be paid.');
       if (r.fromDeposit && o.invoice)
-        throw new BadRequestException('The order was invoiced after this refund was asked for. Raise a credit note instead.');
+        throw new BadRequestException(
+          'The order was invoiced after this refund was asked for. Raise a credit note instead.',
+        );
       const date = dto.date ? parseDate(dto.date) : today();
       let debits: PostLine[];
       if (r.fromDeposit) {
         const held = await this.money.held(o.id, tx);
-        if (D(r.amount).greaterThan(held)) throw new BadRequestException(`Only ${fmt(held)} is held for this order.`);
+        if (D(r.amount).greaterThan(held))
+          throw new BadRequestException(`Only ${fmt(held)} is held for this order.`);
         const vat = vatShare(o, held).minus(vatShare(o, held.minus(r.amount)));
         debits = [
           { account: '2200', debit: r2(D(r.amount).minus(vat)), clientId: o.clientId },
@@ -837,9 +796,21 @@ export class OrdersService implements OnModuleInit {
       await tx.transaction.update({ where: { id: txn.id }, data: { journalEntryId: entry.id } });
       const updated = await tx.refund.update({
         where: { id: refundId },
-        data: { status: 'PAID', paidFrom: dto.paidFrom, reference: dto.reference ?? null, paidAt: date, journalEntryId: entry.id },
+        data: {
+          status: 'PAID',
+          paidFrom: dto.paidFrom,
+          reference: dto.reference ?? null,
+          paidAt: date,
+          journalEntryId: entry.id,
+        },
       });
-      await this.note(tx, user, 'hw.refund.paid', o.id, `recorded refund ${r.number} of ${fmt(r.amount)} on ${o.number}.`);
+      await this.note(
+        tx,
+        user,
+        'hw.refund.paid',
+        o.id,
+        `recorded refund ${r.number} of ${fmt(r.amount)} on ${o.number}.`,
+      );
       return updated;
     });
   }

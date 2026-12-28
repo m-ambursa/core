@@ -12,7 +12,7 @@ import { parseDate } from '../common/dates';
 import { r2 } from '../common/money';
 
 class SettingDto {
-  @IsIn(['org', 'bank', 'policy']) key: 'org' | 'bank' | 'policy';
+  @IsIn(['org', 'policy']) key: 'org' | 'policy';
   @IsObject() value: Record<string, unknown>;
 }
 class FxDto {

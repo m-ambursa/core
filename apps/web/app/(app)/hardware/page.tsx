@@ -17,15 +17,30 @@ export default function HardwareOverview() {
     >
       {error && <ErrorBox message={error} onRetry={reload} />}
       <div className="grid g4">
-        <Kpi loading={loading} label="Sales this month" value={money(d?.sales, 'NGN', { dp: 0 })} foot="Delivered and invoiced, before VAT" />
+        <Kpi
+          loading={loading}
+          label="Sales this month"
+          value={money(d?.sales, 'NGN', { dp: 0 })}
+          foot="Delivered and invoiced, before VAT"
+        />
         <Kpi
           loading={loading}
           label="Gross profit"
           value={money(d?.grossProfit, 'NGN', { dp: 0 })}
           foot={d?.margin === null || d?.margin === undefined ? 'No sales yet' : `${d.margin}% margin`}
         />
-        <Kpi loading={loading} label="Deposits held" value={money(d?.depositsHeld, 'NGN', { dp: 0 })} foot="Owed as goods or money back" />
-        <Kpi loading={loading} label="Overdue" value={money(d?.overdue, 'NGN', { dp: 0 })} foot="Invoices past their due date" />
+        <Kpi
+          loading={loading}
+          label="Deposits held"
+          value={money(d?.depositsHeld, 'NGN', { dp: 0 })}
+          foot="Owed as goods or money back"
+        />
+        <Kpi
+          loading={loading}
+          label="Overdue"
+          value={money(d?.overdue, 'NGN', { dp: 0 })}
+          foot="Invoices past their due date"
+        />
       </div>
       <div className="grid g2 mt16">
         <Card title="Needs attention">
@@ -34,12 +49,6 @@ export default function HardwareOverview() {
             <dd>
               <Link className="link" href="/hardware/enquiries">
                 {d?.newEnquiries ?? '—'}
-              </Link>
-            </dd>
-            <dt>Transfers to verify</dt>
-            <dd>
-              <Link className="link" href="/hardware/orders">
-                {d?.pendingTransfers ?? '—'}
               </Link>
             </dd>
             <dt>Open orders</dt>

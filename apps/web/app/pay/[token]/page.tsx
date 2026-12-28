@@ -7,7 +7,7 @@ import { PortalShell, StateCard } from '@/components/Portal';
 import { Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Method = 'CARD' | 'VIRTUAL_ACCOUNT' | 'BANK_TRANSFER';
+type Method = 'CARD' | 'VIRTUAL_ACCOUNT';
 const pub = <T,>(path: string, body?: unknown) =>
   api<T>(`/public/pay${path}`, { method: body === undefined ? 'GET' : 'POST', body, noRedirect: true });
 
@@ -48,8 +48,6 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
   const [busy, setBusy] = useState(false);
   const [actionErr, setActionErr] = useState<string | null>(null);
   const [va, setVa] = useState<any>(null);
-  const [notice, setNotice] = useState({ payerName: '', reference: '' });
-  const [noticeDone, setNoticeDone] = useState<string | null>(null);
 
   useEffect(() => {
     pub<any>(`/${encodeURIComponent(token)}`)
@@ -60,7 +58,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
             (m: Method) =>
               (m !== 'CARD' || d.cardAvailable) && (m !== 'VIRTUAL_ACCOUNT' || d.virtualAccountAvailable),
           );
-          setMethod(ms[0] ?? 'BANK_TRANSFER');
+          if (ms[0]) setMethod(ms[0]);
           setEmail(d.prefillEmail ?? '');
         }
       })
@@ -174,26 +172,12 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
     }
     setBusy(false);
   };
-  const sendNotice = async () => {
-    setActionErr(null);
-    setBusy(true);
-    try {
-      const r = await pub<any>(`/${token}/transfer-notice`, {
-        payerName: notice.payerName || undefined,
-        reference: notice.reference || undefined,
-        amount: amount || undefined,
-      });
-      setNoticeDone(r.message);
-    } catch (e) {
-      setActionErr((e as Error).message);
-    }
-    setBusy(false);
-  };
-
   return shell(
     <div className="portal-grid">
       <section className="card" style={{ padding: 24 }}>
-        <div className="eyebrow">{Noun} {v.invoiceNumber}</div>
+        <div className="eyebrow">
+          {Noun} {v.invoiceNumber}
+        </div>
         <h1 style={{ fontSize: 22, margin: '6px 0 2px' }}>{v.clientName}</h1>
         <div className="muted small">
           {v.projectName ? `${v.projectName} · ` : ''}Issued {date(v.issueDate)} · due {date(v.dueDate)}
@@ -264,8 +248,8 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
       <section className="card" style={{ padding: 24 }}>
         {v.state === 'review' && (
           <div className="alert info" style={{ marginBottom: 16 }}>
-            We have a transfer for this {noun} waiting to be confirmed by our finance team. You do not need
-            to pay again unless asked.
+            We have a transfer for this {noun} waiting to be confirmed by our finance team. You do not need to
+            pay again unless asked.
           </div>
         )}
         <h2 style={{ fontSize: 17, margin: '0 0 12px' }}>How would you like to pay?</h2>
@@ -315,25 +299,19 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
               <div>
                 <div className="strong row">
                   <Icon name={m === 'CARD' ? 'card' : 'bank'} size={16} />
-                  {m === 'CARD'
-                    ? 'Pay online'
-                    : m === 'VIRTUAL_ACCOUNT'
-                      ? 'Transfer to our collection account'
-                      : 'Bank transfer'}
+                  {m === 'CARD' ? 'Pay online' : 'Transfer to our collection account'}
                 </div>
                 <div className="small muted">
                   {m === 'CARD'
                     ? 'Card, bank transfer or OPay through Bachs. Confirmed automatically.'
-                    : m === 'VIRTUAL_ACCOUNT'
-                      ? `Put the ${noun} number in the narration. Confirmed automatically.`
-                      : 'Pay into our account and tell us the reference.'}
+                    : `Put the ${noun} number in the narration. Confirmed automatically.`}
                 </div>
               </div>
             </label>
           ))}
-          {v.methods.includes('CARD') && !v.cardAvailable && ccy === 'NGN' && (
+          {methods.length === 0 && (
             <p className="small muted mt8">
-              Online payment is temporarily unavailable. Please use bank transfer.
+              Online payment is temporarily unavailable. Try again later, or email {v.billingEmail}.
             </p>
           )}
         </div>
@@ -343,7 +321,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
               {actionErr}
             </div>
           )}
-          {method === 'CARD' && (
+          {method === 'CARD' && methods.includes('CARD') && (
             <div className="stack">
               {!v.prefillEmail && (
                 <div className="field">
@@ -385,47 +363,6 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
                 {busy ? 'Loading account details…' : 'Show account details'}
               </button>
             ))}
-          {method === 'BANK_TRANSFER' && (
-            <div>
-              <Copy label="Bank" value={v.bankTransfer.bankName} />
-              <Copy label="Account name" value={v.bankTransfer.accountName} />
-              <Copy label="Account number" value={v.bankTransfer.accountNumber} />
-              {v.bankTransfer.swift && <Copy label="SWIFT" value={v.bankTransfer.swift} />}
-              <Copy label="Narration / reference" value={v.bankTransfer.narration} />
-              <Copy label="Amount" value={money(amount || v.amountDue, ccy)} />
-              {noticeDone ? (
-                <div className="alert ok mt16">{noticeDone}</div>
-              ) : (
-                <div className="stack mt16">
-                  <div className="strong small">Already sent it? Let us know</div>
-                  <div className="field">
-                    <label htmlFor="n-p">Name on the paying account</label>
-                    <input
-                      id="n-p"
-                      className="input"
-                      value={notice.payerName}
-                      onChange={(e) => setNotice({ ...notice, payerName: e.target.value })}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="n-r">Bank reference (optional)</label>
-                    <input
-                      id="n-r"
-                      className="input mono"
-                      value={notice.reference}
-                      onChange={(e) => setNotice({ ...notice, reference: e.target.value })}
-                    />
-                  </div>
-                  <button className="btn" disabled={busy} onClick={sendNotice}>
-                    I have made the transfer
-                  </button>
-                  <p className="small muted">
-                    This does not mark the {noun} paid. Our finance team confirms once the money arrives.
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
         </div>
         <p className="small muted mt16">Link valid until {date(v.expiresAt)}.</p>
       </section>

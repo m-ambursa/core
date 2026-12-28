@@ -13,9 +13,21 @@ export type DocKind = 'quotation' | 'proforma' | 'invoice' | 'credit-note' | 're
 interface Sheet {
   title: string;
   number: string;
-  client: { name: string; legalName: string | null; address: string | null; city: string | null; tin: string | null };
+  client: {
+    name: string;
+    legalName: string | null;
+    address: string | null;
+    city: string | null;
+    tin: string | null;
+  };
   facts: [string, string][];
-  rows: { description: string; details?: string | null; quantity: unknown; unitPrice: unknown; amount: unknown }[];
+  rows: {
+    description: string;
+    details?: string | null;
+    quantity: unknown;
+    unitPrice: unknown;
+    amount: unknown;
+  }[];
   totals: [string, string, boolean?][];
   after: string[];
   footer: string;
@@ -36,26 +48,50 @@ export class DocumentsService {
     return this.pdf.render(async (doc) => {
       await this.pdf.header(doc, s.title, s.number);
       this.pdf.label(doc, 'For', 48, 166);
-      doc.font('Helvetica-Bold').fontSize(10).fillColor('#171717').text(s.client.legalName || s.client.name, 48, 178, { width: 240 });
+      doc
+        .font('Helvetica-Bold')
+        .fontSize(10)
+        .fillColor('#171717')
+        .text(s.client.legalName || s.client.name, 48, 178, { width: 240 });
       doc
         .font('Helvetica')
         .fontSize(8.5)
         .fillColor('#6B6B66')
-        .text([s.client.address, s.client.city, s.client.tin ? `TIN ${s.client.tin}` : null].filter(Boolean).join('\n'), 48, 192, { width: 240 });
+        .text(
+          [s.client.address, s.client.city, s.client.tin ? `TIN ${s.client.tin}` : null]
+            .filter(Boolean)
+            .join('\n'),
+          48,
+          192,
+          { width: 240 },
+        );
       this.pdf.kv(doc, s.facts, 310, 166);
       let y = this.pdf.table(doc, s.rows, 'NGN', 260);
       y = this.pdf.totals(doc, s.totals, y);
-      doc.font('Helvetica').fontSize(8.5).fillColor('#171717').text(s.after.filter(Boolean).join('\n'), 48, y + 16, { width: 499 });
+      doc
+        .font('Helvetica')
+        .fontSize(8.5)
+        .fillColor('#171717')
+        .text(s.after.filter(Boolean).join('\n'), 48, y + 16, { width: 499 });
       this.pdf.footer(doc, s.footer);
     });
   }
 
   private money = (v: unknown) => fmtPdf(v as string, 'NGN');
 
-  private orderTotals(o: { subtotal: unknown; discountAmount: unknown; vatRate: unknown; vatAmount: unknown; total: unknown }) {
+  private orderTotals(o: {
+    subtotal: unknown;
+    discountAmount: unknown;
+    vatRate: unknown;
+    vatAmount: unknown;
+    total: unknown;
+  }) {
     const t: [string, string, boolean?][] = [['Subtotal', this.money(o.subtotal)]];
     if (!D(o.discountAmount as string).isZero()) t.push(['Discount', `-${this.money(o.discountAmount)}`]);
-    t.push([`VAT ${D(o.vatRate as string).toString()}%`, this.money(o.vatAmount)], ['Total', this.money(o.total), true]);
+    t.push(
+      [`VAT ${D(o.vatRate as string).toString()}%`, this.money(o.vatAmount)],
+      ['Total', this.money(o.total), true],
+    );
     return t;
   }
 
@@ -65,8 +101,7 @@ export class DocumentsService {
       : [...lines, { description: 'Delivery', quantity: 1, unitPrice: delivery, amount: delivery }];
   }
 
-  private async howToPay(reference: string, orderId?: string) {
-    const bank = (await this.settings.get('bank')).NGN;
+  private async howToPay(orderId?: string) {
     const link = orderId
       ? await this.prisma.paymentLink.findFirst({
           where: { hardwareOrderId: orderId, active: true, expiresAt: { gt: new Date() } },
@@ -74,14 +109,17 @@ export class DocumentsService {
         })
       : null;
     return [
-      `Bank transfer: ${bank.bankName} · ${bank.accountName} · ${bank.accountNumber}`,
-      `Narration: ${reference}`,
-      link ? `Pay online: ${config.payPortalUrl}/${link.token}` : '',
+      link
+        ? `Pay online: ${config.payPortalUrl}/${link.token}`
+        : 'Pay online with the payment link NexCove sends you.',
     ];
   }
 
   /** Returns the file and its name. `id` is the quotation, order, credit note, refund or payment. */
-  async make(kind: DocKind, id: string): Promise<{ buffer: Buffer; name: string; clientEmail: string | null }> {
+  async make(
+    kind: DocKind,
+    id: string,
+  ): Promise<{ buffer: Buffer; name: string; clientEmail: string | null }> {
     if (kind === 'quotation') {
       const q = await this.prisma.hardwareQuote.findUnique({
         where: { id },
@@ -99,7 +137,10 @@ export class DocumentsService {
         ],
         rows: this.rows(q.lines, q.deliveryCharge),
         totals: this.orderTotals(q),
-        after: [q.notes ?? '', 'Items are sourced on order. Availability is confirmed when the order is placed.'],
+        after: [
+          q.notes ?? '',
+          'Items are sourced on order. Availability is confirmed when the order is placed.',
+        ],
         footer: 'This quotation is valid until the date shown.',
       });
       return { buffer, name: `${q.number}.pdf`, clientEmail: q.client.email };
@@ -111,8 +152,13 @@ export class DocumentsService {
       });
       if (!o) throw new NotFoundException('Order not found.');
       if (kind === 'invoice') {
-        if (!o.invoice) throw new BadRequestException('The sales invoice is raised when the order is delivered.');
-        return { buffer: await this.pdf.invoice(o.invoice.id), name: `${o.invoice.number}.pdf`, clientEmail: o.client.email };
+        if (!o.invoice)
+          throw new BadRequestException('The sales invoice is raised when the order is delivered.');
+        return {
+          buffer: await this.pdf.invoice(o.invoice.id),
+          name: `${o.invoice.number}.pdf`,
+          clientEmail: o.client.email,
+        };
       }
       if (!o.proformaNumber) throw new BadRequestException('Issue the proforma first.');
       const buffer = await this.print({
@@ -126,13 +172,16 @@ export class DocumentsService {
         ],
         rows: this.rows(o.lines, o.deliveryCharge),
         totals: this.orderTotals(o),
-        after: await this.howToPay(o.number, o.id),
+        after: await this.howToPay(o.id),
         footer: 'This is a request for payment, not a tax invoice. A sales invoice follows on delivery.',
       });
       return { buffer, name: `${o.proformaNumber}.pdf`, clientEmail: o.client.email };
     }
     if (kind === 'credit-note') {
-      const n = await this.prisma.creditNote.findUnique({ where: { id }, include: { invoice: { include: { client: true } } } });
+      const n = await this.prisma.creditNote.findUnique({
+        where: { id },
+        include: { invoice: { include: { client: true } } },
+      });
       if (!n) throw new NotFoundException('Credit note not found.');
       const buffer = await this.print({
         title: 'Credit note',
@@ -154,8 +203,12 @@ export class DocumentsService {
       return { buffer, name: `${n.number}.pdf`, clientEmail: n.invoice.client.email };
     }
     if (kind === 'refund-note') {
-      const r = await this.prisma.refund.findUnique({ where: { id }, include: { order: { include: { client: true } } } });
-      if (!r || r.status !== 'PAID') throw new NotFoundException('There is a refund note once the refund has been paid.');
+      const r = await this.prisma.refund.findUnique({
+        where: { id },
+        include: { order: { include: { client: true } } },
+      });
+      if (!r || r.status !== 'PAID')
+        throw new NotFoundException('There is a refund note once the refund has been paid.');
       const buffer = await this.print({
         title: 'Refund note',
         number: r.number,
@@ -174,12 +227,18 @@ export class DocumentsService {
     }
     const p = await this.prisma.payment.findUnique({ where: { id }, include: { client: true } });
     if (!p?.hardwareOrderId) throw new NotFoundException('Receipt not found.');
-    return { buffer: await this.pdf.receipt(p.id), name: `${p.receiptNumber}.pdf`, clientEmail: p.client.email };
+    return {
+      buffer: await this.pdf.receipt(p.id),
+      name: `${p.receiptNumber}.pdf`,
+      clientEmail: p.client.email,
+    };
   }
 
   async email(kind: DocKind, id: string, to: string) {
     if (!emailReady())
-      throw new BadRequestException('Email is not set up yet. Add the SMTP settings to the API, or download the PDF.');
+      throw new BadRequestException(
+        'Email is not set up yet. Add the SMTP settings to the API, or download the PDF.',
+      );
     const { buffer, name } = await this.make(kind, id);
     const org = await this.settings.get('org');
     const transport = createTransport({
@@ -210,21 +269,42 @@ export class DocumentsService {
       let y = 190;
       const line = (values: (string | number | null)[], bold = false, heading = false) => {
         doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(8);
-        const height = Math.max(...values.map((v, i) => doc.heightOfString((heading ? String(v) : cell(v, i)) || ' ', { width: w - 6 })));
+        const height = Math.max(
+          ...values.map((v, i) =>
+            doc.heightOfString((heading ? String(v) : cell(v, i)) || ' ', { width: w - 6 }),
+          ),
+        );
         if (y + height > 760) {
           doc.addPage();
           y = 60;
         }
         values.forEach((v, i) =>
-          doc.fillColor('#171717').text(heading ? String(v) : cell(v, i), 48 + i * w, y, { width: w - 6, align: right(i) ? 'right' : 'left' }),
+          doc.fillColor('#171717').text(heading ? String(v) : cell(v, i), 48 + i * w, y, {
+            width: w - 6,
+            align: right(i) ? 'right' : 'left',
+          }),
         );
         y += height + 6;
-        doc.moveTo(48, y - 3).lineTo(547, y - 3).lineWidth(0.4).strokeColor('#E4E4DF').stroke();
+        doc
+          .moveTo(48, y - 3)
+          .lineTo(547, y - 3)
+          .lineWidth(0.4)
+          .strokeColor('#E4E4DF')
+          .stroke();
       };
-      line(r.columns.map((c) => c.label), true, true);
+      line(
+        r.columns.map((c) => c.label),
+        true,
+        true,
+      );
       r.rows.forEach((row) => line(row));
       if (r.totals) line(r.totals, true);
-      if (r.note) doc.font('Helvetica').fontSize(8).fillColor('#6B6B66').text(r.note, 48, y + 6, { width: 499 });
+      if (r.note)
+        doc
+          .font('Helvetica')
+          .fontSize(8)
+          .fillColor('#6B6B66')
+          .text(r.note, 48, y + 6, { width: 499 });
     });
   }
 }

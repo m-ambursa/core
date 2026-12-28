@@ -184,14 +184,14 @@ export const steps = [
   ],
 
   [
-    'Portal shows payable with card, virtual account and transfer',
+    'Portal shows payable with card and virtual account only',
     async (ctx) => {
       const link = await ctx.ok('F', 'POST', `/invoices/${ctx.state.invoice.id}/payment-links`, {});
       ctx.state.token = link.token;
       const view = await ctx.ok(null, 'GET', `/public/pay/${link.token}`);
       eq(view.state, 'payable', 'portal state');
-      for (const m of ['CARD', 'VIRTUAL_ACCOUNT', 'BANK_TRANSFER'])
-        assert(view.methods.includes(m), `method ${m} offered`);
+      eq([...view.methods].sort().join(), 'CARD,VIRTUAL_ACCOUNT', 'methods offered');
+      assert(!('bankTransfer' in view), 'no manual bank details');
       assert(!('journalEntryId' in view) && !('issuedById' in view), 'portal hides internal fields');
     },
   ],

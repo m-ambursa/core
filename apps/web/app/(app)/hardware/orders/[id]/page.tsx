@@ -32,7 +32,9 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
   const { id } = use(params);
   const toast = useToast();
   const { user } = useUser();
-  const [sell, buy, collect, costs, links] = [hwSell, hwBuy, hwCollect, hwCosts, hwLinks].map((f) => f(user.role));
+  const [sell, buy, collect, costs, links] = [hwSell, hwBuy, hwCollect, hwCosts, hwLinks].map((f) =>
+    f(user.role),
+  );
   const { data: o, error, loading, reload } = useApi<any>(`/hardware/orders/${id}`);
   // Only those who record purchases need the supplier list.
   const { data: suppliers } = useApi<any[]>(buy ? '/hardware/suppliers' : null);
@@ -69,8 +71,21 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
       submit: 'Record purchase',
       note: 'Choose the account if already paid. Leave it empty if the supplier is still owed.',
       fields: [
-        { name: 'supplierId', label: 'Supplier', type: 'select', required: true, value: l.supplierId ?? '', options: (suppliers ?? []).map((s) => [s.id, s.name]) },
-        { name: 'quantity', label: 'Quantity', type: 'number', required: true, value: String(Math.max(1, l.quantity - l.procuredQty)) },
+        {
+          name: 'supplierId',
+          label: 'Supplier',
+          type: 'select',
+          required: true,
+          value: l.supplierId ?? '',
+          options: (suppliers ?? []).map((s) => [s.id, s.name]),
+        },
+        {
+          name: 'quantity',
+          label: 'Quantity',
+          type: 'number',
+          required: true,
+          value: String(Math.max(1, l.quantity - l.procuredQty)),
+        },
         { name: 'unitCost', label: 'Cost each (₦)', type: 'number', required: true },
         { name: 'transport', label: 'Transport, total (₦)', type: 'number' },
         { name: 'otherCost', label: 'Other costs, total (₦)', type: 'number' },
@@ -78,7 +93,8 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
         { name: 'purchasedOn', label: 'Purchase date', type: 'date' },
         { name: 'paidFrom', label: 'Paid from', type: 'select', options: ACCOUNTS },
       ],
-      send: (b) => done(post(`/hardware/orders/${id}/procurement`, { ...b, lineId: l.id }), 'Purchase recorded.'),
+      send: (b) =>
+        done(post(`/hardware/orders/${id}/procurement`, { ...b, lineId: l.id }), 'Purchase recorded.'),
     });
 
   const deliver = () =>
@@ -108,9 +124,18 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
           <Status of={stageLabel(o.stage)} />
           <Status of={payLabel(o.payment.state)} />
           {o.payment.overdue && <Chip tone="bad">Overdue</Chip>}
-          {o.proformaNumber && <DocButtons kind="proforma" id={o.id} label="Proforma" email={o.client.email} />}
+          {o.proformaNumber && (
+            <DocButtons kind="proforma" id={o.id} label="Proforma" email={o.client.email} />
+          )}
           {!o.proformaNumber && open && (sell || collect) && (
-            <button className="btn" onClick={() => done(post(`/hardware/orders/${id}/proforma`), 'Proforma ready.').catch((e) => toast(e.message, 'bad'))}>
+            <button
+              className="btn"
+              onClick={() =>
+                done(post(`/hardware/orders/${id}/proforma`), 'Proforma ready.').catch((e) =>
+                  toast(e.message, 'bad'),
+                )
+              }
+            >
               Issue proforma
             </button>
           )}
@@ -192,10 +217,20 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                                   submit: 'Record payment',
                                   note: 'Send the money yourself first. This records it in the books.',
                                   fields: [
-                                    { name: 'paidFrom', label: 'Paid from', type: 'select', options: ACCOUNTS, required: true },
+                                    {
+                                      name: 'paidFrom',
+                                      label: 'Paid from',
+                                      type: 'select',
+                                      options: ACCOUNTS,
+                                      required: true,
+                                    },
                                     { name: 'date', label: 'Date', type: 'date' },
                                   ],
-                                  send: (b) => done(post(`/hardware/procurement/${p.id}/pay`, b), 'Supplier payment recorded.'),
+                                  send: (b) =>
+                                    done(
+                                      post(`/hardware/procurement/${p.id}/pay`, b),
+                                      'Supplier payment recorded.',
+                                    ),
                                 })
                               }
                             >
@@ -211,7 +246,11 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                                   submit: 'Reverse',
                                   destructive: true,
                                   fields: [{ name: 'reason', label: 'Why', required: true }],
-                                  send: (b) => done(post(`/hardware/procurement/${p.id}/reverse`, b), 'Purchase reversed.'),
+                                  send: (b) =>
+                                    done(
+                                      post(`/hardware/procurement/${p.id}/reverse`, b),
+                                      'Purchase reversed.',
+                                    ),
                                 })
                               }
                             >
@@ -264,38 +303,8 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                           <PaymentChip status={p.status} />
                         </td>
                         <td className="nowrap">
-                          {p.status === 'SUCCESSFUL' && <DocButtons kind="receipt" id={p.id} label="Receipt" email={o.client.email} />}
-                          {p.status === 'PENDING_VERIFICATION' && collect && (
-                            <>
-                              <button
-                                className="btn sm primary"
-                                onClick={() =>
-                                  act({
-                                    title: `Verify ${money(p.amount)}`,
-                                    submit: 'I have seen it in the bank',
-                                    note: 'Check the bank statement first. Verifying posts the money. If you also import that statement line, match it to this payment and do not record it again.',
-                                    fields: [{ name: 'date', label: 'Date it arrived', type: 'date' }],
-                                    send: (b) => done(post(`/hardware/transfers/${p.id}/verify`, b), 'Transfer verified.'),
-                                  })
-                                }
-                              >
-                                Verify
-                              </button>
-                              <button
-                                className="btn sm ghost"
-                                onClick={() =>
-                                  act({
-                                    title: 'Reject this transfer',
-                                    submit: 'Reject',
-                                    destructive: true,
-                                    fields: [{ name: 'reason', label: 'Why', required: true }],
-                                    send: (b) => done(post(`/hardware/transfers/${p.id}/reject`, b), 'Transfer rejected.'),
-                                  })
-                                }
-                              >
-                                Reject
-                              </button>
-                            </>
+                          {p.status === 'SUCCESSFUL' && (
+                            <DocButtons kind="receipt" id={p.id} label="Receipt" email={o.client.email} />
                           )}
                         </td>
                       </tr>
@@ -331,7 +340,13 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                           submit: 'Record as sent',
                           note: 'Send the money yourself first. This records it in the books.',
                           fields: [
-                            { name: 'paidFrom', label: 'Sent from', type: 'select', required: true, options: [...ACCOUNTS, ['1150', 'Bachs balance (1150)']] },
+                            {
+                              name: 'paidFrom',
+                              label: 'Sent from',
+                              type: 'select',
+                              required: true,
+                              options: [...ACCOUNTS, ['1150', 'Bachs balance (1150)']],
+                            },
                             { name: 'reference', label: 'Bank reference' },
                             { name: 'date', label: 'Date', type: 'date' },
                           ],
@@ -396,26 +411,6 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                     Payment link
                   </button>
                 )}
-                {(sell || collect) && (
-                  <button
-                    className="btn sm"
-                    onClick={() =>
-                      act({
-                        title: 'Customer says they transferred',
-                        submit: 'Send for checking',
-                        note: 'Nothing is posted until Finance sees it in the bank.',
-                        fields: [
-                          { name: 'amount', label: 'Amount (₦)', type: 'number', required: true },
-                          { name: 'reference', label: 'Reference or sender' },
-                          { name: 'date', label: 'Date', type: 'date' },
-                        ],
-                        send: (b) => done(post(`/hardware/orders/${id}/transfers`, b), 'Sent to Finance to check.'),
-                      })
-                    }
-                  >
-                    Bank transfer
-                  </button>
-                )}
               </div>
             )}
             {activeLink && (
@@ -434,7 +429,10 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                     className="btn sm"
                     target="_blank"
                     rel="noreferrer"
-                    href={whatsapp(phone, `Hello ${o.client.name}, here is the payment link for NexCove order ${o.number}: ${activeLink.url}`)}
+                    href={whatsapp(
+                      phone,
+                      `Hello ${o.client.name}, here is the payment link for NexCove order ${o.number}: ${activeLink.url}`,
+                    )}
                   >
                     Send on WhatsApp
                   </a>
@@ -453,7 +451,11 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                 ].map(([k, label]) => (
                   <div key={k} style={{ display: 'contents' }}>
                     <dt>{label}</dt>
-                    <dd>{o.profit[k] ? `${money(o.profit[k].profit)} (${pct(o.profit[k].margin)})` : 'Not known yet'}</dd>
+                    <dd>
+                      {o.profit[k]
+                        ? `${money(o.profit[k].profit)} (${pct(o.profit[k].margin)})`
+                        : 'Not known yet'}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -482,7 +484,12 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                       title: 'Edit details',
                       submit: 'Save',
                       fields: [
-                        { name: 'expectedDate', label: 'Expected delivery', type: 'date', value: o.expectedDate?.slice(0, 10) ?? '' },
+                        {
+                          name: 'expectedDate',
+                          label: 'Expected delivery',
+                          type: 'date',
+                          value: o.expectedDate?.slice(0, 10) ?? '',
+                        },
                         { name: 'notes', label: 'Notes', type: 'area', value: o.notes ?? '' },
                       ],
                       send: (b) => done(patch(`/hardware/orders/${id}`, b), 'Saved.'),
@@ -504,7 +511,8 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                         { name: 'amount', label: 'Amount (₦)', type: 'number', required: true },
                         { name: 'reason', label: 'Why', required: true },
                       ],
-                      send: (b) => done(post(`/hardware/orders/${id}/credit-notes`, b), 'Credit note raised.'),
+                      send: (b) =>
+                        done(post(`/hardware/orders/${id}/credit-notes`, b), 'Credit note raised.'),
                     })
                   }
                 >
@@ -523,7 +531,8 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                         { name: 'amount', label: 'Amount (₦)', type: 'number', required: true },
                         { name: 'reason', label: 'Why', required: true },
                       ],
-                      send: (b) => done(post(`/hardware/orders/${id}/refunds`, b), 'Refund recorded for approval.'),
+                      send: (b) =>
+                        done(post(`/hardware/orders/${id}/refunds`, b), 'Refund recorded for approval.'),
                     })
                   }
                 >

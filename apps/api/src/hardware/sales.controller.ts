@@ -1,4 +1,17 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Role } from '@prisma/client';
 import { createHash, randomBytes } from 'node:crypto';
@@ -30,8 +43,6 @@ import {
   ReasonDto,
   RefundDto,
   RefundPaidDto,
-  TransferDto,
-  VerifyDto,
 } from './sales.dto';
 
 /** Who may write enquiries, quotations and orders. */
@@ -206,24 +217,6 @@ export class HardwareSalesController {
     return this.orders.createLink(id, dto, u);
   }
 
-  @Post('orders/:id/transfers')
-  @Roles(...SELL, 'FINANCE_ADMIN')
-  transfer(@Param('id') id: string, @Body() dto: TransferDto, @CurrentUser() u: AuthUser) {
-    return this.orders.addTransfer(id, dto, u);
-  }
-
-  @Post('transfers/:id/verify')
-  @Roles(...COLLECT)
-  verify(@Param('id') id: string, @Body() dto: VerifyDto, @CurrentUser() u: AuthUser) {
-    return this.orders.verifyTransfer(id, dto, u);
-  }
-
-  @Post('transfers/:id/reject')
-  @Roles(...COLLECT)
-  reject(@Param('id') id: string, @Body() dto: ReasonDto, @CurrentUser() u: AuthUser) {
-    return this.orders.rejectTransfer(id, dto.reason, u);
-  }
-
   @Post('orders/:id/credit-notes')
   @Roles(...COLLECT)
   credit(@Param('id') id: string, @Body() dto: CreditNoteDto, @CurrentUser() u: AuthUser) {
@@ -253,7 +246,12 @@ export class HardwareSalesController {
 
   @Get('documents/:kind/:id')
   @Roles(...HW_VIEW)
-  async document(@Param('kind') kind: string, @Param('id') id: string, @CurrentUser() u: AuthUser, @Res() res: Response) {
+  async document(
+    @Param('kind') kind: string,
+    @Param('id') id: string,
+    @CurrentUser() u: AuthUser,
+    @Res() res: Response,
+  ) {
     const { buffer, name } = await this.documents.make(this.kind(kind, u), id);
     sendPdf(res, name, buffer);
   }
@@ -267,7 +265,12 @@ export class HardwareSalesController {
   @Post('documents/:kind/:id/email')
   @Roles(...LINKS)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  async email(@Param('kind') kind: string, @Param('id') id: string, @Body() dto: EmailDocDto, @CurrentUser() u: AuthUser) {
+  async email(
+    @Param('kind') kind: string,
+    @Param('id') id: string,
+    @Body() dto: EmailDocDto,
+    @CurrentUser() u: AuthUser,
+  ) {
     const name = await this.documents.email(this.kind(kind, u), id, dto.to);
     await this.audit.log({
       userId: u.id,
@@ -325,7 +328,15 @@ export class HardwareSalesController {
   apiClients() {
     return this.prisma.apiClient.findMany({
       orderBy: { createdAt: 'desc' },
-      select: { id: true, name: true, keyPrefix: true, allowedOrigins: true, active: true, lastUsedAt: true, createdAt: true },
+      select: {
+        id: true,
+        name: true,
+        keyPrefix: true,
+        allowedOrigins: true,
+        active: true,
+        lastUsedAt: true,
+        createdAt: true,
+      },
     });
   }
 
@@ -334,13 +345,26 @@ export class HardwareSalesController {
   async addApiClient(@Body() dto: ApiClientDto, @CurrentUser() u: AuthUser) {
     const origins = dto.allowedOrigins.map((o) => o.trim().replace(/\/$/, '')).filter(Boolean);
     if (origins.some((o) => !/^https:\/\/[^/\s]+$|^http:\/\/localhost(:\d+)?$/.test(o)))
-      throw new BadRequestException('Each website address looks like https://example.com, with nothing after it.');
+      throw new BadRequestException(
+        'Each website address looks like https://example.com, with nothing after it.',
+      );
     // Shown once. Only its hash is kept.
     const key = `nchw_${randomBytes(24).toString('base64url')}`;
     const c = await this.prisma.apiClient.create({
-      data: { name: dto.name.trim(), keyPrefix: key.slice(0, 10), keyHash: createHash('sha256').update(key).digest('hex'), allowedOrigins: origins },
+      data: {
+        name: dto.name.trim(),
+        keyPrefix: key.slice(0, 10),
+        keyHash: createHash('sha256').update(key).digest('hex'),
+        allowedOrigins: origins,
+      },
     });
-    await this.audit.log({ userId: u.id, action: 'hw.apikey.create', entity: 'ApiClient', entityId: c.id, summary: `${u.name} created a website API key for ${c.name}.` });
+    await this.audit.log({
+      userId: u.id,
+      action: 'hw.apikey.create',
+      entity: 'ApiClient',
+      entityId: c.id,
+      summary: `${u.name} created a website API key for ${c.name}.`,
+    });
     return { id: c.id, key };
   }
 
@@ -348,7 +372,13 @@ export class HardwareSalesController {
   @Roles('FOUNDER')
   async revoke(@Param('id') id: string, @CurrentUser() u: AuthUser) {
     const c = await this.prisma.apiClient.update({ where: { id }, data: { active: false } });
-    await this.audit.log({ userId: u.id, action: 'hw.apikey.revoke', entity: 'ApiClient', entityId: id, summary: `${u.name} switched off the website API key for ${c.name}.` });
+    await this.audit.log({
+      userId: u.id,
+      action: 'hw.apikey.revoke',
+      entity: 'ApiClient',
+      entityId: id,
+      summary: `${u.name} switched off the website API key for ${c.name}.`,
+    });
     return { ok: true };
   }
 

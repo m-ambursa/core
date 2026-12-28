@@ -447,8 +447,6 @@ export default function Dashboard() {
             <dd>{money(hw.grossProfit)}</dd>
             <dt>Deposits held</dt>
             <dd>{money(hw.depositsHeld)}</dd>
-            <dt>Transfers to verify</dt>
-            <dd>{hw.pendingTransfers}</dd>
           </dl>
         </Card>
       )}

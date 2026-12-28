@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 27 December 2026
+Last updated: 28 December 2026
 
 ## What works now
 
@@ -16,9 +16,9 @@ Last updated: 27 December 2026
 
 The live website and API have run this combined project since 26 December 2026. To go back, see [Deployment](DEPLOYMENT.md).
 
-## Waiting to go live
+## Hardware and payments
 
-NexCove Hardware (all phases) is built and tested on the `hardware-phases-2-6` branch. The live site does not have it. Before going live, enter the real bank details in **Settings**: the live database has none, so payment pages would show placeholders.
+NexCove Hardware (all phases) went live on 27 December 2026. Since 28 December 2026 clients pay through Bachs only, with no manual bank transfer, and every hardware sale carries VAT. Replace the `[PLACEHOLDERS]` under **Settings → Organisation** before sending the first document.
 
 ## Next steps
 

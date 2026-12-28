@@ -198,7 +198,7 @@ export class PdfService {
       },
     });
     if (!inv) throw new NotFoundException('Invoice not found.');
-    const bank = await this.settings.get('bank');
+    const billing = (await this.settings.get('org')).email;
     return this.render(async (doc) => {
       await this.header(doc, inv.status === 'DRAFT' ? 'Draft invoice' : 'Invoice', inv.number);
       this.label(doc, 'Bill to', 48, 166);
@@ -245,13 +245,14 @@ export class PdfService {
           ['Balance due', fmtPdf(balanceOf(inv), inv.currency), true],
         );
       y = this.totals(doc, pairs, y);
-      const acct = inv.currency === 'NGN' ? bank.NGN : inv.currency === 'GBP' ? bank.GBP : bank.USD;
       this.label(doc, 'How to pay', 48, y + 10);
       const pay = [
-        `Bank transfer: ${acct.bankName} · ${acct.accountName} · ${acct.accountNumber}`,
-        `Narration: ${inv.number}`,
+        inv.links[0]
+          ? `Pay online: ${config.payPortalUrl}/${inv.links[0].token}`
+          : inv.currency === 'NGN'
+            ? 'Pay online with the payment link NexCove sends you.'
+            : `Email ${billing} to arrange payment.`,
       ];
-      if (inv.links[0]) pay.push(`Pay online: ${config.payPortalUrl}/${inv.links[0].token}`);
       doc
         .font('Helvetica')
         .fontSize(8.5)

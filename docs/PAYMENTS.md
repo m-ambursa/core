@@ -1,9 +1,9 @@
 # Online payments
 
-Online collection runs through [Bachs](https://docs.bachs.io). Build against the sandbox first; going live is a key swap.
+Clients pay through [Bachs](https://docs.bachs.io) only. Payment pages and PDFs show no bank details of our own. Build against the sandbox first; going live is a key swap.
 
 1. In the Bachs dashboard, switch to the **sandbox**, open **Developer Portal → API keys** and create a secret key with the **View payments** and **Create & charge** scopes (`payments:read`, `payments:write`). Put it in `apps/api/.env` as `BACHS_SECRET_KEY=sk_sandbox_…`.
-   A `sk_sandbox_` key talks to `https://sandbox-api.bachs.io` and a `sk_live_` key to `https://api.bachs.io`. Placeholder keys (`sk_sandbox_xxx…`) are treated as "not connected": online payment is hidden on the payment page and bank transfer still works.
+   A `sk_sandbox_` key talks to `https://sandbox-api.bachs.io` and a `sk_live_` key to `https://api.bachs.io`. Placeholder keys (`sk_sandbox_xxx…`) are treated as "not connected": the client has no way to pay.
 2. Under **Developer Portal → Webhooks**, add an endpoint:
 
    ```
@@ -22,7 +22,7 @@ Money from Bachs lands in **1150 Bachs clearing**, net of the processing fee (wh
 
 **Collection account.** Bachs issues one permanent NGN virtual account per business, not one per client. When the **Virtual account** method is on a payment link, the payment page shows that account and asks the client to put the invoice number in the transfer narration. A deposit whose narration names exactly one open NGN invoice is applied to it automatically; anything else is posted to suspense (1190) and waits in **Reconciliation**. Turning on virtual accounts in Bachs needs a representative's name and BVN; until then the method is hidden.
 
-Online payment is offered for NGN invoices only. USD and GBP invoices are paid by bank transfer.
+Bachs takes naira only, so payment links can be made for NGN invoices only. A USD or GBP invoice asks the client to email billing.
 
 ## Receiving webhooks on your machine
 
@@ -38,6 +38,6 @@ Set `PAY_PORTAL_URL` to the public address of the web app's `/pay` path if clien
 
 ## Hardware orders
 
-A link made before delivery takes a deposit against the order. When the order is delivered and invoiced, the same link pays the invoice balance. A bank transfer noted by Sales posts nothing until Finance verifies it.
+A link made before delivery takes a deposit against the order. When the order is delivered and invoiced, the same link pays the invoice balance. Every hardware sale carries VAT at the rate in Settings, so every deposit does too.
 
 To email hardware documents, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM` on the API. Without them the Email buttons stay hidden.

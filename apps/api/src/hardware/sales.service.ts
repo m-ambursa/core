@@ -79,11 +79,7 @@ export class SalesService implements OnModuleInit {
     });
   }
 
-  async createEnquiry(
-    dto: EnquiryDto & { items?: Prisma.InputJsonValue },
-    source: string,
-    user?: AuthUser,
-  ) {
+  async createEnquiry(dto: EnquiryDto & { items?: Prisma.InputJsonValue }, source: string, user?: AuthUser) {
     return this.prisma.run(async (tx) => {
       const number = await this.counters.next('ENQ', tx);
       const e = await tx.enquiry.create({
@@ -201,19 +197,24 @@ export class SalesService implements OnModuleInit {
     if (!client) throw new BadRequestException('Choose a valid client.');
     const lines: LineData[] = [];
     for (const [i, l] of dto.lines.entries()) lines.push(await this.line(tx, l, i, user));
-    const vatRate = client.vatApplicable ? (await this.settings.get('policy', tx)).vatRate : 0;
+    // Every hardware sale carries VAT, so every deposit does too.
+    const { vatRate } = await this.settings.get('policy', tx);
     const delivery = r2(dto.deliveryCharge ?? 0);
     const goods = r2(sum(lines.map((l) => l.amount as Dec)));
     const discount = r2(dto.discountAmount ?? 0);
     if (discount.greaterThan(goods))
       throw new BadRequestException('The discount cannot be larger than the goods total.');
     const totals = computeTotals(
-      [...lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unitPrice as Dec })), ...(delivery.isZero() ? [] : [{ quantity: 1, unitPrice: delivery }])],
+      [
+        ...lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unitPrice as Dec })),
+        ...(delivery.isZero() ? [] : [{ quantity: 1, unitPrice: delivery }]),
+      ],
       { discountAmount: discount, vatRate },
     );
     const issueDate = today();
     const validUntil = dto.validUntil ? parseDate(dto.validUntil) : addDays(issueDate, 14);
-    if (validUntil < issueDate) throw new BadRequestException('The quotation must be valid until today or later.');
+    if (validUntil < issueDate)
+      throw new BadRequestException('The quotation must be valid until today or later.');
     return {
       lines,
       data: {
@@ -314,7 +315,10 @@ export class SalesService implements OnModuleInit {
       where,
       orderBy: { createdAt: 'desc' },
       take: 200,
-      include: { client: { select: { id: true, name: true } }, order: { select: { id: true, number: true } } },
+      include: {
+        client: { select: { id: true, name: true } },
+        order: { select: { id: true, number: true } },
+      },
     });
     return rows.map((r) => ({ ...r, expired: r.status === 'SENT' && r.validUntil < today() }));
   }
@@ -345,7 +349,9 @@ export class SalesService implements OnModuleInit {
       const existing = id ? await tx.hardwareQuote.findUnique({ where: { id } }) : null;
       if (id && !existing) throw new NotFoundException('Quotation not found.');
       if (existing && !['DRAFT', 'SENT', 'REJECTED'].includes(existing.status))
-        throw new BadRequestException(`${existing.number} is ${existing.status.toLowerCase()} and cannot be edited.`);
+        throw new BadRequestException(
+          `${existing.number} is ${existing.status.toLowerCase()} and cannot be edited.`,
+        );
       const { lines, data } = await this.build(tx, dto, user);
       let quote;
       if (existing) {
@@ -353,7 +359,13 @@ export class SalesService implements OnModuleInit {
         // An edit goes back to draft and needs any price approval again.
         quote = await tx.hardwareQuote.update({
           where: { id: existing.id },
-          data: { ...data, status: 'DRAFT', sentAt: null, overrideApprovedAt: null, lines: { create: lines } },
+          data: {
+            ...data,
+            status: 'DRAFT',
+            sentAt: null,
+            overrideApprovedAt: null,
+            lines: { create: lines },
+          },
           include: { lines: true },
         });
         await tx.approvalRequest.updateMany({
@@ -398,7 +410,9 @@ export class SalesService implements OnModuleInit {
       if (!q) throw new NotFoundException('Quotation not found.');
       const allowed = { SENT: ['DRAFT', 'SENT'], ACCEPTED: ['SENT'], REJECTED: ['DRAFT', 'SENT'] }[status];
       if (!allowed.includes(q.status))
-        throw new BadRequestException(`${q.number} is ${q.status.toLowerCase()} and cannot be marked ${status.toLowerCase()}.`);
+        throw new BadRequestException(
+          `${q.number} is ${q.status.toLowerCase()} and cannot be marked ${status.toLowerCase()}.`,
+        );
       if (status !== 'REJECTED') {
         const approved = q.overrideApprovedAt !== null;
         if (!approved) {
@@ -409,10 +423,14 @@ export class SalesService implements OnModuleInit {
           });
           const e = estimate(q.lines, q.discountAmount);
           if (low || (e.margin !== null && e.margin < minMarginPercent))
-            throw new BadRequestException(`${q.number} is priced below the minimum margin. The Founder has to approve it first.`);
+            throw new BadRequestException(
+              `${q.number} is priced below the minimum margin. The Founder has to approve it first.`,
+            );
         }
         if (q.validUntil < today())
-          throw new BadRequestException(`${q.number} has expired. Edit it to set a new date and current prices.`);
+          throw new BadRequestException(
+            `${q.number} has expired. Edit it to set a new date and current prices.`,
+          );
       }
       await tx.hardwareQuote.update({
         where: { id },
@@ -445,7 +463,9 @@ export class SalesService implements OnModuleInit {
       });
       if (!q) throw new NotFoundException('Quotation not found.');
       if (q.status !== 'ACCEPTED' || q.order)
-        throw new BadRequestException('Only an accepted quotation that has no order yet can become an order.');
+        throw new BadRequestException(
+          'Only an accepted quotation that has no order yet can become an order.',
+        );
       const order = await tx.hardwareOrder.create({
         data: {
           number: await this.counters.next('HO', tx),

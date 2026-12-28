@@ -45,11 +45,6 @@ class CardDto {
   @IsOptional() @IsNumber() @Min(0.01) amount?: number;
   @IsOptional() @IsEmail({}, { message: 'Enter a valid email address.' }) email?: string;
 }
-class TransferNoticeDto {
-  @IsOptional() @IsString() @MaxLength(120) payerName?: string;
-  @IsOptional() @IsNumber() @Min(0.01) amount?: number;
-  @IsOptional() @IsString() @MaxLength(120) reference?: string;
-}
 class SettlementDto {
   @IsArray()
   @ArrayMinSize(1, { message: 'Select at least one transaction.' })
@@ -100,13 +95,6 @@ export class PortalController {
     if (ref.length > 128 || chk.length > 128)
       throw new BadRequestException('That payment reference is not valid.');
     return this.portal.verify(token, ref ? { reference: ref } : { checkoutId: chk });
-  }
-
-  @Post(':token/transfer-notice')
-  @HttpCode(200)
-  @Throttle({ default: { limit: 4, ttl: 60_000 } })
-  notice(@Param('token') token: string, @Body() dto: TransferNoticeDto) {
-    return this.portal.transferNotice(token, dto);
   }
 
   @Get(':token/receipts/:paymentId')

@@ -20,7 +20,13 @@ export interface Report {
 }
 
 /** Reports a salesperson may see. None of them shows a cost. */
-export const SALES_REPORTS = ['sales-by-order', 'sales-by-product', 'sales-by-client', 'quotations', 'orders-open'];
+export const SALES_REPORTS = [
+  'sales-by-order',
+  'sales-by-product',
+  'sales-by-client',
+  'quotations',
+  'orders-open',
+];
 export const ALL_REPORTS: Record<string, string> = {
   'sales-by-order': 'Sales by order',
   'sales-by-product': 'Sales by product',
@@ -94,7 +100,13 @@ export class HardwareReportsService {
           ...base,
           note: 'Completed orders, by invoice date. Sales are before VAT, after discounts and credit notes.',
           columns: [col('Order'), col('Client'), col('Invoice'), col('Date', 'date'), col('Sales', 'money')],
-          rows: rows.map(({ o, sales }) => [o.number, o.client.name, o.invoice!.number, isoDate(o.invoice!.issueDate), money(sales)]),
+          rows: rows.map(({ o, sales }) => [
+            o.number,
+            o.client.name,
+            o.invoice!.number,
+            isoDate(o.invoice!.issueDate),
+            money(sales),
+          ]),
           totals: ['Total', null, null, null, money(sum(rows.map((r) => r.sales)))],
         };
       }
@@ -120,7 +132,9 @@ export class HardwareReportsService {
             col('Product'),
             col('Quantity', 'number'),
             col('Sales', 'money'),
-            ...(withProfit ? [col('Cost', 'money'), col('Gross profit', 'money'), col('Margin', 'percent')] : []),
+            ...(withProfit
+              ? [col('Cost', 'money'), col('Gross profit', 'money'), col('Margin', 'percent')]
+              : []),
           ],
           rows: rows.map(([name, e]) => [
             name,
@@ -149,7 +163,11 @@ export class HardwareReportsService {
           ...base,
           columns: [col('Client'), col('Orders', 'number'), col('Sales', 'money')],
           rows: rows.map(([n, e]) => [n, e.orders, money(e.sales)]),
-          totals: ['Total', rows.reduce((a, [, e]) => a + e.orders, 0), money(sum(rows.map(([, e]) => e.sales)))],
+          totals: [
+            'Total',
+            rows.reduce((a, [, e]) => a + e.orders, 0),
+            money(sum(rows.map(([, e]) => e.sales))),
+          ],
         };
       }
       case 'profit-by-order': {
@@ -159,8 +177,22 @@ export class HardwareReportsService {
         return {
           ...base,
           note: 'Actual figures: what was bought and delivered, against what was invoiced.',
-          columns: [col('Order'), col('Client'), col('Sales', 'money'), col('Cost', 'money'), col('Gross profit', 'money'), col('Margin', 'percent')],
-          rows: rows.map((r) => [r.o.number, r.o.client.name, money(r.sales), money(r.cost), money(r.profit), marginOf(r.sales, r.cost)]),
+          columns: [
+            col('Order'),
+            col('Client'),
+            col('Sales', 'money'),
+            col('Cost', 'money'),
+            col('Gross profit', 'money'),
+            col('Margin', 'percent'),
+          ],
+          rows: rows.map((r) => [
+            r.o.number,
+            r.o.client.name,
+            money(r.sales),
+            money(r.cost),
+            money(r.profit),
+            marginOf(r.sales, r.cost),
+          ]),
           totals: ['Total', null, money(sales), money(cost), money(sales.minus(cost)), marginOf(sales, cost)],
         };
       }
@@ -174,8 +206,22 @@ export class HardwareReportsService {
         return {
           ...base,
           note: `${won.length} of ${quotes.length} quotations became orders (${quotes.length ? Math.round((won.length / quotes.length) * 100) : 0}%).`,
-          columns: [col('Quotation'), col('Client'), col('Date', 'date'), col('Status'), col('Order'), col('Total', 'money')],
-          rows: quotes.map((x) => [x.number, x.client.name, isoDate(x.issueDate), x.status.toLowerCase(), x.order?.number ?? null, money(D(x.total))]),
+          columns: [
+            col('Quotation'),
+            col('Client'),
+            col('Date', 'date'),
+            col('Status'),
+            col('Order'),
+            col('Total', 'money'),
+          ],
+          rows: quotes.map((x) => [
+            x.number,
+            x.client.name,
+            isoDate(x.issueDate),
+            x.status.toLowerCase(),
+            x.order?.number ?? null,
+            money(D(x.total)),
+          ]),
           totals: ['Total', null, null, null, null, money(sum(quotes.map((x) => x.total)))],
         };
       }
@@ -187,18 +233,37 @@ export class HardwareReportsService {
         });
         return {
           ...asOfNow,
-          columns: [col('Order'), col('Client'), col('Stage'), col('Expected', 'date'), col('Total', 'money')],
-          rows: orders.map((o) => [o.number, o.client.name, o.stage.toLowerCase(), isoDate(o.expectedDate), money(D(o.total))]),
+          columns: [
+            col('Order'),
+            col('Client'),
+            col('Stage'),
+            col('Expected', 'date'),
+            col('Total', 'money'),
+          ],
+          rows: orders.map((o) => [
+            o.number,
+            o.client.name,
+            o.stage.toLowerCase(),
+            isoDate(o.expectedDate),
+            money(D(o.total)),
+          ]),
           totals: ['Total', null, null, null, money(sum(orders.map((o) => o.total)))],
         };
       }
       case 'deposits': {
         const orders = await this.prisma.hardwareOrder.findMany({
           where: { invoice: null },
-          include: { client: true, payments: { where: { status: 'SUCCESSFUL' } }, refunds: { where: { status: 'PAID' } } },
+          include: {
+            client: true,
+            payments: { where: { status: 'SUCCESSFUL' } },
+            refunds: { where: { status: 'PAID' } },
+          },
         });
         const rows = orders
-          .map((o) => ({ o, held: r2(sum(o.payments.map((p) => p.amount)).minus(sum(o.refunds.map((x) => x.amount)))) }))
+          .map((o) => ({
+            o,
+            held: r2(sum(o.payments.map((p) => p.amount)).minus(sum(o.refunds.map((x) => x.amount)))),
+          }))
           .filter((x) => !x.held.isZero());
         return {
           ...asOfNow,
@@ -216,8 +281,22 @@ export class HardwareReportsService {
         });
         return {
           ...asOfNow,
-          columns: [col('Invoice'), col('Order'), col('Client'), col('Due', 'date'), col('Days late', 'number'), col('Balance', 'money')],
-          rows: invoices.map((i) => [i.number, i.hardwareOrder!.number, i.client.name, isoDate(i.dueDate), overdueDays(i), money(balanceOf(i))]),
+          columns: [
+            col('Invoice'),
+            col('Order'),
+            col('Client'),
+            col('Due', 'date'),
+            col('Days late', 'number'),
+            col('Balance', 'money'),
+          ],
+          rows: invoices.map((i) => [
+            i.number,
+            i.hardwareOrder!.number,
+            i.client.name,
+            isoDate(i.dueDate),
+            overdueDays(i),
+            money(balanceOf(i)),
+          ]),
           totals: ['Total', null, null, null, null, money(sum(invoices.map((i) => balanceOf(i))))],
         };
       }
@@ -232,7 +311,12 @@ export class HardwareReportsService {
           include: { order: true, line: true },
           orderBy: { purchasedOn: 'asc' },
         });
-        const names = new Map((await this.prisma.supplier.findMany({ select: { id: true, name: true } })).map((s) => [s.id, s.name]));
+        const names = new Map(
+          (await this.prisma.supplier.findMany({ select: { id: true, name: true } })).map((s) => [
+            s.id,
+            s.name,
+          ]),
+        );
         const total = money(sum(records.map((r) => r.total)));
         if (key === 'supplier-spend') {
           const map = new Map<string, Dec>();
@@ -240,28 +324,76 @@ export class HardwareReportsService {
           return {
             ...base,
             columns: [col('Supplier'), col('Spend', 'money')],
-            rows: [...map].sort((a, b) => b[1].comparedTo(a[1])).map(([id, v]) => [names.get(id) ?? 'Unknown', money(v)]),
+            rows: [...map]
+              .sort((a, b) => b[1].comparedTo(a[1]))
+              .map(([id, v]) => [names.get(id) ?? 'Unknown', money(v)]),
             totals: ['Total', total],
           };
         }
         return {
           ...(key === 'supplier-owed' ? asOfNow : base),
-          columns: [col('Date', 'date'), col('Order'), col('Item'), col('Supplier'), col('Supplier invoice'), col('Paid'), col('Total', 'money')],
-          rows: records.map((r) => [isoDate(r.purchasedOn), r.order.number, `${r.quantity} × ${r.line.description}`, names.get(r.supplierId) ?? 'Unknown', r.supplierInvoice, r.paidFrom ? 'Yes' : 'No', money(D(r.total))]),
+          columns: [
+            col('Date', 'date'),
+            col('Order'),
+            col('Item'),
+            col('Supplier'),
+            col('Supplier invoice'),
+            col('Paid'),
+            col('Total', 'money'),
+          ],
+          rows: records.map((r) => [
+            isoDate(r.purchasedOn),
+            r.order.number,
+            `${r.quantity} × ${r.line.description}`,
+            names.get(r.supplierId) ?? 'Unknown',
+            r.supplierInvoice,
+            r.paidFrom ? 'Yes' : 'No',
+            money(D(r.total)),
+          ]),
           totals: ['Total', null, null, null, null, null, total],
         };
       }
       case 'refunds': {
         const [notes, refunds] = await Promise.all([
-          this.prisma.creditNote.findMany({ where: { createdAt: { gte: from, lt: end } }, include: { invoice: { include: { client: true } } } }),
-          this.prisma.refund.findMany({ where: { createdAt: { gte: from, lt: end } }, include: { order: { include: { client: true } } } }),
+          this.prisma.creditNote.findMany({
+            where: { createdAt: { gte: from, lt: end } },
+            include: { invoice: { include: { client: true } } },
+          }),
+          this.prisma.refund.findMany({
+            where: { createdAt: { gte: from, lt: end } },
+            include: { order: { include: { client: true } } },
+          }),
         ]);
         return {
           ...base,
-          columns: [col('Number'), col('Type'), col('Client'), col('Date', 'date'), col('Status'), col('Reason'), col('Amount', 'money')],
+          columns: [
+            col('Number'),
+            col('Type'),
+            col('Client'),
+            col('Date', 'date'),
+            col('Status'),
+            col('Reason'),
+            col('Amount', 'money'),
+          ],
           rows: [
-            ...notes.map((n) => [n.number, 'Credit note', n.invoice.client.name, isoDate(n.createdAt), 'issued', n.reason, money(D(n.total))]),
-            ...refunds.map((n) => [n.number, 'Refund', n.order.client.name, isoDate(n.createdAt), n.status.toLowerCase().replace('_', ' '), n.reason, money(D(n.amount))]),
+            ...notes.map((n) => [
+              n.number,
+              'Credit note',
+              n.invoice.client.name,
+              isoDate(n.createdAt),
+              'issued',
+              n.reason,
+              money(D(n.total)),
+            ]),
+            ...refunds.map((n) => [
+              n.number,
+              'Refund',
+              n.order.client.name,
+              isoDate(n.createdAt),
+              n.status.toLowerCase().replace('_', ' '),
+              n.reason,
+              money(D(n.amount)),
+            ]),
           ],
         };
       }
@@ -275,7 +407,11 @@ export class HardwareReportsService {
             procurements: { where: { reversedAt: null } },
           },
         });
-        const held = sum(openOrders.map((o) => sum(o.payments.map((p) => p.amount)).minus(sum(o.refunds.map((x) => x.amount)))));
+        const held = sum(
+          openOrders.map((o) =>
+            sum(o.payments.map((p) => p.amount)).minus(sum(o.refunds.map((x) => x.amount))),
+          ),
+        );
         const heldVat = sum(
           openOrders.map((o) => {
             const h = sum(o.payments.map((p) => p.amount)).minus(sum(o.refunds.map((x) => x.amount)));
@@ -285,14 +421,27 @@ export class HardwareReportsService {
         const wip = sum(openOrders.flatMap((o) => o.procurements.map((p) => p.total)));
         const tb = await this.ledger.trialBalance();
         const checks: [string, Dec, Dec][] = [
-          ['1170 procurement in progress = goods bought for undelivered orders', await this.ledger.balanceOf(['1170']), wip],
-          ['2200 deposits = money held for undelivered orders, less VAT', await this.ledger.balanceOf(['2200']), held.minus(heldVat)],
+          [
+            '1170 procurement in progress = goods bought for undelivered orders',
+            await this.ledger.balanceOf(['1170']),
+            wip,
+          ],
+          [
+            '2200 deposits = money held for undelivered orders, less VAT',
+            await this.ledger.balanceOf(['2200']),
+            held.minus(heldVat),
+          ],
           ['Trial balance: debits = credits', D(tb.totalDebit), D(tb.totalCredit)],
         ];
         return {
           ...asOfNow,
           columns: [col('Check'), col('Ledger', 'money'), col('Records', 'money'), col('Result')],
-          rows: checks.map(([label, a, b]) => [label, money(a), money(b), r2(a).equals(r2(b)) ? 'Agrees' : 'DOES NOT AGREE']),
+          rows: checks.map(([label, a, b]) => [
+            label,
+            money(a),
+            money(b),
+            r2(a).equals(r2(b)) ? 'Agrees' : 'DOES NOT AGREE',
+          ]),
         };
       }
     }
@@ -302,12 +451,15 @@ export class HardwareReportsService {
   async overview() {
     const t = today();
     const from = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1));
-    const [done, stages, deposits, overdue, pending, enquiries] = await Promise.all([
+    const [done, stages, deposits, overdue, enquiries] = await Promise.all([
       this.completed(from, t),
-      this.prisma.hardwareOrder.groupBy({ by: ['stage'], _count: true, where: { stage: { in: ['CONFIRMED', 'PROCUREMENT'] } } }),
+      this.prisma.hardwareOrder.groupBy({
+        by: ['stage'],
+        _count: true,
+        where: { stage: { in: ['CONFIRMED', 'PROCUREMENT'] } },
+      }),
       this.run('deposits', {}, { role: 'FOUNDER' } as AuthUser),
       this.run('overdue', {}, { role: 'FOUNDER' } as AuthUser),
-      this.prisma.payment.count({ where: { status: 'PENDING_VERIFICATION' } }),
       this.prisma.enquiry.count({ where: { status: 'NEW' } }),
     ]);
     const figures = done.map((o) => this.figures(o));
@@ -322,7 +474,6 @@ export class HardwareReportsService {
       overdue: (overdue.totals?.[5] as string) ?? '0.00',
       openOrders: stages.reduce((a, s) => a + s._count, 0),
       byStage: Object.fromEntries(stages.map((s) => [s.stage, s._count])),
-      pendingTransfers: pending,
       newEnquiries: enquiries,
     };
   }

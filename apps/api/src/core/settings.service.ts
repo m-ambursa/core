@@ -15,16 +15,6 @@ export interface OrgSettings {
   rcNumber: string;
   tin: string;
 }
-export interface BankDetails {
-  bankName: string;
-  accountName: string;
-  accountNumber: string;
-}
-export interface BankSettings {
-  NGN: BankDetails;
-  USD: BankDetails & { swift?: string };
-  GBP: BankDetails & { swift?: string; sortCode?: string };
-}
 export interface PolicySettings {
   vatRate: number;
   expenseApprovalThreshold: number;
@@ -53,22 +43,6 @@ export const DEFAULT_SETTINGS = {
     rcNumber: '[RC NUMBER]',
     tin: '[TIN]',
   } as OrgSettings,
-  bank: {
-    NGN: { bankName: '[BANK NAME]', accountName: 'NexCove Technologies Ltd', accountNumber: '0000000000' },
-    USD: {
-      bankName: '[BANK NAME]',
-      accountName: 'NexCove Technologies Ltd',
-      accountNumber: '0000000001',
-      swift: '[SWIFT]',
-    },
-    GBP: {
-      bankName: '[BANK NAME]',
-      accountName: 'NexCove Technologies Ltd',
-      accountNumber: '0000000002',
-      swift: '[SWIFT]',
-      sortCode: '',
-    },
-  } as BankSettings,
   policy: {
     vatRate: 7.5,
     expenseApprovalThreshold: config.approvalThresholdNgn,
@@ -92,7 +66,7 @@ export class SettingsService {
   }
 
   async all() {
-    return { org: await this.get('org'), bank: await this.get('bank'), policy: await this.get('policy') };
+    return { org: await this.get('org'), policy: await this.get('policy') };
   }
 
   async set(key: SettingKey, value: unknown, tx?: Tx) {

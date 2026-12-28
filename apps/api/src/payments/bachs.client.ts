@@ -188,9 +188,7 @@ export class BachsClient {
     idempotencyKey?: string,
   ): Promise<T> {
     if (!this.configured())
-      throw new ServiceUnavailableException(
-        'Online payments are not configured yet. Pay by bank transfer, or contact billing.',
-      );
+      throw new ServiceUnavailableException('Online payments are not configured yet. Contact billing.');
     let res: Response;
     try {
       res = await fetch(`${bachsBaseUrl()}${path}`, {

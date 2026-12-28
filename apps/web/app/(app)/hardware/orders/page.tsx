@@ -16,7 +16,6 @@ function Flags({ o }: { o: any }) {
     <>
       <Status of={payLabel(o.payment.state)} />
       {o.payment.overdue && <Chip tone="bad">Overdue</Chip>}
-      {o.pendingTransfers > 0 && <Chip tone="warn">Transfer to verify</Chip>}
     </>
   );
 }
@@ -28,13 +27,17 @@ export default function OrdersPage() {
   return (
     <Page title="Hardware orders" eyebrow="Hardware" sub="Orders start from an accepted quotation.">
       <div className="seg" role="group" aria-label="Stage">
-        {[['', 'All'], ['CONFIRMED', 'Confirmed'], ['PROCUREMENT', 'Buying'], ['COMPLETED', 'Completed'], ['CANCELLED', 'Cancelled']].map(
-          ([v, l]) => (
-            <button key={v} aria-pressed={stage === v} onClick={() => setStage(v)}>
-              {l}
-            </button>
-          ),
-        )}
+        {[
+          ['', 'All'],
+          ['CONFIRMED', 'Confirmed'],
+          ['PROCUREMENT', 'Buying'],
+          ['COMPLETED', 'Completed'],
+          ['CANCELLED', 'Cancelled'],
+        ].map(([v, l]) => (
+          <button key={v} aria-pressed={stage === v} onClick={() => setStage(v)}>
+            {l}
+          </button>
+        ))}
       </div>
       {error && <ErrorBox message={error} onRetry={reload} />}
       <Card pad={false} className="mt16">

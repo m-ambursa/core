@@ -59,8 +59,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
 
   const open = inv.status === 'ISSUED' || inv.status === 'PARTIALLY_PAID';
   const activeLink = inv.links.find((l: any) => l.usable);
-  const defaultMethods =
-    inv.currency === 'NGN' ? ['CARD', 'VIRTUAL_ACCOUNT', 'BANK_TRANSFER'] : ['BANK_TRANSFER'];
+  const defaultMethods = inv.currency === 'NGN' ? ['CARD', 'VIRTUAL_ACCOUNT'] : [];
   const run = async (fn: () => Promise<unknown>, msg: string) => {
     setBusy(true);
     setFormErr(null);
@@ -495,11 +494,11 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
             {formErr && <div className="alert bad">{formErr}</div>}
             <div className="field">
               <span className="label-text">Payment methods</span>
-              {(['CARD', 'VIRTUAL_ACCOUNT', 'BANK_TRANSFER'] as const).map((m) => (
+              {(['CARD', 'VIRTUAL_ACCOUNT'] as const).map((m) => (
                 <label className="check" key={m}>
                   <input
                     type="checkbox"
-                    disabled={inv.currency !== 'NGN' && m !== 'BANK_TRANSFER'}
+                    disabled={inv.currency !== 'NGN'}
                     checked={link.methods.includes(m)}
                     onChange={(e) =>
                       setLink({
@@ -511,9 +510,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
                     }
                   />
                   {METHOD_LABEL[m]}
-                  {inv.currency !== 'NGN' && m !== 'BANK_TRANSFER' && (
-                    <span className="muted small">NGN only</span>
-                  )}
+                  {inv.currency !== 'NGN' && <span className="muted small">NGN only</span>}
                 </label>
               ))}
             </div>

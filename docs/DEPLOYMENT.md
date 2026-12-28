@@ -40,7 +40,7 @@ The browser only talks to the web project. Its `/api/*` path is rewritten to the
 
 - In the API project, set `SEED_ON_DEPLOY=false`.
 - In the Bachs Developer Portal, add the webhook endpoint `https://<api project URL>/webhooks/bachs` (events `collection.succeeded`, `collection.failed`, `checkout.expired`) and put its signing secret in `BACHS_WEBHOOK_SECRET`.
-- Replace the `[PLACEHOLDERS]` under Settings → Organisation and bank details before sending the first invoice.
+- Replace the `[PLACEHOLDERS]` under Settings → Organisation before sending the first invoice.
 - To use your own domain for the payment page (for example `pay.nexcove.ng`), add it to the web project and update `PAY_PORTAL_URL` and `WEB_ORIGIN` in the API project.
 
 ## Notes and limits on Vercel

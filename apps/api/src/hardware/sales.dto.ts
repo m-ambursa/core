@@ -108,17 +108,6 @@ export class DeliveryDto {
   @IsOptional() @IsBoolean() isFinal?: boolean;
 }
 
-export class TransferDto {
-  @IsNumber(money) @Min(0.01) amount: number;
-  @IsOptional() @IsDateString() date?: string;
-  @IsOptional() @IsString() @MaxLength(120) reference?: string;
-}
-
-export class VerifyDto {
-  @IsOptional() @IsIn(BANK_CODES) bankAccountCode?: string;
-  @IsOptional() @IsDateString() date?: string;
-}
-
 export class OrderLinkDto {
   @IsOptional() @IsNumber(money) @Min(0.01) amount?: number;
   @IsOptional() @IsBoolean() allowPartial?: boolean;

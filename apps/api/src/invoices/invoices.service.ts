@@ -634,15 +634,11 @@ export class InvoicesService {
         throw new BadRequestException(
           `The link amount is more than the balance of ${inv.number} (${fmt(balance, inv.currency)}).`,
         );
-      const defaults: PaymentMethod[] =
-        inv.currency === 'NGN' ? ['CARD', 'VIRTUAL_ACCOUNT', 'BANK_TRANSFER'] : ['BANK_TRANSFER'];
-      const methods = (dto.methods?.length ? dto.methods : defaults).filter(
-        (m) => inv.currency === 'NGN' || m === 'BANK_TRANSFER',
-      );
-      if (!methods.length)
+      if (inv.currency !== 'NGN')
         throw new BadRequestException(
-          'Card and virtual account payments are NGN only. Choose bank transfer for this invoice.',
+          `Bachs takes naira only, so ${inv.number} (${inv.currency}) cannot have a payment link.`,
         );
+      const methods: PaymentMethod[] = dto.methods?.length ? dto.methods : ['CARD', 'VIRTUAL_ACCOUNT'];
       const expiresAt = dto.expiresAt
         ? new Date(dto.expiresAt)
         : new Date(addDays(inv.dueDate, 1).getTime() + 86_399_000);

@@ -70,7 +70,7 @@ export class LinkDto {
   @IsOptional() @IsBoolean() allowPartial?: boolean;
   @IsOptional()
   @IsArray()
-  @IsIn(['CARD', 'VIRTUAL_ACCOUNT', 'BANK_TRANSFER'], { each: true })
+  @IsIn(['CARD', 'VIRTUAL_ACCOUNT'], { each: true })
   methods?: PaymentMethod[];
   @IsOptional() @IsDateString() expiresAt?: string;
 }

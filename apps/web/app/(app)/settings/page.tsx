@@ -34,7 +34,6 @@ export default function SettingsPage() {
   const { data, error, loading, reload } = useApi<any>('/settings');
   const [org, setOrg] = useState<any>(null);
   const [policy, setPolicy] = useState<any>(null);
-  const [bank, setBank] = useState<any>(null);
   const [fx, setFx] = useState({ currency: 'USD', rate: '', date: '' });
   const [busy, setBusy] = useState(false);
   const founder = isFounder(user.role);
@@ -42,10 +41,9 @@ export default function SettingsPage() {
     if (data) {
       setOrg(data.org);
       setPolicy(data.policy);
-      setBank(data.bank);
     }
   }, [data]);
-  const save = async (key: 'org' | 'policy' | 'bank', value: any) => {
+  const save = async (key: 'org' | 'policy', value: any) => {
     setBusy(true);
     try {
       await put('/settings', { key, value });
@@ -121,52 +119,6 @@ export default function SettingsPage() {
                   <div className="mt16">
                     <button className="btn primary" disabled={busy} onClick={() => save('org', org)}>
                       Save organisation
-                    </button>
-                  </div>
-                )}
-              </Card>
-              <Card
-                title="Bank details for transfers"
-                sub="Printed on invoices and shown on the payment page for bank transfer."
-              >
-                <div className="stack">
-                  {(['NGN', 'USD', 'GBP'] as const).map((c) => (
-                    <div key={c}>
-                      <div className="label">{c}</div>
-                      <div className="form-grid">
-                        {['bankName', 'accountName', 'accountNumber', ...(c !== 'NGN' ? ['swift'] : [])].map(
-                          (k) => (
-                            <div key={k} className="field">
-                              <label htmlFor={`b-${c}-${k}`}>
-                                {
-                                  {
-                                    bankName: 'Bank',
-                                    accountName: 'Account name',
-                                    accountNumber: 'Account number',
-                                    swift: 'SWIFT',
-                                  }[k]
-                                }
-                              </label>
-                              <input
-                                id={`b-${c}-${k}`}
-                                className="input mono"
-                                readOnly={ro}
-                                value={bank?.[c]?.[k] ?? ''}
-                                onChange={(e) =>
-                                  setBank({ ...bank, [c]: { ...bank[c], [k]: e.target.value } })
-                                }
-                              />
-                            </div>
-                          ),
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {founder && (
-                  <div className="mt16">
-                    <button className="btn primary" disabled={busy} onClick={() => save('bank', bank)}>
-                      Save bank details
                     </button>
                   </div>
                 )}
