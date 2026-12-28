@@ -79,7 +79,7 @@ export const openapi = {
   openapi: '3.0.3',
   // Its title and version.
   info: {
-    title: 'NexCove Ledger: hardware',
+    title: 'Core: hardware',
     version: '1.0.0',
     description:
       'Addresses under /public use an X-API-Key header. All others need a signed-in session, and the API enforces the role on each.',

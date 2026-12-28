@@ -30,7 +30,7 @@ export class FinanceSummaryController {
 
   /**
    * Called once a day by the scheduler, which sends CRON_SECRET. Adds one page to Notion for the agents to read,
-   * so no agent needs a Ledger login. Off (404) until all three settings exist.
+   * so no agent needs a Core login. Off (404) until all three settings exist.
    */
   @Public()
   @Get('finance-summary/publish')
@@ -47,7 +47,7 @@ export class FinanceSummaryController {
     // Build it.
     const summary = await this.summary.build();
     // Never publish sample figures.
-    if (summary.sampleData) throw new ConflictException('Not published: Ledger contains sample data.');
+    if (summary.sampleData) throw new ConflictException('Not published: Core contains sample data.');
 
     // Send it to Notion.
     const res = await fetch(`${notionBaseUrl}/v1/pages`, {

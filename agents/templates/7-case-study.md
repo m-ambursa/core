@@ -8,11 +8,11 @@
 | --- | --- |
 | Type | [client, internal, gift or concept. MISSING means stop] |
 | Ledger project | [PRJ-0000. Not needed for internal, gift or concept work] |
-| Paid work | [yes only if Ledger shows a paid invoice for this project] |
+| Paid work | [yes only if Core shows a paid invoice for this project] |
 | Client agreed to be named | [link to written permission, or no] |
 | Client confirmed each number | [link, or no] |
 
-Never publish prices, costs, margin or any other figure from Ledger. Ledger only proves that the work was paid for.
+Never publish prices, costs, margin or any other figure from Core. Core only proves that the work was paid for.
 
 ## [Title: the result or the problem, in plain words]
 

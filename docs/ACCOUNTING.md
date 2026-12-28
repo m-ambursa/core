@@ -12,7 +12,7 @@ The rules the money code must always follow.
 
 `GET /reports/finance-summary` (management roles) returns cash, revenue, expenses, unpaid invoices, a 13-week forecast and project margin, with the time it was made. It only reads.
 
-Once a day at 04:30 UTC the scheduler calls `/finance-summary/publish`, which adds the summary as one new page in Notion. It is off (404) until `CRON_SECRET`, `NOTION_FINANCE_TOKEN` and `NOTION_FINANCE_PAGE_ID` are all set, and it refuses to publish while Ledger holds the sample data. The forecast is an estimate; its assumptions are listed with it.
+Once a day at 04:30 UTC the scheduler calls `/finance-summary/publish`, which adds the summary as one new page in Notion. It is off (404) until `CRON_SECRET`, `NOTION_FINANCE_TOKEN` and `NOTION_FINANCE_PAGE_ID` are all set, and it refuses to publish while Core holds the sample data. The forecast is an estimate; its assumptions are listed with it.
 
 ## Hardware sales
 

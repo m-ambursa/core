@@ -284,7 +284,7 @@ export class CommandCentreController {
   @HttpCode(200)
   // POST: send a test message.
   async telegramTest() {
-    await this.telegram.send('Test message from NexCove Ledger. Notifications are working.');
+    await this.telegram.send('Test message from Core. Notifications are working.');
     return { ok: true };
   }
 

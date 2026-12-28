@@ -14,9 +14,9 @@ Roles are enforced by the API on every request (the user is re-read each time, s
 ## How accounts and data are protected
 
 - Session: `nc_token`, httpOnly, SameSite=Lax, 8 hours; set `COOKIE_SECURE=true` behind HTTPS.
-- Passwords use bcrypt (cost 12); sign-in is rate-limited; management roles are asked to turn on two-step sign-in, but Ledger does not force it.
+- Passwords use bcrypt (cost 12); sign-in is rate-limited; management roles are asked to turn on two-step sign-in, but Core does not force it.
 - Payment link tokens are 128-bit random values.
-- Receipts are PDF/JPG/PNG/WebP only, 4 MB maximum. They are stored in a private Vercel Blob store when `BLOB_READ_WRITE_TOKEN` is set, otherwise on disk under `UPLOAD_DIR`, outside the web root.
+- Receipts are PDF/JPG/PNG/WebP only, 4 MB maximum. They are stored on disk under `UPLOAD_DIR` (a Railway volume in production), outside the web root, or in a private Vercel Blob store if `BLOB_READ_WRITE_TOKEN` is set.
 - Secrets live only in `.env` files, which git ignores. Commit only `.env.example`.
 
 ## What the AI agents cannot do
@@ -29,5 +29,5 @@ Roles are enforced by the API on every request (the user is re-read each time, s
 ## Rules for this repository
 
 - Keep it private. It holds business plans and the addresses of internal Notion pages.
-- Never commit a key, password or bank detail. Settings belong in `.env` files and in Vercel.
-- If a key leaks, replace it where it was made, then update Vercel.
+- Never commit a key, password or bank detail. Settings belong in `.env` files and in Railway.
+- If a key leaks, replace it where it was made, then update Railway.

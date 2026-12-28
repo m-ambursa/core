@@ -124,7 +124,7 @@ export class AuthService {
       data: { totpSecret: secret, totpEnabled: false },
     });
     // The secret and the QR code link.
-    return { secret, otpauthUrl: authenticator.keyuri(user.email, 'NexCove Ledger', secret) };
+    return { secret, otpauthUrl: authenticator.keyuri(user.email, 'Core', secret) };
   }
 
   // totpEnable: switch two-step on.

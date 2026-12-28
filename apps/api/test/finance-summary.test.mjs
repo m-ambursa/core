@@ -91,7 +91,7 @@ test('only management can view it', async () => {
 });
 
 // Same figures as the other reports.
-test('figures match the existing Ledger reports', async () => {
+test('figures match the existing Core reports', async () => {
   const f = await summary();
   const json = async (p) => (await get(p, { cookie: cookies.F })).json();
   const [dash, aging, margin] = await Promise.all([
@@ -135,7 +135,7 @@ test('the forecast covers 13 weeks, adds up, and leaves out overdue money', asyn
 });
 
 // Quotations and milestones.
-test('quotations and milestones match Ledger, and unsent quotations are left out', async () => {
+test('quotations and milestones match Core, and unsent quotations are left out', async () => {
   const f = await summary();
   const all = await (await get('/quotations', { cookie: cookies.F })).json();
   const rows = Array.isArray(all) ? all : (all.items ?? all.rows ?? all.data);
@@ -183,7 +183,7 @@ test('sample data is never published', async () => {
 // Publishing must only read.
 test('it works on a read-only database connection and adds one complete page', async () => {
   await db.query(`UPDATE "JournalEntry" SET memo = replace(memo, 'sample data', 'test')`);
-  // From here every new connection refuses writes, so any write to Ledger would fail the call.
+  // From here every new connection refuses writes, so any write to Core would fail the call.
   const name = (await db.query('SELECT current_database() AS d')).rows[0].d;
   await db.query(`ALTER DATABASE "${name}" SET default_transaction_read_only = on`);
   await db.query(
@@ -206,7 +206,7 @@ test('it works on a read-only database connection and adds one complete page', a
   const page = JSON.stringify(sent[0].body);
   for (const t of [
     'Last updated: ',
-    'Latest entry in Ledger: ',
+    'Latest entry in Core: ',
     'Cash',
     'Revenue and expenses',
     'Overdue invoices: ',

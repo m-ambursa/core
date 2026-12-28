@@ -4,11 +4,11 @@ How to work on this code: commands, how the parts fit, and the rules that are ea
 
 ## What this is
 
-NexCove's internal system: **Ledger** (quotes, invoices, payments, expenses, accounts), **NexCove Hardware** (catalogue, suppliers, sales, orders), the founder's **Command centre** and nine AI **agents**. npm workspaces: `apps/api` (NestJS 11, Prisma 6, PostgreSQL), `apps/web` (Next.js 15, React 19), and `agents/` (prompts and job definitions, not a service). Node 22.
+NexCove's internal system: **Core** (quotes, invoices, payments, expenses, accounts), **NexCove Hardware** (catalogue, suppliers, sales, orders), the founder's **Command centre** and nine AI **agents**. npm workspaces: `apps/api` (NestJS 11, Prisma 6, PostgreSQL), `apps/web` (Next.js 15, React 19), and `agents/` (prompts and job definitions, not a service). Node 22.
 
 ## Rules that never change
 
-- Ledger is the only source for money.
+- Core is the only source for money.
 - Agents draft and ask. They never pay, send, publish, hire or set prices. No reply to a request means no.
 - No keys, passwords or bank details in code, Notion or chat. The repository stays private.
 - No new paid service without the founder's approval.
@@ -58,7 +58,7 @@ The test file is the unit to run. Steps inside a suite build on each other, so `
 
 **Request path.** The browser only calls the web app. `next.config.ts` rewrites `/api/*` to the API, which keeps the `nc_token` cookie first-party with no CORS. The rewrite is fixed at build time from `API_URL`. `middleware.ts` only checks that a cookie exists; the API is what enforces access.
 
-**API layout.** One folder per feature in `apps/api/src`; controllers declare routes and roles, services do the work. There are no feature modules: every controller and service is registered in `app.module.ts`. `core/` is global (database, ledger, audit, counters, FX, settings). `createApp()` in `main.ts` is used by the local server, the Vercel function (`api/index.js`), the tests and, through `AppModule`, the seed scripts.
+**API layout.** One folder per feature in `apps/api/src`; controllers declare routes and roles, services do the work. There are no feature modules: every controller and service is registered in `app.module.ts`. `core/` is global (database, ledger, audit, counters, FX, settings). `createApp()` in `main.ts` is used by the local server, the old Vercel function (`api/index.js`), the tests and, through `AppModule`, the seed scripts.
 
 **Money.**
 
@@ -96,4 +96,4 @@ Edit `agents/prompts/<agent>.md`, or `_shared-rules.md` for all of them, then `n
 
 ## Deployment
 
-Two Vercel projects from this repository (roots `apps/api` and `apps/web`) with Neon Postgres. **A production API build runs `prisma migrate deploy` against the live database**, so back it up before releasing a migration. Previews skip migrations. Seeding is off in production (`SEED_ON_DEPLOY=false`). Roll back the API and web separately (`docs/DEPLOYMENT.md`). If a push to `main` starts no build (seen December 2026), create the deployments by hand.
+Two Railway services (`api` and `web`) with Neon Postgres. Deploy with `railway up -s api --ci` and `railway up -s web --ci` from the repository root; pushing to GitHub deploys nothing. **An API deploy runs `prisma migrate deploy` against the live database**, so back it up before releasing a migration. Details and rollback: `docs/DEPLOYMENT.md`.

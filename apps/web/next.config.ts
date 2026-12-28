@@ -1,8 +1,8 @@
 import type { NextConfig } from 'next';
 
-// On Vercel the API address must be set.
+// On a hosted build the API address must be set.
 if (process.env.VERCEL && !process.env.API_URL) {
-  throw new Error('Set API_URL in this Vercel project to the URL of the NexCove Ledger API deployment.');
+  throw new Error('Set API_URL for the web service to the address of the Core API.');
 }
 // Where the API is.
 const API_URL = (process.env.API_URL ?? 'http://localhost:4000').replace(/\/$/, '');

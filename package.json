@@ -28,7 +28,7 @@
   "engines": {
     "node": ">=20"
   },
-  "description": "NexCove Studio in one project: Ledger, the Command centre and the AI agents.",
+  "description": "NexCove Studio in one project: Core, the Command centre and the AI agents.",
   "devDependencies": {
     "prettier": "^3.10.3"
   },

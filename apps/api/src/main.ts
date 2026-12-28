@@ -36,7 +36,7 @@ export async function createApp() {
 async function bootstrap() {
   const app = await createApp();
   await app.listen(config.port);
-  new Logger('Bootstrap').log(`NexCove Ledger API listening on :${config.port}`);
+  new Logger('Bootstrap').log(`Core API listening on :${config.port}`);
 }
 
 // Only when run directly, not when imported.

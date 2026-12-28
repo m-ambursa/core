@@ -49,7 +49,7 @@ export function notionPage(f: FinanceSummary, parentId: string) {
       ]),
   ];
   // more: a note about hidden rows.
-  const more = (n: number) => (n > MAX_ROWS ? [line(`${n - MAX_ROWS} more are not shown. See Ledger.`)] : []);
+  const more = (n: number) => (n > MAX_ROWS ? [line(`${n - MAX_ROWS} more are not shown. See Core.`)] : []);
   // list: a table, or "None".
   const list = (rows: FinanceSummary['overdue']['invoices']) =>
     rows.length ? [table(invoices(rows)), ...more(rows.length)] : [line('None.')];
@@ -63,7 +63,7 @@ export function notionPage(f: FinanceSummary, parentId: string) {
     properties: { title: { title: text(`Finance summary - ${lagosTime(f.lastUpdated)}`) } },
     children: [
       line(`Last updated: ${lagosTime(f.lastUpdated)} (${f.lastUpdated})`),
-      line(`Latest entry in Ledger: ${f.latestLedgerEntry ? lagosTime(f.latestLedgerEntry) : 'MISSING'}`),
+      line(`Latest entry in Core: ${f.latestLedgerEntry ? lagosTime(f.latestLedgerEntry) : 'MISSING'}`),
       ...f.warnings.map((w) => bullet(`Warning: ${w}`)),
       heading('Cash'),
       line(

@@ -15,12 +15,12 @@ const plex = IBM_Plex_Mono({
 
 // Page titles and icons.
 export const metadata: Metadata = {
-  title: { default: 'NexCove Ledger', template: '%s · NexCove Ledger' },
+  title: { default: 'Core', template: '%s · Core' },
   description: 'Internal financial operations for NexCove Technologies.',
   robots: { index: false, follow: false },
   icons: { icon: '/icon.svg', apple: { url: '/icons/apple-touch-icon.png', sizes: '180x180' } },
   // iPad and iPhone: the name under the icon, and full screen when opened from it.
-  appleWebApp: { capable: true, title: 'NexCove', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'Core', statusBarStyle: 'default' },
   other: { 'apple-mobile-web-app-capable': 'yes' },
 };
 

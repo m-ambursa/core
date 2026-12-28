@@ -4,7 +4,7 @@ Everything that runs NexCove Technologies, in one project: money, the founder's 
 
 | Part               | What it does                                                                                         | Folder                              |
 | ------------------ | ---------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| **Ledger**         | Quotations, invoices, online payments, expenses, bank matching and accounts                          | `apps/api`, `apps/web`              |
+| **Core**           | Quotations, invoices, online payments, expenses, bank matching and accounts                          | `apps/api`, `apps/web`              |
 | **Command centre** | The founder's home screen: decisions, tasks, leads, projects, money and agents, with Telegram alerts | `apps/web/app/(app)/command-centre` |
 | **Agents**         | Nine AI agents that research, draft and remind. A person always decides, sends and pays              | `agents`                            |
 | **Guides**         | How everything works and how to run it                                                               | `docs`                              |
@@ -58,7 +58,7 @@ The full steps are in [Getting started](docs/GETTING-STARTED.md).
 
 ## Rules that never change
 
-1. Ledger is the only source for money.
+1. Core is the only source for money.
 2. Agents draft and ask. They never pay, send, publish, hire or set prices.
 3. No reply to a request means no.
 4. Keys and passwords never go into code, Notion or chat.

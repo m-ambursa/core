@@ -159,7 +159,7 @@ export default function CommandCentre() {
             foot={
               open
                 ? badges.pendingApprovals
-                  ? `Plus ${badges.pendingApprovals} in Ledger`
+                  ? `Plus ${badges.pendingApprovals} in Core`
                   : open.length
                     ? 'No answer means no'
                     : 'Nothing needs you'
@@ -180,7 +180,7 @@ export default function CommandCentre() {
             loading={first}
             label="Cash in bank"
             value={m ? compact(m.cash.total) : '—'}
-            foot={m ? (m.provisional ? 'Provisional' : 'From Ledger') : 'Not available'}
+            foot={m ? (m.provisional ? 'Provisional' : 'From Core') : 'Not available'}
           />
         </a>
         <a href="#money">
@@ -200,11 +200,11 @@ export default function CommandCentre() {
           <Panel<Rows<Decision>> title="Decisions" id="decisions" block={data?.decisions} {...p}>
             {(d) => <Decisions rows={d.rows} today={today} open={setDecision} />}
           </Panel>
-          {/* Approvals waiting in Ledger. */}
+          {/* Approvals waiting in Core. */}
           {badges.pendingApprovals > 0 && (
             <Link className="card cc-row" href="/approvals">
               <span className="grow">
-                <strong>Expenses and discounts to approve in Ledger</strong>
+                <strong>Expenses and discounts to approve in Core</strong>
                 <span className="cc-meta">These can also be waiting for a Finance Admin</span>
               </span>
               <Tag solid>{badges.pendingApprovals}</Tag>

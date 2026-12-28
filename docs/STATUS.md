@@ -4,17 +4,17 @@ Last updated: 28 December 2026
 
 ## What works now
 
-| Part                                          | State                                                                             |
-| --------------------------------------------- | --------------------------------------------------------------------------------- |
-| Ledger                                        | Live at https://nexcove-ledger-web.vercel.app                                     |
-| Command centre                                | Live, founder only. Money works. The other sections wait for the Notion key       |
-| Sign-in popup, home screen icon, hide amounts | Live                                                                              |
-| Telegram alerts                               | Built and tested with a stand-in. Off until the bot token is added                |
-| Daily finance summary in Notion               | Built and tested with a stand-in. Off until its three settings are added          |
-| Agents                                        | Nine written and tested. "Agents paused" is on and no job has run on its schedule |
-| Scheduled tasks                               | Jobs 1, 2, 3 and 5 exist, switched off. Jobs 4 and 6 to 11 are not created        |
+| Part                                          | State                                                                                         |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Core                                          | Live on Railway at https://web-production-47ab9a5a.up.railway.app                             |
+| Command centre                                | Live, founder only. Money works. The Notion key is set; the other sections are not yet tested |
+| Sign-in popup, home screen icon, hide amounts | Live                                                                                          |
+| Telegram alerts                               | Built and tested with a stand-in. Off until the bot token is added                            |
+| Daily finance summary in Notion               | Built and tested with a stand-in. Off: its settings and daily timer are not added             |
+| Agents                                        | Nine written and tested. "Agents paused" is off since 28 December 2026                        |
+| Scheduled tasks                               | Jobs 1, 2, 3 and 5 are on. Jobs 4 and 6 to 11 are not created                                 |
 
-The live website and API have run this combined project since 26 December 2026. To go back, see [Deployment](DEPLOYMENT.md).
+The system moved from Vercel to Railway and Neon on 28 December 2026. What is still open is in [the move notes](RAILWAY.md). To go back a version, see [Deployment](DEPLOYMENT.md).
 
 ## Hardware and payments
 
@@ -23,7 +23,7 @@ NexCove Hardware (all phases) went live on 27 December 2026. Since 28 December 2
 ## Next steps
 
 1. Turn on two-step sign-in for the founder.
-2. Add `NOTION_STUDIO_TOKEN`, `TELEGRAM_BOT_TOKEN` and `CRON_SECRET` to the API project in Vercel, then redeploy it. Check that `WEB_ORIGIN` is the website address.
+2. Add `TELEGRAM_BOT_TOKEN` and `CRON_SECRET` to the Railway `api` service, and a timer for the daily checks ([Deployment](DEPLOYMENT.md#daily-checks)).
 3. Test the Command centre with the real Notion lists, then connect Telegram from **Notifications**.
 4. For fast alerts, add the webhook address in the Notion connection and set `NOTION_WEBHOOK_TOKEN`.
 5. For the finance summary, make a second Notion connection that can only insert content, share it with Briefings and reports, then set `NOTION_FINANCE_TOKEN` and `NOTION_FINANCE_PAGE_ID`.
@@ -47,8 +47,8 @@ NexCove Hardware (all phases) went live on 27 December 2026. Since 28 December 2
 
 ## Other open items
 
-- Avast blocks both live addresses as "URL:Phishing" (seen 26 December 2026). It is probably a false alarm. Report both to Avast, and consider using our own domain. Clients who use Avast may see the warning on payment links.
-- Hosting: the Vercel Hobby plan is for non-commercial use. No free alternative is chosen yet.
+- Avast blocked the old `vercel.app` addresses as "URL:Phishing" (seen 26 December 2026). Check the Railway addresses, and consider using our own domain.
+- Hosting: check the Railway plan and its monthly cost.
 - Fill in and approve the ten Knowledge base pages in Notion.
 - Client contract, contractor contract and privacy terms need a lawyer.
 - Correct "Lagos" in the website footer.

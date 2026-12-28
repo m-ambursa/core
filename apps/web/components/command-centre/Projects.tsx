@@ -4,7 +4,7 @@ import { money, n, pct } from '@/lib/format';
 import { orMissing, day, EmptyNote, Tag } from './shared';
 import type { MoneyData, Project } from './types';
 
-/** Active projects from Notion, with contract value and margin from Ledger. */
+/** Active projects from Notion, with contract value and margin from Core. */
 export function Projects({
   rows,
   today,
@@ -20,7 +20,7 @@ export function Projects({
     <ul className="cc-list">
       {/* Each project: */}
       {rows.map((p) => {
-        // its money figures from Ledger,
+        // its money figures from Core,
         const l = p.ledgerProject ? ledger?.find((x) => x.code === p.ledgerProject) : undefined;
         return (
           <li key={p.id} className="cc-row cc-project">
@@ -43,7 +43,7 @@ export function Projects({
                 {l
                   ? `Contract ${money(l.contractValue, l.currency)} · margin ${l.marginPercent === null ? 'no revenue yet' : pct(n(l.marginPercent), 0)}`
                   : p.ledgerProject
-                    ? `${p.ledgerProject} was not found in Ledger`
+                    ? `${p.ledgerProject} was not found in Core`
                     : 'Ledger project number MISSING'}
               </span>
             </span>

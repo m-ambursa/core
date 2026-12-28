@@ -15,10 +15,10 @@ flowchart LR
 
 ## Two sources of truth
 
-- **Ledger's database** holds all money: quotations, invoices, payments, expenses and journals.
+- **Core's database** holds all money: quotations, invoices, payments, expenses and journals.
 - **Notion** holds the studio's work: approvals, tasks, leads, projects and agent runs.
 
-Nothing is copied between them by hand, except record numbers such as `PRJ-0001`, which link a Notion record to Ledger.
+Nothing is copied between them by hand, except record numbers such as `PRJ-0001`, which link a Notion record to Core.
 
 ## What happens when an agent wants something done
 
@@ -31,7 +31,7 @@ Nothing is copied between them by hand, except record numbers such as `PRJ-0001`
 
 `/command-centre` is the founder's home screen: decisions, tasks, agents, money, projects and leads. Only the Founder role can open it. Money comes from this database; everything else is read from the Studio HQ lists in Notion by the API, with `NOTION_STUDIO_TOKEN`, which the browser never receives. It can record a decision, finish a task, update a lead and switch the agents on or off. It cannot pay, send to a client or publish.
 
-**Telegram.** With `TELEGRAM_BOT_TOKEN` set, the founder connects one private chat from **Notifications**. New items are sent once each: straight after a change in Ledger, when Notion calls `POST /notifications/notion` (signed with `NOTION_WEBHOOK_TOKEN`), and once a day through `GET /notifications/run` (needs `CRON_SECRET`). Telegram can only receive; nothing can be approved from it.
+**Telegram.** With `TELEGRAM_BOT_TOKEN` set, the founder connects one private chat from **Notifications**. New items are sent once each: straight after a change in Core, when Notion calls `POST /notifications/notion` (signed with `NOTION_WEBHOOK_TOKEN`), and once a day through `GET /notifications/run` (needs `CRON_SECRET`). Telegram can only receive; nothing can be approved from it.
 
 ## Where the code is
 

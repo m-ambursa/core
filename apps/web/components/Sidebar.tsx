@@ -97,13 +97,13 @@ export function Sidebar() {
     <aside id="sidebar" className="sidebar" aria-label="Main navigation" data-open={mobileOpen || undefined}>
       {/* logo and close button, */}
       <div className="sidebar-brand">
-        <Link href={home} aria-label="NexCove Ledger home" className="brand-full">
+        <Link href={home} aria-label="Core home" className="brand-full">
           <Logo variant="light" size={18} />
         </Link>
-        <Link href={home} aria-label="NexCove Ledger home" className="brand-mark">
+        <Link href={home} aria-label="Core home" className="brand-mark">
           <Emblem size={18} color="#FFFFFF" />
         </Link>
-        <span className="word">LEDGER</span>
+        <span className="word">CORE</span>
         <button type="button" className="sidebar-close" onClick={closeMobile} aria-label="Close menu">
           <Icon name="x" />
         </button>

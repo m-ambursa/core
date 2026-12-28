@@ -20,7 +20,7 @@ No scheduled task exists for these yet. Create one only when its gate is met, so
 
 | Job                         | Department       | Runs                    | Prompt                    | Gate that turns it on                                                                 |
 | --------------------------- | ---------------- | ----------------------- | ------------------------- | ------------------------------------------------------------------------------------- |
-| 6. Weekly content batch     | Marketing        | Wednesday, 09:00        | `6-marketing-batch.txt`   | Three clients have paid, and every payment matches an invoice in Ledger               |
+| 6. Weekly content batch     | Marketing        | Wednesday, 09:00        | `6-marketing-batch.txt`   | Three clients have paid, and every payment matches an invoice in Core                 |
 | 7. Weekly client updates    | Client relations | Friday, 10:00           | `7-client-updates.txt`    | Same as Marketing                                                                     |
 | 8. Daily project check      | Projects         | Monday to Friday, 08:15 | `8-project-check.txt`     | Two enquiries a month come from content, and every active client gets a weekly update |
 | 9. Weekly margin and risk   | Projects         | Friday, 15:00           | `9-project-margin.txt`    | Same as the daily project check                                                       |

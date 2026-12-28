@@ -1,4 +1,4 @@
-/* NexCove Ledger — design tokens and base styles. Monochrome; colour only carries status. */
+/* Core — design tokens and base styles. Monochrome; colour only carries status. */
 :root {
   --obsidian: #171717;
   --graphite: #303030;

@@ -230,7 +230,7 @@ export class NotificationsService {
       ...approvals.map((a) => ({
         key: `ledger-approval:${a.id}`,
         group: 'Decisions',
-        line: `${mark}Ledger approval waiting: ${clean(a.title)}, ${fmt(a.amount, a.currency)}`,
+        line: `${mark}Core approval waiting: ${clean(a.title)}, ${fmt(a.amount, a.currency)}`,
       })),
     ];
   }
@@ -333,7 +333,7 @@ export class NotificationsService {
     return `${body}\n\nOpen: ${link}`;
   }
 
-  /** After a change in Ledger. A Telegram problem must never break or slow down a payment, so it is only logged. */
+  /** After a change in Core. A Telegram problem must never break or slow down a payment, so it is only logged. */
   // afterLedgerChange: check quietly after money changes.
   async afterLedgerChange() {
     // Wait at most four seconds.

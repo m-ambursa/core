@@ -5,7 +5,7 @@ import { runAll } from './acceptance.mjs';
 
 // The API to test.
 const base = process.argv[2] ?? process.env.API_URL ?? 'http://localhost:4000';
-console.log(`NexCove Ledger smoke test → ${base}`);
+console.log(`Core smoke test → ${base}`);
 // Stop early if it is not running.
 const health = await fetch(`${base}/health`).catch(() => null);
 if (!health?.ok) {

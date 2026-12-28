@@ -1,6 +1,6 @@
 # Website
 
-The screens for Ledger and the Command centre, and the client payment pages. Next.js and React.
+The screens for Core and the Command centre, and the client payment pages. Next.js and React.
 
 | Folder                      | What it holds                                                  |
 | --------------------------- | -------------------------------------------------------------- |

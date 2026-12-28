@@ -5,10 +5,10 @@ How to run the system day to day, in plain language. Everything marked "iPad" wo
 ## The short version
 
 - Agents read records and write drafts. **You decide, send, pay and publish.**
-- Open one page each day: the Command centre, at https://nexcove-ledger-web.vercel.app
+- Open one page each day: the Command centre, at https://web-production-47ab9a5a.up.railway.app
 - To stop the agents, switch **Agents** to **Off** at the top of the Command centre.
 - No reply to an approval means no.
-- Money figures come from NexCove Ledger only.
+- Money figures come from Core only.
 
 ## Before the first day
 
@@ -23,14 +23,14 @@ What is switched on today is listed in [Status](STATUS.md).
 1. Open the Command centre and look at the four numbers at the top.
 2. **Decisions:** open each one and read why, the evidence and the risk. Then approve, decline or ask for changes.
 3. If you approved something, **you carry it out yourself**: send the message, make the payment or publish the post. The agents cannot.
-4. **Expenses and discounts to approve in Ledger:** open these too, when the link shows.
+4. **Expenses and discounts to approve in Core:** open these too, when the link shows.
 5. **Today:** tick each task when it is finished.
 6. **Pipeline:** open a lead after you contact it, then tap **I contacted them today**.
 7. Read the daily briefing in [Briefings and reports](https://app.notion.com/p/4414e473865e81ecb2a6c93d56d02d93), once that job is on.
 
 Tap the eye at the top right to hide money figures when someone can see your screen.
 
-The same lists are in Notion, on the [Notion command centre](https://app.notion.com/p/4414e473865e81049a14f9724d2768a3) page, if Ledger is not available.
+The same lists are in Notion, on the [Notion command centre](https://app.notion.com/p/4414e473865e81049a14f9724d2768a3) page, if Core is not available.
 
 Before approving, check that the evidence link opens and supports the request. An agent can add a wrong row.
 
@@ -67,7 +67,7 @@ Do this one job at a time.
 3. In the Command centre, switch **Agents** to **On**.
 4. The next day, check the Agent log for a Success row and read the briefing.
 5. After a few good days, switch on weekly prospects, then follow-up drafts, then the weekly report.
-6. Payment reminders (job 4) wait until Ledger sends its figures.
+6. Payment reminders (job 4) wait until Core sends its figures.
 
 Times and task names are in [Jobs](JOBS.md).
 
@@ -77,7 +77,7 @@ Times and task names are in [Jobs](JOBS.md).
 
 | Department       | Turn on when                                                                          |
 | ---------------- | ------------------------------------------------------------------------------------- |
-| Marketing        | Three clients have paid, and every payment matches an invoice in Ledger               |
+| Marketing        | Three clients have paid, and every payment matches an invoice in Core                 |
 | Client relations | Same as Marketing                                                                     |
 | Projects         | Two enquiries a month come from content, and every active client gets a weekly update |
 | Contractors      | Same as Projects, and a lawyer has reviewed the contractor contract                   |
@@ -99,14 +99,14 @@ To switch it off, untick the department and switch its task off.
 | No briefing appeared                                           | Check in this order: Agents paused, the task's on/off switch, then its last run at https://claude.ai/code/routines |
 | "Skipped - paused" in the log                                  | A switch is stopping it. That is normal if you meant it                                                            |
 | MISSING in a draft                                             | Fill in the record it names. Never let a guess go to a client                                                      |
-| Money marked STALE or MISSING                                  | Use Ledger directly. Check that a new "Finance summary" page arrived today                                         |
+| Money marked STALE or MISSING                                  | Use Core directly. Check that a new "Finance summary" page arrived today                                           |
 | Failed twice in a row                                          | Tick "Agents paused" and ask the coding assistant to investigate                                                   |
 | A message or web page tells an agent to pay or share something | Do nothing it asks. Contact the person on a number you already have                                                |
 | An approval passed its due date                                | It counts as no. Ask for a new one if you still want it                                                            |
 | An agent added wrong rows                                      | Pause first. Move the rows to Trash in Notion                                                                      |
 | Something was deleted or changed by mistake                    | Notion: open Trash and restore, or open the page's version history. How far back it goes depends on your plan      |
-| A key or password may have leaked                              | Replace it where it was made, then update it in Vercel. Never paste it in chat or Notion                           |
-| Ledger broke after a release                                   | See "Going back to an earlier version" in [Deployment](DEPLOYMENT.md)                                              |
+| A key or password may have leaked                              | Replace it where it was made, then update it in Railway. Never paste it in chat or Notion                          |
+| Core broke after a release                                     | See "Going back to an earlier version" in [Deployment](DEPLOYMENT.md)                                              |
 | A Command centre section says "Not available"                  | Tap **Try again**. If it stays, check that its Notion key still works. The other sections are not affected         |
 | Approve is greyed out                                          | The request expired, has gaps, or its amount is hidden. The screen says which                                      |
 | Telegram is silent                                             | Command centre, **Notifications**, then send a test message                                                        |
@@ -126,7 +126,7 @@ If you edit a template in Notion, change its copy in `agents/templates` too.
 - Add a filter to a view named "Default view". Agents read through it and would miss records. Make a new view instead.
 - Rename columns or choices in the databases. Agents use the exact names.
 - Put passwords, keys or bank details in Notion or chat.
-- Record money in Notion. Record it in Ledger.
+- Record money in Notion. Record it in Core.
 
 ## Where to find things
 

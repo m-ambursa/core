@@ -9,18 +9,18 @@
 | Check | Where to look | Value |
 | --- | --- | --- |
 | Signed contract | Contracts, Status “Signed” | [link, or MISSING] |
-| Ledger client | Ledger, Clients | [CL-0000, or MISSING] |
-| Ledger quotation | Ledger, Quotations. Converted | [QT-0000-000, or MISSING] |
-| Ledger project | Ledger, Projects | [PRJ-0000, or MISSING] |
-| Deposit invoice | Ledger, Invoices. Status “PAID” | [INV-0000-0000, or MISSING] |
-| Checked in Ledger on | | [date and time] |
+| Core client | Core, Clients | [CL-0000, or MISSING] |
+| Core quotation | Core, Quotations. Converted | [QT-0000-000, or MISSING] |
+| Ledger project | Core, Projects | [PRJ-0000, or MISSING] |
+| Deposit invoice | Core, Invoices. Status “PAID” | [INV-0000-0000, or MISSING] |
+| Checked in Core on | | [date and time] |
 
 ### Order of work
 
-1. Convert the accepted quotation in Ledger. This makes the project, its milestones and a draft invoice for the first milestone, which is the deposit. If the quotation has no payment schedule, the draft invoice is for the full amount.
-2. The founder checks and sends the deposit invoice from Ledger.
-3. Wait until Ledger shows the invoice as paid. A screenshot or an email is not proof.
-4. Add the project in Notion and copy its Ledger number into “Ledger project”.
+1. Convert the accepted quotation in Core. This makes the project, its milestones and a draft invoice for the first milestone, which is the deposit. If the quotation has no payment schedule, the draft invoice is for the full amount.
+2. The founder checks and sends the deposit invoice from Core.
+3. Wait until Core shows the invoice as paid. A screenshot or an email is not proof.
+4. Add the project in Notion and copy its Core number into “Ledger project”.
 5. Send the welcome message and book the kickoff.
 
 ## Welcome message

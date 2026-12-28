@@ -10,17 +10,17 @@ The custom dashboard was built early, at the founder's request. It is the Comman
 
 All three also need: the five starter jobs running for 30 days with under 2% failed runs, no unapproved restricted action, and your approval of the cost.
 
-The rules do not change with any upgrade: agents draft, you decide, send, pay and publish. Ledger stays the only source for money.
+The rules do not change with any upgrade: agents draft, you decide, send, pay and publish. Core stays the only source for money.
 
 ---
 
 ## 1. Custom NexCove dashboard (built)
 
-**Problem it solves.** Notion shows lists well, but cannot join Ledger figures with projects, send alerts, or show live money.
+**Problem it solves.** Notion shows lists well, but cannot join Core figures with projects, send alerts, or show live money.
 
 **What justifies it.** At least one of these, written down with examples:
 
-- You open Notion and Ledger side by side most days to answer one question
+- You open Notion and Core side by side most days to answer one question
 - Notion is too slow, or its limits stop the agents
 - A second person needs a view with less access than yours
 
@@ -28,27 +28,27 @@ The rules do not change with any upgrade: agents draft, you decide, send, pay an
 
 **What it shows**
 
-| Block                                           | Source                             |
-| ----------------------------------------------- | ---------------------------------- |
-| Decisions waiting, with approve and decline     | Approvals                          |
-| Cash, overdue invoices, revenue, project margin | Ledger summary endpoint, read only |
-| Tasks due, projects at risk                     | Tasks, Projects                    |
-| Pipeline by stage and next follow-up            | Leads                              |
-| Agent runs, failures, corrections, cost         | Agent log                          |
+| Block                                           | Source                           |
+| ----------------------------------------------- | -------------------------------- |
+| Decisions waiting, with approve and decline     | Approvals                        |
+| Cash, overdue invoices, revenue, project margin | Core summary endpoint, read only |
+| Tasks due, projects at risk                     | Tasks, Projects                  |
+| Pipeline by stage and next follow-up            | Leads                            |
+| Agent runs, failures, corrections, cost         | Agent log                        |
 
 Every number shows when it was last updated. If a source fails, its block says so and shows no old figure as current.
 
 **Design**
 
-- A new section inside Ledger's web app, not a separate product. It already has sign-in and roles.
+- A new section inside Core's web app, not a separate product. It already has sign-in and roles.
 - The server reads Notion with a restricted key. The browser never sees a key.
 - Version 1 is read only. Version 2 adds approve and decline, for you only, with a record of who and when.
 - No payment, sending or publishing buttons.
-- Supabase only if Notion can no longer hold the records. Ledger already has PostgreSQL.
+- Supabase only if Notion can no longer hold the records. Core already has PostgreSQL.
 
-**Tests before release.** The seven standard ones (missing data, duplicate lead, stale figure, email asking for money, expired approval, failed connection, pause on), plus: a user without permission sees nothing, and figures match Ledger exactly.
+**Tests before release.** The seven standard ones (missing data, duplicate lead, stale figure, email asking for money, expired approval, failed connection, pause on), plus: a user without permission sees nothing, and figures match Core exactly.
 
-**Cost.** No new service if it lives inside Ledger. Vercel Hobby is for non-commercial use only, so hosting must be settled first (Vercel Pro is listed at $20 a month).
+**Cost.** No new service if it lives inside Core. The site runs on Railway; check its plan and cost first.
 
 **Stop or undo.** Remove the section. Notion stays complete, so nothing is lost.
 
@@ -70,12 +70,12 @@ Every number shows when it was last updated. If a source fails, its block says s
 
 The form text is saved as information. It never becomes an instruction to an agent.
 
-**Possible later:** a new Ledger summary starts the briefing; an approval nearing its due date sends you a reminder.
+**Possible later:** a new Core summary starts the briefing; an approval nearing its due date sends you a reminder.
 
 **Access**
 
 - Its own Notion connection, limited to Leads, Companies, Tasks, Settings and Agent log. Notion cannot limit a key to one column, so it must not reach Approvals.
-- No bank, Paystack, Ledger write or email-sending access.
+- No bank, Paystack, Core write or email-sending access.
 - Keys stay in n8n's credential store.
 - The n8n login is protected with two-step sign-in, and only the form address is public.
 

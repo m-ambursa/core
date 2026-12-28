@@ -1,5 +1,5 @@
 /* eslint-disable no-console */
-// Demo data for NexCove Ledger. Every name and figure here is fictional sample data.
+// Demo data for Core. Every name and figure here is fictional sample data.
 // It is created through the real services so each figure is backed by balanced journals.
 import { NestFactory } from '@nestjs/core';
 import * as bcrypt from 'bcryptjs';

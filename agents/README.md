@@ -2,17 +2,17 @@
 
 Nine AI agents that help run the studio. They read Notion, then add drafts and requests. They never edit, send, pay or publish: a person does that.
 
-| Agent            | What it does                                   |
-| ---------------- | ---------------------------------------------- |
-| Chief of staff   | Daily briefing, weekly report and deadlines    |
-| Research         | Finds businesses that may need our help        |
-| Sales            | Drafts outreach, follow-ups and proposals      |
-| Finance          | Drafts payment reminders from Ledger's figures |
-| Marketing        | Drafts the weekly content                      |
-| Client relations | Drafts client updates and check-ins            |
-| Projects         | Watches milestones, risk and margin            |
-| Contractors      | Prepares briefs and weekly checks              |
-| Admin            | Watches subscriptions and records              |
+| Agent            | What it does                                 |
+| ---------------- | -------------------------------------------- |
+| Chief of staff   | Daily briefing, weekly report and deadlines  |
+| Research         | Finds businesses that may need our help      |
+| Sales            | Drafts outreach, follow-ups and proposals    |
+| Finance          | Drafts payment reminders from Core's figures |
+| Marketing        | Drafts the weekly content                    |
+| Client relations | Drafts client updates and check-ins          |
+| Projects         | Watches milestones, risk and margin          |
+| Contractors      | Prepares briefs and weekly checks            |
+| Admin            | Watches subscriptions and records            |
 
 ## Files
 

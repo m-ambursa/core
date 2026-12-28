@@ -10,7 +10,7 @@
 | Where we saw it | [public link] |
 | Message | [first contact, or follow-up 1, 2 or 3] |
 | Consent status | [must not be “Opted out”] |
-| Ledger client | None. Create the client in Ledger only after they accept a proposal |
+| Core client | None. Create the client in Core only after they accept a proposal |
 
 ## Message (under 120 words)
 

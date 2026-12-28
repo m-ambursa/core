@@ -233,7 +233,7 @@ test('it shows live records, hides test rows, and never sends keys or client ema
     assert.ok(Date.now() - new Date(v[b].updatedAt) < 60_000, b);
 });
 
-test('money matches Ledger exactly', async () => {
+test('money matches Core exactly', async () => {
   // Money.
   const m = (await view()).money.data;
   const f = (await req('F', 'GET', '/reports/finance-summary')).body;
@@ -422,7 +422,7 @@ test('failed connection: each block reports its own problem and money still work
   config.studio.notionToken = keep;
 });
 
-test('stale finance figure: the date of the last Ledger entry is always sent', async () => {
+test('stale finance figure: the date of the last ledger entry is always sent', async () => {
   // Stale figures.
   await db.query(`UPDATE "JournalEntry" SET "createdAt" = now() - interval '40 days'`);
   assert.ok(Date.now() - new Date((await view()).money.data.latestLedgerEntry) > 39 * 86_400_000);
@@ -528,7 +528,7 @@ test('notifications: if Notion is down you are told once a day, and money alerts
   s.notionStatus = 200;
 });
 
-test('a payment problem in Ledger is told at once, and a Telegram fault never breaks the Ledger action', async () => {
+test('a payment problem in Core is told at once, and a Telegram fault never breaks the Core action', async () => {
   // Payment alerts.
   const client = (await db.query(`SELECT id FROM "Payment" WHERE status = 'SUCCESSFUL' LIMIT 1`)).rows[0];
   await db.query(`UPDATE "Payment" SET "updatedAt" = now() WHERE id = $1`, [client.id]);

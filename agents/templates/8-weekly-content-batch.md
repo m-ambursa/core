@@ -8,7 +8,7 @@
 
 **Real source:** [link to a client question, build decision or NexCove tool. No real source means no batch]
 
-**Ledger:** not used. Never put an amount, client name or project from Ledger in a post.
+**Core:** not used. Never put an amount, client name or project from Core in a post.
 
 | Channel | Most per week |
 | --- | --- |

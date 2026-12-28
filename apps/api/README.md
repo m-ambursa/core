@@ -1,6 +1,6 @@
 # API
 
-The server for Ledger and the Command centre. NestJS, Prisma and PostgreSQL.
+The server for Core and the Command centre. NestJS, Prisma and PostgreSQL.
 
 Each feature has its own folder in `src`. The **controller** lists the web addresses and who may use them. The **service** does the work.
 

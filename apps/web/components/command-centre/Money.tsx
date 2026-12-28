@@ -6,7 +6,7 @@ import { money } from '@/lib/format';
 import { when } from './shared';
 import type { MoneyData } from './types';
 
-/** Money figures. They come from Ledger only. */
+/** Money figures. They come from Core only. */
 export function Money({ d }: { d: MoneyData }) {
   // The figures to show.
   const rows: [string, ReactNode][] = [
@@ -37,11 +37,11 @@ export function Money({ d }: { d: MoneyData }) {
       <ul className="cc-notes">
         <li>
           {age === null ? (
-            'Ledger has no entries yet.'
+            'Core has no entries yet.'
           ) : age > 7 ? (
-            <strong>The last Ledger entry was {age} days ago, so these figures may be out of date.</strong>
+            <strong>The last ledger entry was {age} days ago, so these figures may be out of date.</strong>
           ) : (
-            `Last Ledger entry: ${when(d.latestLedgerEntry)}`
+            `Last ledger entry: ${when(d.latestLedgerEntry)}`
           )}
         </li>
         {d.warnings

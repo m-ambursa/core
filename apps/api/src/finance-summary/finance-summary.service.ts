@@ -199,7 +199,7 @@ export class FinanceSummaryService {
     );
     // Cautions for the reader.
     const warnings: string[] = [];
-    if (sample > 0) warnings.push('Ledger contains sample data. These are not real figures.');
+    if (sample > 0) warnings.push('Core contains sample data. These are not real figures.');
     if (unmatched.length)
       warnings.push(`Provisional: ${unmatched.length} bank or gateway lines are not matched yet.`);
     if (moneyIn.length)

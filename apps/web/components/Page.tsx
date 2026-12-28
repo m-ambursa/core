@@ -19,7 +19,7 @@ export function Page({
   eyebrow?: string;
 }) {
   // Breadcrumb trail.
-  const trail = crumbs ?? [{ label: typeof title === 'string' ? title : 'Ledger' }];
+  const trail = crumbs ?? [{ label: typeof title === 'string' ? title : 'Core' }];
   return (
     <>
       {/* Top bar. */}

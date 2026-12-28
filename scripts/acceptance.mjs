@@ -1,4 +1,4 @@
-// Acceptance checks for NexCove Ledger, shared by scripts/smoke.mjs and apps/api/test/acceptance.test.mjs.
+// Acceptance checks for Core, shared by scripts/smoke.mjs and apps/api/test/acceptance.test.mjs.
 // Runs against a live API with the demo seed loaded. Every step throws on failure.
 import { createHmac } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';

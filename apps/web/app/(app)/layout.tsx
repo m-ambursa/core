@@ -120,7 +120,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       }}
       aria-busy="true"
     >
-      <Emblem size={20} color="#171717" /> Loading Ledger…
+      <Emblem size={20} color="#171717" /> Loading Core…
     </div>
   ) : (
     // Share the user and menu with every page.

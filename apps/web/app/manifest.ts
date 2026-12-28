@@ -5,9 +5,9 @@ export default function manifest(): MetadataRoute.Manifest {
   // App details.
   return {
     id: '/',
-    name: 'NexCove Ledger',
-    short_name: 'NexCove',
-    description: 'NexCove Command centre and Ledger.',
+    name: 'Core',
+    short_name: 'Core',
+    description: 'NexCove Command centre and Core.',
     start_url: '/',
     scope: '/',
     display: 'standalone',

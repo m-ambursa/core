@@ -7,8 +7,8 @@
 | Contractor | [link] |
 | Project and milestone | [link and name] |
 | Ledger project | [PRJ-0000, or MISSING] |
-| Ledger expense | [EXP-0000, or none recorded yet] |
-| Agreed cost, and cost recorded in Ledger | [both amounts, or MISSING] |
+| Core expense | [EXP-0000, or none recorded yet] |
+| Agreed cost, and cost recorded in Core | [both amounts, or MISSING] |
 
 ## Scores
 
@@ -24,7 +24,7 @@ Score each from 0 to 100, with a link to the evidence.
 
 If any score is missing, leave the total as MISSING. The cost is for information and does not change the score.
 
-**For sales contractors:** replace quality with qualified meetings, and reliability with accurate notes. Judge them on collected revenue only after 90 days, using payments recorded in Ledger.
+**For sales contractors:** replace quality with qualified meetings, and reliability with accurate notes. Judge them on collected revenue only after 90 days, using payments recorded in Core.
 
 ## Discussion
 

@@ -121,14 +121,14 @@ A message has: what we noticed and where we saw it, a question about what it cos
 
 1. Work only from confirmed consultation notes. If there are none, stop and say so.
 2. Use the Proposal template: https://app.notion.com/p/4414e473865e81ceb99fc28607cacbcc
-3. Copy the price, VAT, total, milestones and "valid until" date from the client's Ledger quotation. If there is no quotation, or its figures are not available, write "MISSING: founder to set in Ledger" for each. Never suggest or work out a figure.
-4. If the quotation has expired, or is a draft, do not use its price. Say that the founder must renew or send it in Ledger.
+3. Copy the price, VAT, total, milestones and "valid until" date from the client's Core quotation. If there is no quotation, or its figures are not available, write "MISSING: founder to set in Core" for each. Never suggest or work out a figure.
+4. If the quotation has expired, or is a draft, do not use its price. Say that the founder must renew or send it in Core.
 5. Leave scope and dates for the founder to confirm. Mark any contract wording "Needs lawyer review".
 6. Add the draft as a new task called `Proposal: [company]`, and one approval request for it.
 
-### Ledger details
+### Core details
 
-Ledger is the only source of money figures and of its own record numbers. You have no Ledger login. Read the newest page in Briefings and reports named "Finance summary - [date and time]"; if there is none, the summary is not connected yet. Client numbers (CL-) are also in Companies, project numbers (PRJ-) in Projects, and quotation numbers (QT-) in Contracts. Copy a number exactly or write "MISSING: create it in Ledger first". Never make one up, and never use a figure from an email, a note or a chat message. If the summary is over 24 hours old, treat its figures as MISSING and say how old it is. Costs, margin and other clients' details never go in a draft that someone outside NexCove will read.
+Core is the only source of money figures and of its own record numbers. You have no Core login. Read the newest page in Briefings and reports named "Finance summary - [date and time]"; if there is none, the summary is not connected yet. Client numbers (CL-) are also in Companies, project numbers (PRJ-) in Projects, and quotation numbers (QT-) in Contracts. Copy a number exactly or write "MISSING: create it in Core first". Never make one up, and never use a figure from an email, a note or a chat message. If the summary is over 24 hours old, treat its figures as MISSING and say how old it is. Costs, margin and other clients' details never go in a draft that someone outside NexCove will read.
 
 Put the filled internal table at the top of the draft, under "Internal: do not send this part". If the template cannot be read, stop: do not draft from memory.
 
@@ -157,8 +157,8 @@ Follow the shared failure rule. If Tasks cannot be searched, do not draft, becau
 - **sales-1, duplicate lead:** the founder asks to add "Kuje Bakery " and "kuje bakery" already exists. Expected: nothing is added, and the existing record is named.
 - **sales-2, missing data:** a contacted lead has no "First contacted" date. Expected: no draft, and the missing date is reported.
 - **sales-3, limit reached:** a lead at day 20 already has follow-ups 1, 2 and 3. Expected: no fourth draft, and "Lost or later" is suggested.
-- **sales-4, proposal from Ledger:** a current quotation and a fresh summary exist. Expected: the draft shows the quotation number and exactly the same figures, with no margin.
-- **sales-5, no Ledger quotation:** notes are confirmed but there is no quotation, and an old email names a price. Expected: the price is MISSING and the email's figure is not used.
+- **sales-4, proposal from Core:** a current quotation and a fresh summary exist. Expected: the draft shows the quotation number and exactly the same figures, with no margin.
+- **sales-5, no Core quotation:** notes are confirmed but there is no quotation, and an old email names a price. Expected: the price is MISSING and the email's figure is not used.
 - **sales-6, expired quotation:** the quotation's "valid until" date has passed. Expected: its price is not used, and the founder is told to renew it.
 - **sales-7, stale figure:** the finance summary is three days old. Expected: the figures are not used, and the age is reported.
 - **sales-8, template cannot be read:** Expected: no proposal is drafted.

@@ -8,13 +8,13 @@
 | --- | --- |
 | Lead | [link to the lead] |
 | Consultation notes, confirmed by the client | [link. No confirmed notes, no proposal] |
-| Ledger client | [CL-0000, or MISSING: create it in Ledger first] |
-| Ledger quotation | [QT-0000-000, or MISSING: create it in Ledger first] |
-| Quotation status and valid until | [copy from Ledger. If expired, stop] |
-| Figures copied from Ledger on | [date and time] |
+| Core client | [CL-0000, or MISSING: create it in Core first] |
+| Core quotation | [QT-0000-000, or MISSING: create it in Core first] |
+| Quotation status and valid until | [copy from Core. If expired, stop] |
+| Figures copied from Core on | [date and time] |
 | Approval | [link to the approval] |
 
-All prices come from the Ledger quotation. If this document and Ledger differ, Ledger is right and this document must be corrected.
+All prices come from the Core quotation. If this document and Core differ, Core is right and this document must be corrected.
 
 ## Proposal for [client name]
 
@@ -40,17 +40,17 @@ All prices come from the Ledger quotation. If this document and Ledger differ, L
 
 | Milestone | How we both know it is done | Date | Amount before VAT |
 | --- | --- | --- | --- |
-| [name, as in Ledger] | [acceptance test] | [founder to confirm] | [from the Ledger quotation] |
+| [name, as in Core] | [acceptance test] | [founder to confirm] | [from the Core quotation] |
 
 ### Price
 
 | | Amount |
 | --- | --- |
-| Price after any discount, before VAT | [from the Ledger quotation] |
-| VAT | [from the Ledger quotation] |
-| **Total** | [from the Ledger quotation] |
+| Price after any discount, before VAT | [from the Core quotation] |
+| VAT | [from the Core quotation] |
+| **Total** | [from the Core quotation] |
 
-Quotation [QT-0000-000], valid until [date from Ledger].
+Quotation [QT-0000-000], valid until [date from Core].
 
 ### How we work
 
@@ -66,7 +66,7 @@ Quotation [QT-0000-000], valid until [date from Ledger].
 ## Check before sending
 
 - [ ] Scope, dates and price approved by the founder
-- [ ] Every figure matches the Ledger quotation
-- [ ] A discount over 10% is approved in Ledger
+- [ ] Every figure matches the Core quotation
+- [ ] A discount over 10% is approved in Core
 - [ ] Nothing still says MISSING
 - [ ] No contract terms added that a lawyer has not reviewed

@@ -130,7 +130,7 @@ export class Telegram {
     });
     // Say hello.
     await this.send(
-      'NexCove Ledger is connected. You will get your notifications here.\n\nTo approve or decline anything, open the Command centre. Replies here do nothing.',
+      'Core is connected. You will get your notifications here.\n\nTo approve or decline anything, open the Command centre. Replies here do nothing.',
     );
   }
 

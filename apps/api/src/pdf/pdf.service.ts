@@ -54,7 +54,7 @@ export class PdfService {
       const doc = new PDFDocument({
         size: 'A4',
         margin: 48,
-        info: { Producer: 'NexCove Ledger', Creator: 'NexCove Ledger' },
+        info: { Producer: 'Core', Creator: 'Core' },
       });
       // Collect the output.
       const chunks: Buffer[] = [];

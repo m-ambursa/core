@@ -52,7 +52,7 @@ export function Agents({ d }: { d: AgentsData }) {
   );
 }
 
-/** The page where each agent job is scheduled. Ledger cannot change those schedules. */
+/** The page where each agent job is scheduled. Core cannot change those schedules. */
 const SCHEDULE_URL = 'https://claude.ai/code/routines';
 const NOTION_SWITCH_URL = 'https://app.notion.com/p/4414e473865e813ebb6acd58f70ef6d3';
 

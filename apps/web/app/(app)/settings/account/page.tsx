@@ -128,7 +128,7 @@ function Account() {
               <ol className="steps" style={{ paddingLeft: 18, margin: 0 }}>
                 <li>In your authenticator app, add an account and choose to enter a key.</li>
                 <li>
-                  Account: <strong>NexCove Ledger</strong> ({user.email}). Key type: time-based.
+                  Account: <strong>Core</strong> ({user.email}). Key type: time-based.
                 </li>
                 <li>Enter the code the app shows.</li>
               </ol>
