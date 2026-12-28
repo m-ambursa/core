@@ -13,6 +13,7 @@ import { useToast } from '@/components/Toast';
 import { Bar, Card, Empty, ErrorBox, ExpenseChip, Kpi, Skeleton, Tabs } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Status filters.
 const TABS = [
   ['ALL', 'All'],
   ['DRAFT', 'Drafts'],
@@ -21,7 +22,9 @@ const TABS = [
   ['PAID', 'Paid'],
   ['REJECTED', 'Rejected'],
 ] as const;
+// A filter value.
 type Tab = (typeof TABS)[number][0];
+// Default bank account for each currency.
 const BANKS: Record<string, [string, string]> = {
   NGN: ['1100', 'Operating account'],
   USD: ['1120', 'USD domiciliary'],
@@ -29,28 +32,43 @@ const BANKS: Record<string, [string, string]> = {
   EUR: ['1100', 'Operating account'],
 };
 
+// The expenses page.
 export default function ExpensesPage() {
+  // Who is signed in.
   const { user, refreshBadges } = useUser();
   const toast = useToast();
+  // Chosen status.
   const [tab, setTab] = useState<Tab>('ALL');
+  // Chosen category.
   const [category, setCategory] = useState('');
+  // Totals.
   const { data: summary, reload: reloadSummary } = useApi<any>('/expenses/summary');
+  // The list.
   const { data, error, loading, reload } = useApi<any[]>(
     `/expenses${qs({ status: tab === 'ALL' ? undefined : tab, category: category || undefined })}`,
   );
+  // New or edit panel.
   const [drawer, setDrawer] = useState<null | { expense?: any }>(null);
+  // Being paid.
   const [paying, setPaying] = useState<any>(null);
+  // Payment details.
   const [pay, setPay] = useState({ date: isoDate(), bankAccountCode: '1100', reference: '' });
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Error.
   const [err, setErr] = useState<string | null>(null);
   const rows = data ?? [];
+  // Founder or finance?
   const mgmt = isManagement(user.role);
+  // refresh: reload everything after a change.
   const refresh = () => {
     reload();
     reloadSummary();
     refreshBadges();
   };
+  // Biggest category, to scale the bars.
   const maxCat = Math.max(1, ...(summary?.byCategory ?? []).map((c: any) => n(c.amount)));
+  // submit: send for approval.
   const submit = async (e: any) => {
     try {
       await post(`/expenses/${e.id}/submit`);
@@ -73,6 +91,7 @@ export default function ExpensesPage() {
         </button>
       }
     >
+      {/* Headline figures. */}
       <div className="grid g4">
         <Kpi
           loading={!summary}
@@ -103,6 +122,7 @@ export default function ExpensesPage() {
           foot={summary?.missingReceipts ? 'Upload before approval' : 'All on file'}
         />
       </div>
+      {/* Spend by category. */}
       <div className="mt16">
         <Card title="By category" sub="Approved and paid, this year. Select a category to filter the list.">
           {!summary ? (
@@ -146,6 +166,7 @@ export default function ExpensesPage() {
             </div>
           )}
         </Card>
+        {/* Status filters and the list. */}
         <div className="mt16">
           <Tabs value={tab} onChange={setTab} items={TABS.map(([v, l]) => ({ value: v, label: l }))} />
           <Card
@@ -178,6 +199,7 @@ export default function ExpensesPage() {
               />
             ) : (
               <>
+                {/* Table on wide screens. */}
                 <div className="table-wrap wide-table">
                   <table className="t">
                     <thead>
@@ -269,6 +291,7 @@ export default function ExpensesPage() {
                     </tbody>
                   </table>
                 </div>
+                {/* Cards on phones. */}
                 <div className="mobile-list">
                   {rows.map((e) => (
                     <button
@@ -292,6 +315,7 @@ export default function ExpensesPage() {
           </Card>
         </div>
       </div>
+      {/* New or edit panel. */}
       {drawer && (
         <ExpenseDrawer
           expense={drawer.expense}
@@ -302,6 +326,7 @@ export default function ExpensesPage() {
           }}
         />
       )}
+      {/* Record payment popup. */}
       {paying && (
         <Modal
           title={`Pay ${paying.number}`}

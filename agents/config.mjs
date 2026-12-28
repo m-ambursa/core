@@ -7,6 +7,7 @@ export const MODEL = 'claude-sonnet-5-6';
 /** Tools an agent must never have, such as editing or deleting Notion pages. */
 export const BLOCKED_NOTION_TOOLS = JSON.parse(readText('jobs/blocked-tools.json'));
 
+// The departments that have an agent.
 export const DEPARTMENTS = [
   'chief-of-staff',
   'sales',
@@ -24,4 +25,5 @@ export function readText(path) {
   return readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 }
 
+// readPrompt: a department's prompt.
 export const readPrompt = (department) => readText(`prompts/${department}.md`);

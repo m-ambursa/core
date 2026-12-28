@@ -8,7 +8,9 @@ import { useToast } from './Toast';
 import { Chip } from './ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// What a bank line can be matched to.
 type Mode = 'invoice' | 'expense' | 'account' | 'exclude';
+// Accounts it can be posted to.
 const ACCOUNT_CHOICES = [
   ['5900', 'Gateway and bank charges'],
   ['4900', 'FX gain/loss'],
@@ -23,15 +25,23 @@ const ACCOUNT_CHOICES = [
 ];
 
 /** Matches one bank line to invoices, an expense or an account. */
+// The match popup.
 export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => void; onDone: () => void }) {
+  // Messages.
   const toast = useToast();
+  // Suggested matches.
   const sugg: any[] = txn.suggestions ?? [];
+  // The best one.
   const top = sugg[0];
+  // Chosen way of matching.
   const [mode, setMode] = useState<Mode>(
     txn.direction === 'IN' ? 'invoice' : top?.kind === 'EXPENSE' ? 'expense' : 'account',
   );
+  // Open invoices.
   const [invoices, setInvoices] = useState<any[]>([]);
+  // Approved expenses.
   const [expenses, setExpenses] = useState<any[]>([]);
+  // Amount applied to each invoice.
   const [alloc, setAlloc] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       sugg
@@ -40,37 +50,52 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
         .map((s) => [s.invoiceId, String(n(s.amount))]),
     ),
   );
+  // A difference: tax withheld or bank charge.
   const [adj, setAdj] = useState<{ type: 'WHT' | 'BANK_CHARGE'; amount: string }>({
     type: 'WHT',
     amount: '',
   });
+  // Chosen expense.
   const [expenseId, setExpenseId] = useState<string>(sugg.find((s) => s.kind === 'EXPENSE')?.expenseId ?? '');
+  // Chosen account.
   const [account, setAccount] = useState<string>(
     sugg.find((s) => s.kind === 'ACCOUNT')?.accountCode ?? '5900',
   );
+  // Note.
   const [memo, setMemo] = useState(txn.narration ?? '');
+  // Reason for leaving it out.
   const [reason, setReason] = useState('');
+  // Saving.
   const [busy, setBusy] = useState(false);
+  // Error.
   const [err, setErr] = useState<string | null>(null);
 
+  // Load what it could be matched to.
   useEffect(() => {
+    // Money in: open invoices.
     if (txn.direction === 'IN')
       get<any>(`/invoices${qs({ status: 'OPEN' })}`)
         .then((d) => setInvoices((d.rows ?? []).filter((i: any) => i.currency === txn.currency)))
         .catch(() => undefined);
+    // Money out: approved expenses.
     else
       get<any>(`/expenses${qs({ status: 'APPROVED' })}`)
         .then((d) => setExpenses((d.rows ?? d).filter((e: any) => e.currency === txn.currency)))
         .catch(() => undefined);
   }, [txn]);
 
+  // Total applied.
   const allocated = r2(Object.values(alloc).reduce((a, v) => a + n(v), 0));
+  // Applied minus the bank amount.
   const leftover = r2(allocated - n(txn.amount));
+  // Currency.
   const ccy = txn.currency;
+  // submit: record the match.
   const submit = async () => {
     setBusy(true);
     setErr(null);
     try {
+      // Against invoices,
       if (mode === 'invoice') {
         const allocations = Object.entries(alloc)
           .filter(([, v]) => n(v) > 0)
@@ -80,11 +105,14 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
           allocations,
           adjustment: n(adj.amount) > 0 ? { type: adj.type, amount: n(adj.amount) } : undefined,
         });
+        // an expense,
       } else if (mode === 'expense') {
         if (!expenseId) throw new Error('Choose the approved expense this payment settles.');
         await post(`/transactions/${txn.id}/match`, { expenseId });
+        // an account,
       } else if (mode === 'account')
         await post(`/transactions/${txn.id}/post`, { accountCode: account, memo });
+      // or left out.
       else await post(`/transactions/${txn.id}/exclude`, { reason });
       toast(mode === 'exclude' ? `${txn.ref} excluded.` : `${txn.ref} matched and posted.`);
       onDone();
@@ -93,6 +121,7 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
     }
     setBusy(false);
   };
+  // The choices for this direction.
   const modes: [Mode, string][] =
     txn.direction === 'IN'
       ? [
@@ -105,6 +134,7 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
           ['account', 'Post to account'],
           ['exclude', 'Exclude'],
         ];
+  // Invoices on offer, including suggested ones.
   const choosable = useMemo(() => {
     const ids = new Set(invoices.map((i) => i.id));
     return [
@@ -121,6 +151,7 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
     ];
   }, [invoices, sugg, ccy]);
 
+  // The popup.
   return (
     <Modal
       wide
@@ -129,6 +160,7 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
       footer={
         <>
           <button className="btn" onClick={onClose}>
+            {/* Buttons. */}
             Cancel
           </button>
           <button
@@ -142,6 +174,7 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
       }
     >
       <div className="stack">
+        {/* The bank line. */}
         <div
           className="between"
           style={{ padding: 12, background: 'var(--head)', border: '1px solid var(--line)', borderRadius: 4 }}
@@ -156,6 +189,7 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
           </div>
         </div>
         {err && <div className="alert bad">{err}</div>}
+        {/* Match type. */}
         <div className="seg" role="group" aria-label="Match type">
           {modes.map(([m, l]) => (
             <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>
@@ -163,6 +197,7 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
             </button>
           ))}
         </div>
+        {/* Suggestions, each with a Use button. */}
         {sugg.length > 0 && mode !== 'exclude' && (
           <div className="small">
             <span className="label">Suggestions</span>
@@ -214,6 +249,7 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
             ))}
           </div>
         )}
+        {/* Invoices to apply it to. */}
         {mode === 'invoice' && (
           <>
             <div className="table-wrap">
@@ -256,6 +292,7 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
                 </tbody>
               </table>
             </div>
+            {/* The difference. */}
             <div className="form-grid">
               <div className="field">
                 <label htmlFor="adj-t">Difference</label>
@@ -280,6 +317,7 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
                 />
               </div>
             </div>
+            {/* Does it balance? */}
             <div className="between small">
               <span className="muted">
                 Applied {money(allocated, ccy)} · line {money(txn.amount, ccy)}
@@ -293,6 +331,7 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
             </div>
           </>
         )}
+        {/* Expense choice. */}
         {mode === 'expense' && (
           <div className="field">
             <label htmlFor="m-e">Approved expense</label>
@@ -319,6 +358,7 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
             <span className="hint">Posts Dr 2100 payables / Cr bank and marks the expense paid.</span>
           </div>
         )}
+        {/* Account and note. */}
         {mode === 'account' && (
           <div className="form-grid">
             <div className="field">
@@ -337,6 +377,7 @@ export function MatchModal({ txn, onClose, onDone }: { txn: any; onClose: () => 
             </div>
           </div>
         )}
+        {/* Reason for leaving it out. */}
         {mode === 'exclude' && (
           <div className="field">
             <label htmlFor="m-x">Reason</label>

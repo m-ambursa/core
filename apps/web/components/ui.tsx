@@ -5,8 +5,10 @@ import { change as fmtChange, money, n, Num } from '@/lib/format';
 import { amountsHidden, veil } from '@/lib/amounts';
 import { Icon } from './Icon';
 
+// The chip colours.
 export type Tone = 'ok' | 'info' | 'warn' | 'bad' | 'neutral';
 
+// Chip: a small status label.
 export function Chip({
   tone = 'neutral',
   children,
@@ -19,6 +21,7 @@ export function Chip({
   return <span className={`chip ${tone}${plain ? ' plain' : ''}`}>{children}</span>;
 }
 
+// Invoice statuses.
 const INVOICE: Record<string, [Tone, string]> = {
   DRAFT: ['neutral', 'Draft'],
   ISSUED: ['info', 'Issued'],
@@ -26,6 +29,7 @@ const INVOICE: Record<string, [Tone, string]> = {
   PAID: ['ok', 'Paid'],
   VOID: ['neutral', 'Void'],
 };
+// InvoiceChip: invoice status, or how overdue it is.
 export function InvoiceChip({ status, overdueDays }: { status: string; overdueDays?: number }) {
   if ((status === 'ISSUED' || status === 'PARTIALLY_PAID') && overdueDays && overdueDays > 0)
     return <Chip tone="bad">Overdue {overdueDays}d</Chip>;
@@ -33,6 +37,7 @@ export function InvoiceChip({ status, overdueDays }: { status: string; overdueDa
   return <Chip tone={tone}>{label}</Chip>;
 }
 
+// Quotation statuses.
 const QUOTE: Record<string, [Tone, string]> = {
   DRAFT: ['neutral', 'Draft'],
   SENT: ['info', 'Sent'],
@@ -41,11 +46,13 @@ const QUOTE: Record<string, [Tone, string]> = {
   EXPIRED: ['warn', 'Expired'],
   CONVERTED: ['ok', 'Converted'],
 };
+// QuoteChip: quotation status.
 export function QuoteChip({ status }: { status: string }) {
   const [tone, label] = QUOTE[status] ?? ['neutral', status];
   return <Chip tone={tone}>{label}</Chip>;
 }
 
+// Expense statuses.
 const EXPENSE: Record<string, [Tone, string]> = {
   DRAFT: ['neutral', 'Draft'],
   PENDING_APPROVAL: ['warn', 'Awaiting approval'],
@@ -53,17 +60,20 @@ const EXPENSE: Record<string, [Tone, string]> = {
   REJECTED: ['bad', 'Rejected'],
   PAID: ['ok', 'Paid'],
 };
+// ExpenseChip: expense status.
 export function ExpenseChip({ status }: { status: string }) {
   const [tone, label] = EXPENSE[status] ?? ['neutral', status];
   return <Chip tone={tone}>{label}</Chip>;
 }
 
+// MatchChip: has this bank line been matched?
 export function MatchChip({ status, inSuspense }: { status: string; inSuspense?: boolean }) {
   if (status === 'MATCHED') return <Chip tone="ok">Matched</Chip>;
   if (status === 'EXCLUDED') return <Chip tone="neutral">Excluded</Chip>;
   return <Chip tone="warn">{inSuspense ? 'Unmatched · suspense' : 'Unmatched'}</Chip>;
 }
 
+// PaymentChip: payment status.
 export function PaymentChip({ status }: { status: string }) {
   const map: Record<string, [Tone, string]> = {
     SUCCESSFUL: ['ok', 'Successful'],
@@ -76,6 +86,7 @@ export function PaymentChip({ status }: { status: string }) {
   return <Chip tone={tone}>{label}</Chip>;
 }
 
+// ApprovalChip: approval status.
 export function ApprovalChip({ status }: { status: string }) {
   const map: Record<string, [Tone, string]> = {
     PENDING: ['warn', 'Pending'],
@@ -86,12 +97,14 @@ export function ApprovalChip({ status }: { status: string }) {
   return <Chip tone={tone}>{label}</Chip>;
 }
 
+// Delta: change since last period, green when good.
 export function Delta({ value, invert }: { value: number | null | undefined; invert?: boolean }) {
   if (value === null || value === undefined) return <span className="muted">no comparison</span>;
   const good = invert ? value < 0 : value > 0;
   return <span className={value === 0 ? 'muted' : good ? 'delta-up' : 'delta-down'}>{fmtChange(value)}</span>;
 }
 
+// Kpi: a tile with one headline number.
 export function Kpi({
   label,
   value,
@@ -118,6 +131,7 @@ export function Kpi({
   );
 }
 
+// Bar: a progress bar.
 export function Bar({
   value,
   max,
@@ -131,6 +145,7 @@ export function Bar({
   thin?: boolean;
   label?: string;
 }) {
+  // Percentage, kept between 0 and 100.
   const p = n(max) > 0 ? Math.min(100, Math.max(0, (n(value) / n(max)) * 100)) : 0;
   return (
     <div
@@ -146,6 +161,7 @@ export function Bar({
   );
 }
 
+// Skeleton: grey placeholder rows while loading.
 export function Skeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: number }) {
   return (
     <div className="card-body" aria-busy="true" aria-label="Loading">
@@ -169,6 +185,7 @@ export function Skeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: number 
   );
 }
 
+// EmptyArt: the drawing for empty lists.
 export function EmptyArt() {
   // Faceted isometric block in the studio's monochrome style.
   return (
@@ -186,6 +203,7 @@ export function EmptyArt() {
   );
 }
 
+// Empty: what an empty list shows.
 export function Empty({ title, action }: { title: string; action?: ReactNode }) {
   return (
     <div className="empty">
@@ -196,6 +214,7 @@ export function Empty({ title, action }: { title: string; action?: ReactNode }) 
   );
 }
 
+// ErrorBox: an error with a retry button.
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div className="alert bad" role="alert">
@@ -210,6 +229,7 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
   );
 }
 
+// Field: a label, a box, and a hint or error.
 export function Field({
   label,
   hint,
@@ -223,6 +243,7 @@ export function Field({
   children: (id: string) => ReactNode;
   className?: string;
 }) {
+  // Ties the label to the box.
   const id = useId();
   return (
     <div className={`field ${className ?? ''}`}>
@@ -233,6 +254,7 @@ export function Field({
   );
 }
 
+// Money: an amount, with its naira value if foreign.
 export function Money({
   v,
   currency = 'NGN',
@@ -257,6 +279,7 @@ export function Money({
   );
 }
 
+// Card: a titled panel.
 export function Card({
   title,
   sub,
@@ -290,6 +313,7 @@ export function Card({
   );
 }
 
+// Tabs: a row of tabs.
 export function Tabs<T extends string>({
   value,
   onChange,

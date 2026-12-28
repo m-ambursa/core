@@ -16,24 +16,35 @@ import { useToast } from '@/components/Toast';
 import { Card, Chip, Empty, ErrorBox, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// One supplier's page.
 export default function SupplierPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { user } = useUser();
   const toast = useToast();
+  // May they edit?
   const editable = hwEdit(user.role);
+  // The supplier.
   const { data: s, error, loading, reload } = useApi<any>(`/hardware/suppliers/${id}`);
+  // Editing?
   const [edit, setEdit] = useState(false);
+  // Price popup.
   const [quote, setQuote] = useState<{ linkId?: string; name?: string } | null>(null);
+  // Price history popup.
   const [history, setHistory] = useState<{ name: string; data: any | null; error?: string } | null>(null);
+  // Confirm switching active or inactive.
   const [toggle, setToggle] = useState(false);
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Breadcrumbs.
   const crumbs = [{ label: 'Suppliers', href: '/hardware/suppliers' }, { label: s?.code ?? 'Supplier' }];
+  // Load failed.
   if (error)
     return (
       <Page title="Supplier" crumbs={crumbs}>
         <ErrorBox message={error} onRetry={reload} />
       </Page>
     );
+  // Still loading.
   if (loading && !s)
     return (
       <Page title="Loading…" crumbs={crumbs}>
@@ -44,6 +55,7 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
     );
   if (!s) return null;
 
+  // openHistory: load every price for a product.
   const openHistory = async (link: any) => {
     setHistory({ name: link.product.name, data: null });
     try {
@@ -55,6 +67,7 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
       setHistory({ name: link.product.name, data: null, error: (e as Error).message });
     }
   };
+  // doToggle: mark active or inactive.
   const doToggle = async () => {
     setBusy(true);
     try {
@@ -74,6 +87,7 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
       title={
         <span>
           {s.name}
+          {/* Code, location and status. */}
           <div className="sub muted" style={{ fontSize: 13, fontWeight: 400 }}>
             <span className="mono">{s.code}</span>
             {s.location && <> · {s.location}</>}
@@ -81,6 +95,7 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
           </div>
         </span>
       }
+      // Buttons for editors.
       actions={
         editable && (
           <>
@@ -103,6 +118,7 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
     >
       <div className="grid g-1-2">
         <div className="stack">
+          {/* Contact details and terms. */}
           <Card title="Contact and terms">
             <dl className="kv">
               <dt>Contact</dt>
@@ -137,6 +153,7 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
               <dd>{s.categories.map((c: any) => c.name).join(', ') || '—'}</dd>
             </dl>
           </Card>
+          {/* Notes. */}
           {(s.reliabilityNotes || s.remarks) && (
             <Card title="Notes">
               {s.reliabilityNotes && (
@@ -154,6 +171,7 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
             </Card>
           )}
         </div>
+        {/* Products and their latest prices. */}
         <Card
           pad={false}
           title="Products and latest prices"
@@ -186,6 +204,7 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
                 <tbody>
                   {s.products.map((l: any) => (
                     <tr key={l.id}>
+                      {/* Product. */}
                       <td>
                         <Link className="link" href={`/hardware/products/${l.product.id}`}>
                           {l.product.name}
@@ -195,17 +214,20 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
                           {l.supplierModel && ` · ${l.supplierModel}`}
                         </div>
                       </td>
+                      {/* Availability. */}
                       <td>
                         <Chip tone={supplierAvailabilityOf(l.availability).tone}>
                           {supplierAvailabilityOf(l.availability).label}
                         </Chip>
                         {l.leadTimeDays !== null && <div className="sub">{l.leadTimeDays} day lead time</div>}
                       </td>
+                      {/* Latest price. */}
                       <td className="num nowrap">
                         {l.latestQuote ? money(l.latestQuote.price, l.latestQuote.currency) : '—'}
                       </td>
                       <td className="small nowrap">{l.latestQuote ? date(l.latestQuote.quotedOn) : '—'}</td>
                       <td className="nowrap">
+                        {/* History and new price. */}
                         <button className="btn sm ghost" onClick={() => openHistory(l)}>
                           History ({l.quoteCount})
                         </button>
@@ -226,7 +248,9 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
           )}
         </Card>
       </div>
+      {/* Edit panel. */}
       {edit && <SupplierDrawer supplier={s} onClose={() => setEdit(false)} onSaved={reload} />}
+      {/* Price popup. */}
       {quote && (
         <SupplierQuoteModal
           supplierId={id}
@@ -236,6 +260,7 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
           onDone={reload}
         />
       )}
+      {/* Confirm popup. */}
       {toggle && (
         <Confirm
           title={s.active ? `Mark ${s.name} inactive?` : `Reactivate ${s.name}?`}
@@ -250,6 +275,7 @@ export default function SupplierPage({ params }: { params: Promise<{ id: string 
           }
         />
       )}
+      {/* Price history. */}
       {history && (
         <Modal
           wide

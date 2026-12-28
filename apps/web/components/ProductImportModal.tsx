@@ -7,27 +7,39 @@ import { Chip } from './ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /** Catalogue CSV import: check first (nothing is saved), then import. Any row with an error stops the whole import. */
+// The import popup.
 export function ProductImportModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  // Messages.
   const toast = useToast();
+  // File contents.
   const [csv, setCsv] = useState<string | null>(null);
+  // File name.
   const [name, setName] = useState('');
+  // The check result.
   const [check, setCheck] = useState<any>(null);
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Error.
   const [err, setErr] = useState<string | null>(null);
+  // File dragged over.
   const [over, setOver] = useState(false);
 
+  // pick: read the file, then check it.
   const pick = async (f?: File | null) => {
     setErr(null);
     setCheck(null);
     if (!f) return;
+    // CSV only.
     if (!/\.csv$/i.test(f.name))
       return setErr('Choose a .csv file. In Excel or Sheets use File → Save as / Download → CSV.');
+    // Size limit.
     if (f.size > 2_900_000) return setErr('The file is larger than 3 MB. Split it into smaller files.');
     const text = await f.text();
     setCsv(text);
     setName(f.name);
     run(text, false);
   };
+  // run: check, or import.
   const run = async (text: string, commit: boolean) => {
     setBusy(true);
     setErr(null);
@@ -43,15 +55,20 @@ export function ProductImportModal({ onClose, onDone }: { onClose: () => void; o
     }
     setBusy(false);
   };
+  // Counts.
   const s = check?.summary;
+  // Rows with problems.
   const errors = (check?.results ?? []).filter((r: any) => r.action === 'error');
+  // Already imported.
   const committed = check?.committed;
 
+  // The popup.
   return (
     <Modal
       wide
       title="Import catalogue"
       onClose={onClose}
+      // Buttons.
       footer={
         committed ? (
           <button className="btn primary" onClick={onClose}>
@@ -78,6 +95,7 @@ export function ProductImportModal({ onClose, onDone }: { onClose: () => void; o
       }
     >
       <div className="stack" style={{ gap: 12 }}>
+        {/* Instructions and template. */}
         <p className="small muted">
           One product per row. Rows are matched on SKU: a SKU already in the catalogue updates that product; a
           new or blank SKU adds one. Missing categories and subcategories are created. We check the whole file
@@ -87,6 +105,7 @@ export function ProductImportModal({ onClose, onDone }: { onClose: () => void; o
           </a>
           .
         </p>
+        {/* File picker. */}
         {!committed && (
           <label
             className={`dropzone ${over ? 'over' : ''}`}
@@ -120,6 +139,7 @@ export function ProductImportModal({ onClose, onDone }: { onClose: () => void; o
             )}
           </label>
         )}
+        {/* Checking. */}
         {busy && !check && (
           <p className="small muted" role="status">
             Checking the file…
@@ -130,6 +150,7 @@ export function ProductImportModal({ onClose, onDone }: { onClose: () => void; o
             {err}
           </div>
         )}
+        {/* Counts found. */}
         {s && (
           <div className={`alert ${s.errors ? 'bad' : committed ? 'ok' : 'info'}`} role="status">
             <div>
@@ -152,6 +173,7 @@ export function ProductImportModal({ onClose, onDone }: { onClose: () => void; o
             </div>
           </div>
         )}
+        {/* Warnings. */}
         {check?.warnings?.length > 0 && (
           <ul className="small muted" style={{ margin: 0 }}>
             {check.warnings.map((w: string) => (
@@ -159,6 +181,7 @@ export function ProductImportModal({ onClose, onDone }: { onClose: () => void; o
             ))}
           </ul>
         )}
+        {/* Rows to fix, */}
         {errors.length > 0 && (
           <div className="table-wrap" style={{ maxHeight: 260 }}>
             <table className="t compact">
@@ -181,6 +204,7 @@ export function ProductImportModal({ onClose, onDone }: { onClose: () => void; o
             </table>
           </div>
         )}
+        {/* or what will happen to each row. */}
         {s && !errors.length && check.results?.length > 0 && (
           <div className="table-wrap" style={{ maxHeight: 260 }}>
             <table className="t compact">

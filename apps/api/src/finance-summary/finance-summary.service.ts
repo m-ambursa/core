@@ -6,9 +6,12 @@ import { CASH_ACCOUNTS, LedgerService } from '../core/ledger.service';
 import { PrismaService } from '../core/prisma.service';
 import { Range, ReportsService } from '../reports/reports.service';
 
+// Weeks to look ahead and back.
 const WEEKS = 13;
+// s: an amount as text.
 const s = (d: Dec) => r2(d).toFixed(2);
 
+// The shape build returns.
 export type FinanceSummary = Awaited<ReturnType<FinanceSummaryService['build']>>;
 
 /** One read-only picture of the business for the daily briefing. It only reads: nothing here writes to the ledger. */
@@ -20,10 +23,14 @@ export class FinanceSummaryService {
     private reports: ReportsService,
   ) {}
 
+  // result: revenue and expenses for a range.
   private async result(range: Range) {
+    // Profit and loss.
     const m = await this.reports.profitAndLoss(range);
     // FX gain/loss (4900) is left out, as on the dashboard.
+    // Revenue without exchange differences.
     const revenue = sum(m.income.filter((x) => x.code !== '4900').map((x) => x.amount));
+    // Return the figures.
     return {
       from: isoDate(range.from),
       to: isoDate(range.to),
@@ -34,31 +41,48 @@ export class FinanceSummaryService {
   }
 
   /** Average weekly payments to suppliers and staff over the last 13 weeks, or since the first entry if that is more recent. */
+  // usualWeeklySpending: average paid out each week.
   private async usualWeeklySpending(t: Date) {
+    // First ever entry.
     const first = await this.prisma.journalEntry.findFirst({
       orderBy: { date: 'asc' },
       select: { date: true },
     });
+    // Thirteen weeks back.
     const from = addDays(t, -WEEKS * 7);
+    // Days of history.
     const days = first ? (t.getTime() - Math.max(first.date.getTime(), from.getTime())) / 86_400_000 : 0;
+    // Weeks of history.
     const weeks = Math.min(WEEKS, Math.max(1, Math.ceil(days / 7)));
+    // Money paid out.
     const flow = await this.reports.cashFlow({ from, to: addDays(t, -1) });
+    // Payments to suppliers.
     const paid = flow.lines.find((l) => l.source === 'EXPENSE_PAYMENT')?.outflow ?? ZERO;
+    // The weekly average.
     return { weekly: r2(paid.dividedBy(weeks)), weeks, any: !paid.isZero() };
   }
 
+  // build: the whole picture.
   async build() {
+    // Today.
     const t = today();
+    // Start of this month.
     const monthStart = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1));
+    // Start of last month.
     const lastMonthStart = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() - 1, 1));
 
+    // Balances now.
     const balances = await this.ledger.balances(t);
+    // Bank accounts.
     const accounts = balances
       .filter((a) => CASH_ACCOUNTS.includes(a.code))
       .map((a) => ({ code: a.code, name: a.name, balance: a.balance }));
+    // Total cash.
     const cash = sum(accounts.map((a) => a.balance));
+    // Money still with the gateway.
     const clearing = sum(balances.filter((a) => ['1150', '1160'].includes(a.code)).map((a) => a.balance));
 
+    // Everything else at once.
     const [
       thisMonth,
       lastMonth,
@@ -111,8 +135,10 @@ export class FinanceSummaryService {
       }),
     ]);
 
+    // ngn: total rows in naira.
     const ngn = (rows: { amount: Dec; fxRate: Dec }[]) =>
       sum(rows.map((x) => r2(D(x.amount).times(x.fxRate))));
+    // Unpaid invoices, simplified.
     const invoices = open.map((i) => ({
       number: i.number,
       client: i.client.name,
@@ -123,24 +149,35 @@ export class FinanceSummaryService {
       daysOverdue: overdueDays(i, t),
       remindersEnabled: i.remindersEnabled,
     }));
+    // Late ones.
     const overdue = invoices.filter((i) => i.daysOverdue > 0);
+    // Not late.
     const notYetDue = invoices.filter((i) => i.daysOverdue === 0);
+    // Unmatched money coming in.
     const moneyIn = unmatched.filter((x) => x.direction === 'IN');
 
     // Forecast: only money that is already invoiced and not late counts as coming in.
+    // Approved bills to pay.
     const toPay = ngn(approved);
+    // Running cash.
     let running = cash;
+    // Week by week:
     const forecast = Array.from({ length: WEEKS }, (_, i) => {
+      // the week's dates,
       const start = addDays(t, i * 7);
       const end = addDays(start, 6);
+      // invoices falling due,
       const due = sum(
         notYetDue
           .filter((x) => x.dueDate! >= isoDate(start)! && x.dueDate! <= isoDate(end)!)
           .map((x) => x.balanceNgn),
       );
+      // plus gateway money in week one,
       const inflow = i === 0 ? due.plus(clearing) : due;
+      // less usual spending, and the bills in week one.
       const outflow = i === 0 ? usual.weekly.plus(toPay) : usual.weekly;
       running = running.plus(inflow).minus(outflow);
+      // The week's line.
       return {
         week: i + 1,
         from: isoDate(start),
@@ -150,14 +187,17 @@ export class FinanceSummaryService {
         closing: s(running),
       };
     });
+    // The lowest week.
     const lowest = forecast.reduce((a, b) => (D(b.closing).lessThan(a.closing) ? b : a));
 
+    // Each project's currency.
     const projectCurrency = new Map(
       (await this.prisma.project.findMany({ select: { id: true, currency: true } })).map((p) => [
         p.id,
         p.currency,
       ]),
     );
+    // Cautions for the reader.
     const warnings: string[] = [];
     if (sample > 0) warnings.push('Ledger contains sample data. These are not real figures.');
     if (unmatched.length)
@@ -169,6 +209,7 @@ export class FinanceSummaryService {
     if (!usual.any) warnings.push('No past payments on record, so the forecast leaves out usual spending.');
     if (D(lowest.closing).isNegative()) warnings.push(`The forecast goes below zero in week ${lowest.week}.`);
 
+    // Return the summary.
     return {
       lastUpdated: new Date().toISOString(),
       latestLedgerEntry: latest?.createdAt.toISOString() ?? null,

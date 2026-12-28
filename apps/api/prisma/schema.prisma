@@ -1,14 +1,17 @@
+// How the database client is generated.
 generator client {
   provider        = "prisma-client-js"
   previewFeatures = ["driverAdapters", "queryCompiler"]
   engineType      = "client"
 }
 
+// The PostgreSQL database, from DATABASE_URL.
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
+// What a team member is allowed to do.
 enum Role {
   FOUNDER
   PARTNER
@@ -19,11 +22,13 @@ enum Role {
   VIEWER
 }
 
+// A business or a private person.
 enum ClientKind {
   COMPANY
   INDIVIDUAL
 }
 
+// In the catalogue or put away.
 enum ProductStatus {
   ACTIVE
   ARCHIVED
@@ -37,12 +42,14 @@ enum ProductAvailability {
   DISCONTINUED
 }
 
+// Whether a supplier has confirmed they can supply.
 enum SupplierAvailability {
   CONFIRMED
   UNCONFIRMED
   UNAVAILABLE
 }
 
+// The currencies used.
 enum Currency {
   NGN
   USD
@@ -50,6 +57,7 @@ enum Currency {
   EUR
 }
 
+// Where a project stands.
 enum ProjectStatus {
   ACTIVE
   ON_HOLD
@@ -57,12 +65,14 @@ enum ProjectStatus {
   CANCELLED
 }
 
+// Scheduled, billed or paid.
 enum MilestoneStatus {
   SCHEDULED
   INVOICED
   PAID
 }
 
+// A quotation's life from draft to project.
 enum QuotationStatus {
   DRAFT
   SENT
@@ -72,12 +82,14 @@ enum QuotationStatus {
   CONVERTED
 }
 
+// One-off, a project milestone or repeating.
 enum InvoiceKind {
   ONE_OFF
   MILESTONE
   RECURRING
 }
 
+// An invoice's life from draft to paid or void.
 enum InvoiceStatus {
   DRAFT
   ISSUED
@@ -86,6 +98,7 @@ enum InvoiceStatus {
   VOID
 }
 
+// How money was paid.
 enum PaymentMethod {
   CARD
   VIRTUAL_ACCOUNT
@@ -94,6 +107,7 @@ enum PaymentMethod {
   OTHER
 }
 
+// Where a payment stands.
 enum PaymentStatus {
   PENDING
   SUCCESSFUL
@@ -102,11 +116,13 @@ enum PaymentStatus {
   PENDING_VERIFICATION
 }
 
+// Money in or out.
 enum TxnDirection {
   IN
   OUT
 }
 
+// Where a transaction record came from.
 enum TxnSource {
   BACHS
   FLUTTERWAVE
@@ -114,6 +130,7 @@ enum TxnSource {
   MANUAL
 }
 
+// Whether the transaction went through.
 enum TxnStatus {
   PENDING
   SUCCESSFUL
@@ -121,12 +138,14 @@ enum TxnStatus {
   REVERSED
 }
 
+// Whether it has been matched to a record.
 enum MatchStatus {
   UNMATCHED
   MATCHED
   EXCLUDED
 }
 
+// Groups for spending.
 enum ExpenseCategory {
   OFFICE
   SOFTWARE
@@ -141,6 +160,7 @@ enum ExpenseCategory {
   MISC
 }
 
+// An expense's life from draft to paid.
 enum ExpenseStatus {
   DRAFT
   PENDING_APPROVAL
@@ -149,6 +169,7 @@ enum ExpenseStatus {
   PAID
 }
 
+// What needs the Founder's approval.
 enum ApprovalType {
   EXPENSE
   QUOTATION_DISCOUNT
@@ -156,12 +177,14 @@ enum ApprovalType {
   PRICE_OVERRIDE
 }
 
+// The decision on a request.
 enum ApprovalStatus {
   PENDING
   APPROVED
   REJECTED
 }
 
+// The five kinds of ledger account.
 enum AccountType {
   ASSET
   LIABILITY
@@ -170,384 +193,707 @@ enum AccountType {
   EXPENSE
 }
 
+// Whether a month still accepts entries.
 enum PeriodStatus {
   OPEN
   LOCKED
 }
 
+// A team member who can sign in.
 model User {
+  // Unique id.
   id           String    @id @default(cuid())
+  // Sign-in email.
   email        String    @unique
+  // Full name.
   name         String
+  // Scrambled password, never the password itself.
   passwordHash String
+  // What they may do.
   role         Role      @default(STAFF)
+  // Switched off instead of deleted.
   active       Boolean   @default(true)
+  // Secret for two-step codes.
   totpSecret   String?
+  // Whether two-step sign-in is on.
   totpEnabled  Boolean   @default(false)
+  // Last sign-in.
   lastLoginAt  DateTime?
+  // When it was created.
   createdAt    DateTime  @default(now())
+  // When it was last changed.
   updatedAt    DateTime  @updatedAt
 }
 
+// A customer, business or individual.
 model Client {
+  // Unique id.
   id               String      @id @default(cuid())
+  // Short code such as CL-0001.
   code             String      @unique
+  // Display name.
   name             String
+  // Registered company name.
   legalName        String?
+  // Company registration number.
   rcNumber         String?
+  // Tax identification number.
   tin              String?
+  // Line of business.
   industry         String?
+  // Street address.
   address          String?
+  // City.
   city             String?
+  // Country.
   country          String      @default("Nigeria")
+  // Email address.
   email            String?
+  // Phone number.
   phone            String?
+  // Currency they are billed in.
   currency         Currency    @default(NGN)
+  // Days they have to pay.
   paymentTermsDays Int         @default(14)
+  // Whether VAT is charged.
   vatApplicable    Boolean     @default(true)
+  // Business or individual.
   kind             ClientKind  @default(COMPANY)
+  // Hidden instead of deleted.
   archived         Boolean     @default(false)
+  // When it was created.
   createdAt        DateTime    @default(now())
+  // When it was last changed.
   updatedAt        DateTime    @updatedAt
+  // People at the client.
   contacts         Contact[]
+  // Their projects.
   projects         Project[]
+  // Their quotations.
   quotations       Quotation[]
+  // Their invoices.
   invoices         Invoice[]
+  // What they have paid.
   payments         Payment[]
+  // Their hardware enquiries.
   enquiries        Enquiry[]
+  // Their hardware quotations.
   hardwareQuotes   HardwareQuote[]
+  // Their hardware orders.
   hardwareOrders   HardwareOrder[]
 }
 
+// A person at a client.
 model Contact {
+  // Unique id.
   id        String   @id @default(cuid())
+  // Which client.
   clientId  String
+  // Link to the client.
   client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  // Person's name.
   name      String
+  // Job title.
   title     String?
+  // Email address.
   email     String?
+  // Phone number.
   phone     String?
+  // Receives invoices.
   isBilling Boolean  @default(false)
+  // When it was created.
   createdAt DateTime @default(now())
 }
 
+// Work being done for a client.
 model Project {
+  // Unique id.
   id            String        @id @default(cuid())
+  // Short code such as PRJ-0001.
   code          String        @unique
+  // Which client.
   clientId      String
+  // Link to the client.
   client        Client        @relation(fields: [clientId], references: [id])
+  // Project name.
   name          String
+  // What it is about.
   description   String?
+  // Currency of the contract.
   currency      Currency      @default(NGN)
+  // Agreed price before VAT.
   contractValue Decimal       @default(0) @db.Decimal(18, 2)
+  // Planned spend.
   budget        Decimal?      @db.Decimal(18, 2)
+  // Where it stands.
   status        ProjectStatus @default(ACTIVE)
+  // Start date.
   startDate     DateTime?     @db.Date
+  // End date.
   endDate       DateTime?     @db.Date
+  // Quotation it came from.
   quotationId   String?       @unique
+  // Link to that quotation.
   quotation     Quotation?    @relation("ProjectFromQuotation", fields: [quotationId], references: [id])
+  // When it was created.
   createdAt     DateTime      @default(now())
+  // When it was last changed.
   updatedAt     DateTime      @updatedAt
+  // Payment stages.
   milestones    Milestone[]
+  // Invoices raised.
   invoices      Invoice[]
+  // Costs charged to it.
   expenses      Expense[]
+  // Further quotations for it.
   quotations    Quotation[]   @relation("QuotationProject")
 }
 
+// One payment stage of a project.
 model Milestone {
+  // Unique id.
   id        String          @id @default(cuid())
+  // Which project.
   projectId String
+  // Link to the project.
   project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  // Stage name.
   name      String
+  // Order of the stage.
   sequence  Int
+  // Share of the contract.
   percent   Decimal         @db.Decimal(5, 2)
+  // Money due for it.
   amount    Decimal         @db.Decimal(18, 2)
+  // When it is due.
   dueDate   DateTime?       @db.Date
+  // Billed or paid yet.
   status    MilestoneStatus @default(SCHEDULED)
+  // Invoices for it.
   invoices  Invoice[]
 }
 
+// A price offered to a client.
 model Quotation {
+  // Unique id.
   id               String          @id @default(cuid())
+  // Quotation number.
   number           String          @unique
+  // Which client.
   clientId         String
+  // Link to the client.
   client           Client          @relation(fields: [clientId], references: [id])
+  // Existing project, if any.
   projectId        String?
+  // Link to that project.
   project          Project?        @relation("QuotationProject", fields: [projectId], references: [id])
+  // What is being quoted.
   title            String
+  // Currency.
   currency         Currency        @default(NGN)
+  // Date issued.
   issueDate        DateTime        @db.Date
+  // Offer ends on this date.
   validUntil       DateTime        @db.Date
+  // Where it stands.
   status           QuotationStatus @default(DRAFT)
+  // Discount given.
   discountPercent  Decimal         @default(0) @db.Decimal(5, 2)
+  // VAT percentage.
   vatRate          Decimal         @default(7.5) @db.Decimal(5, 2)
+  // Before discount and VAT.
   subtotal         Decimal         @default(0) @db.Decimal(18, 2)
+  // Discount in money.
   discountAmount   Decimal         @default(0) @db.Decimal(18, 2)
+  // VAT in money.
   vatAmount        Decimal         @default(0) @db.Decimal(18, 2)
+  // What the client would pay.
   total            Decimal         @default(0) @db.Decimal(18, 2)
+  // Extra notes.
   notes            String?
+  // How payment is split.
   paymentSchedule  Json?
+  // Who made it.
   createdById      String?
+  // When it was sent.
   sentAt           DateTime?
+  // When it was accepted.
   acceptedAt       DateTime?
+  // When it was rejected.
   rejectedAt       DateTime?
+  // When it was created.
   createdAt        DateTime        @default(now())
+  // When it was last changed.
   updatedAt        DateTime        @updatedAt
+  // The items quoted.
   lines            QuotationLine[]
+  // Project created from it.
   convertedProject Project?        @relation("ProjectFromQuotation")
+  // Invoices from it.
   invoices         Invoice[]
 }
 
+// One item on a quotation.
 model QuotationLine {
+  // Unique id.
   id          String    @id @default(cuid())
+  // Which quotation.
   quotationId String
+  // Link to the quotation.
   quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  // What it is.
   description String
+  // More detail.
   details     String?
+  // How many.
   quantity    Decimal   @default(1) @db.Decimal(14, 4)
+  // Unit, such as days.
   unit        String?
+  // Price each.
   unitPrice   Decimal   @db.Decimal(18, 2)
+  // Quantity times price.
   amount      Decimal   @db.Decimal(18, 2)
+  // Position in the list.
   sort        Int       @default(0)
 }
 
+// A bill to a client.
 model Invoice {
+  // Unique id.
   id               String        @id @default(cuid())
+  // Invoice number.
   number           String        @unique
+  // Which client.
   clientId         String
+  // Link to the client.
   client           Client        @relation(fields: [clientId], references: [id])
+  // Project, if any.
   projectId        String?
+  // Link to the project.
   project          Project?      @relation(fields: [projectId], references: [id])
+  // Quotation, if any.
   quotationId      String?
+  // Link to the quotation.
   quotation        Quotation?    @relation(fields: [quotationId], references: [id])
+  // Milestone, if any.
   milestoneId      String?
+  // Link to the milestone.
   milestone        Milestone?    @relation(fields: [milestoneId], references: [id])
+  // One-off, milestone or repeating.
   kind             InvoiceKind   @default(ONE_OFF)
+  // Currency.
   currency         Currency      @default(NGN)
+  // Naira rate when issued.
   fxRate           Decimal       @default(1) @db.Decimal(14, 4)
+  // Date issued.
   issueDate        DateTime      @db.Date
+  // Pay by this date.
   dueDate          DateTime      @db.Date
+  // Where it stands.
   status           InvoiceStatus @default(DRAFT)
+  // Before discount and VAT.
   subtotal         Decimal       @default(0) @db.Decimal(18, 2)
+  // Discount in money.
   discountAmount   Decimal       @default(0) @db.Decimal(18, 2)
+  // VAT percentage.
   vatRate          Decimal       @default(7.5) @db.Decimal(5, 2)
+  // VAT in money.
   vatAmount        Decimal       @default(0) @db.Decimal(18, 2)
+  // Amount billed.
   total            Decimal       @default(0) @db.Decimal(18, 2)
+  // Paid so far.
   amountPaid       Decimal       @default(0) @db.Decimal(18, 2)
+  // Extra notes.
   notes            String?
+  // Part payment allowed.
   allowPartial     Boolean       @default(false)
+  // Smallest part payment.
   minPartAmount    Decimal?      @db.Decimal(18, 2)
+  // Send overdue reminders.
   remindersEnabled Boolean       @default(true)
+  // Repeat settings.
   recurrence       Json?
+  // Who issued it.
   issuedById       String?
+  // When it was issued.
   issuedAt         DateTime?
+  // When it was cancelled.
   voidedAt         DateTime?
+  // Why it was cancelled.
   voidReason       String?
+  // Its ledger entry.
   journalEntryId   String?
   /// Set on hardware sales invoices: one per order.
   hardwareOrderId  String?       @unique
+  // Link to the order.
   hardwareOrder    HardwareOrder? @relation(fields: [hardwareOrderId], references: [id])
   /// Part of the balance cancelled by credit notes.
   creditedAmount   Decimal       @default(0) @db.Decimal(18, 2)
+  // When it was created.
   createdAt        DateTime      @default(now())
+  // When it was last changed.
   updatedAt        DateTime      @updatedAt
+  // Credit notes against it.
   creditNotes      CreditNote[]
+  // The items billed.
   lines            InvoiceLine[]
+  // Payment links.
   links            PaymentLink[]
+  // Payments received.
   payments         Payment[]
 
   @@index([clientId, status])
   @@index([status])
 }
 
+// One item on an invoice.
 model InvoiceLine {
+  // Unique id.
   id                String  @id @default(cuid())
+  // Which invoice.
   invoiceId         String
+  // Link to the invoice.
   invoice           Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  // What it is.
   description       String
+  // More detail.
   details           String?
+  // How many.
   quantity          Decimal @default(1) @db.Decimal(14, 4)
+  // Unit, such as days.
   unit              String?
+  // Price each.
   unitPrice         Decimal @db.Decimal(18, 2)
+  // Quantity times price.
   amount            Decimal @db.Decimal(18, 2)
+  // Ledger account the income goes to.
   incomeAccountCode String  @default("4010")
+  // Position in the list.
   sort              Int     @default(0)
 }
 
+// A public link a client can pay through.
 model PaymentLink {
+  // Unique id.
   id           String          @id @default(cuid())
+  // Secret part of the address.
   token        String          @unique
+  // Invoice being paid.
   invoiceId    String?
+  // Link to the invoice.
   invoice      Invoice?        @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  // Or the order being paid.
   hardwareOrderId String?
+  // Link to the order.
   hardwareOrder   HardwareOrder? @relation(fields: [hardwareOrderId], references: [id])
+  // Fixed amount, if set.
   amount       Decimal?        @db.Decimal(18, 2)
+  // Part payment allowed.
   allowPartial Boolean         @default(false)
+  // Ways to pay offered.
   methods      PaymentMethod[]
+  // Stops working after this.
   expiresAt    DateTime
+  // Can be switched off.
   active       Boolean         @default(true)
+  // Who made it.
   createdById  String?
+  // When it was created.
   createdAt    DateTime        @default(now())
 }
 
+// Money received from a client.
 model Payment {
+  // Unique id.
   id             String        @id @default(cuid())
+  // Receipt number.
   receiptNumber  String?       @unique
+  // Invoice paid.
   invoiceId      String?
+  // Link to the invoice.
   invoice        Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  // Or the order paid.
   hardwareOrderId String?
+  // Link to the order.
   hardwareOrder   HardwareOrder? @relation(fields: [hardwareOrderId], references: [id])
+  // Which client.
   clientId       String
+  // Link to the client.
   client         Client        @relation(fields: [clientId], references: [id])
+  // Amount paid.
   amount         Decimal       @db.Decimal(18, 2)
+  // Currency.
   currency       Currency      @default(NGN)
+  // Naira rate at the time.
   fxRate         Decimal       @default(1) @db.Decimal(14, 4)
+  // How it was paid.
   method         PaymentMethod
+  // Payment company used.
   provider       String?
+  // Their reference, used once only.
   providerRef    String?       @unique
+  // Their charge.
   fee            Decimal       @default(0) @db.Decimal(18, 2)
+  // Where it stands.
   status         PaymentStatus @default(PENDING)
+  // When paid.
   paidAt         DateTime?
+  // When confirmed.
   verifiedAt     DateTime?
+  // Its ledger entry.
   journalEntryId String?
+  // Matching transaction.
   transactionId  String?
+  // Extra details.
   metadata       Json?
+  // When it was created.
   createdAt      DateTime      @default(now())
+  // When it was last changed.
   updatedAt      DateTime      @updatedAt
 
   @@index([invoiceId])
   @@index([hardwareOrderId])
 }
 
+// A company bank account.
 model BankAccount {
+  // Unique id.
   id                 String        @id @default(cuid())
+  // Name shown.
   name               String
+  // Bank.
   bankName           String
+  // Only the last four digits.
   accountNumberLast4 String
+  // Currency.
   currency           Currency      @default(NGN)
+  // Ledger account for it.
   ledgerAccountCode  String        @unique
+  // Still in use.
   active             Boolean       @default(true)
+  // Its statement lines.
   transactions       Transaction[]
 }
 
+// A movement of money, from a bank or payment company.
 model Transaction {
+  // Unique id.
   id               String       @id @default(cuid())
+  // Our reference.
   ref              String       @unique
+  // In or out.
   direction        TxnDirection
+  // Where the record came from.
   source           TxnSource
+  // Whether it went through.
   status           TxnStatus    @default(SUCCESSFUL)
+  // Amount.
   amount           Decimal      @db.Decimal(18, 2)
+  // Currency.
   currency         Currency     @default(NGN)
+  // Naira rate.
   fxRate           Decimal      @default(1) @db.Decimal(14, 4)
+  // Charge taken.
   fee              Decimal      @default(0) @db.Decimal(18, 2)
+  // The other side.
   counterparty     String?
+  // Bank description.
   narration        String?
+  // Payment company's reference.
   providerRef      String?      @unique
+  // Bank's reference.
   bankRef          String?
+  // Card, transfer and so on.
   channel          String?
+  // When it happened.
   occurredAt       DateTime
+  // Whether paid out to the bank.
   settlementStatus String?
+  // When paid out.
   settledAt        DateTime?
+  // Matched to a record or not.
   matchStatus      MatchStatus  @default(UNMATCHED)
+  // Which bank account.
   bankAccountId    String?
+  // Link to the account.
   bankAccount      BankAccount? @relation(fields: [bankAccountId], references: [id])
+  // Expense it paid.
   expenseId        String?
+  // Its ledger entry.
   journalEntryId   String?
+  // Original data received.
   raw              Json?
+  // When it was created.
   createdAt        DateTime     @default(now())
+  // When it was last changed.
   updatedAt        DateTime     @updatedAt
 
   @@index([matchStatus, occurredAt])
   @@index([occurredAt])
 }
 
+// Money the company spends.
 model Expense {
+  // Unique id.
   id               String          @id @default(cuid())
+  // Expense number.
   number           String          @unique
+  // Who is paid.
   payee            String
+  // What for.
   description      String
+  // Type of spending.
   category         ExpenseCategory
+  // Amount.
   amount           Decimal         @db.Decimal(18, 2)
+  // Currency.
   currency         Currency        @default(NGN)
+  // Naira rate.
   fxRate           Decimal         @default(1) @db.Decimal(14, 4)
+  // Date of the expense.
   expenseDate      DateTime        @db.Date
+  // Project it belongs to.
   projectId        String?
+  // Link to the project.
   project          Project?        @relation(fields: [projectId], references: [id])
+  // Where it stands.
   status           ExpenseStatus   @default(DRAFT)
+  // Account it was paid from.
   paidFrom         String?
+  // Where the receipt is stored.
   receiptPath      String?
+  // Receipt file name.
   receiptName      String?
+  // Who submitted it.
   submittedById    String?
+  // Who approved it.
   approvedById     String?
+  // When approved.
   approvedAt       DateTime?
+  // Why it was refused.
   rejectedReason   String?
+  // When paid.
   paidAt           DateTime?
+  // Ledger entry on approval.
   accrualJournalId String?
+  // Ledger entry on payment.
   paymentJournalId String?
+  // When it was created.
   createdAt        DateTime        @default(now())
+  // When it was last changed.
   updatedAt        DateTime        @updatedAt
 }
 
+// Something waiting for a decision.
 model ApprovalRequest {
+  // Unique id.
   id            String         @id @default(cuid())
+  // What kind of request.
   type          ApprovalType
+  // The record it is about.
   refId         String
+  // Short description.
   title         String
+  // Money involved.
   amount        Decimal        @db.Decimal(18, 2)
+  // Currency.
   currency      Currency       @default(NGN)
+  // Who asked.
   requestedById String?
+  // The decision.
   status        ApprovalStatus @default(PENDING)
+  // Who decided.
   decidedById   String?
+  // When decided.
   decidedAt     DateTime?
+  // Note with the decision.
   comment       String?
+  // When it was created.
   createdAt     DateTime       @default(now())
 
   @@index([status])
 }
 
+// A ledger account.
 model Account {
+  // Unique id.
   id          String        @id @default(cuid())
+  // Account number.
   code        String        @unique
+  // Account name.
   name        String
+  // Kind of account.
   type        AccountType
+  // What it is for.
   description String?
+  // Totals many records, such as debtors.
   isControl   Boolean       @default(false)
+  // Built in, cannot be removed.
   system      Boolean       @default(false)
+  // Still in use.
   active      Boolean       @default(true)
+  // Entries posted to it.
   lines       JournalLine[]
 }
 
+// One balanced bookkeeping entry.
 model JournalEntry {
+  // Unique id.
   id           String        @id @default(cuid())
+  // Entry number.
   number       String        @unique
+  // Accounting date.
   date         DateTime      @db.Date
+  // What happened.
   memo         String
+  // What created it.
   source       String
+  // That record's id.
   sourceId     String?
+  // Entry it reverses.
   reversalOfId String?       @unique
+  // Link to that entry.
   reversalOf   JournalEntry? @relation("Reversal", fields: [reversalOfId], references: [id])
+  // Entry that reversed this one.
   reversedBy   JournalEntry? @relation("Reversal")
+  // Who posted it.
   postedById   String?
+  // When it was created.
   createdAt    DateTime      @default(now())
+  // Its debits and credits.
   lines        JournalLine[]
 
   @@index([date])
   @@index([source, sourceId])
 }
 
+// One debit or credit.
 model JournalLine {
+  // Unique id.
   id          String       @id @default(cuid())
+  // Which entry.
   entryId     String
+  // Link to the entry.
   entry       JournalEntry @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  // Which account.
   accountId   String
+  // Link to the account.
   account     Account      @relation(fields: [accountId], references: [id])
+  // Debit in naira.
   debit       Decimal      @default(0) @db.Decimal(18, 2)
+  // Credit in naira.
   credit      Decimal      @default(0) @db.Decimal(18, 2)
+  // Original currency.
   currency    Currency     @default(NGN)
+  // Rate used.
   fxRate      Decimal      @default(1) @db.Decimal(14, 4)
+  // Amount in the original currency.
   amountFx    Decimal      @default(0) @db.Decimal(18, 2)
+  // Client concerned.
   clientId    String?
+  // Project concerned.
   projectId   String?
+  // Line note.
   description String?
 
   @@index([accountId])
@@ -555,62 +901,102 @@ model JournalLine {
   @@index([entryId])
 }
 
+// An accounting month.
 model Period {
+  // Unique id.
   id         String       @id @default(cuid())
+  // Year.
   year       Int
+  // Month.
   month      Int
+  // Open or locked.
   status     PeriodStatus @default(OPEN)
+  // When locked.
   lockedAt   DateTime?
+  // Who locked it.
   lockedById String?
 
   @@unique([year, month])
 }
 
+// The last number used for each numbering series.
 model Counter {
+  // Series name.
   key   String @id
+  // Last number.
   value Int    @default(0)
 }
 
+// An exchange rate to naira for a day.
 model FxRate {
+  // Unique id.
   id       String   @id @default(cuid())
+  // Currency.
   currency Currency
+  // Naira per unit.
   rate     Decimal  @db.Decimal(14, 4)
+  // The day.
   date     DateTime @db.Date
+  // Where the rate came from.
   source   String   @default("manual")
 
   @@unique([currency, date])
 }
 
+// A company setting.
 model Setting {
+  // Setting name.
   key       String   @id
+  // Its value.
   value     Json
+  // When it was last changed.
   updatedAt DateTime @updatedAt
 }
 
+// A record of who did what.
 model AuditLog {
+  // Unique id.
   id        String   @id @default(cuid())
+  // Who.
   userId    String?
+  // What action.
   action    String
+  // Kind of record.
   entity    String
+  // Which record.
   entityId  String?
+  // Plain description.
   summary   String
+  // Extra details.
   data      Json?
+  // Network address.
   ip        String?
+  // When it was created.
   createdAt DateTime @default(now())
 
   @@index([entity, entityId])
   @@index([createdAt])
 }
 
+// A notice received from another service.
 model WebhookEvent {
+  // Unique id.
   id             String    @id @default(cuid())
+  // Which service.
   provider       String
+  // Stops the same notice being handled twice.
   dedupeKey      String
+  // Type of notice.
   event          String
+  // Whether the signature checked out.
   signatureValid Boolean
+  // What was sent.
   payload        Json
+  // When handled.
   processedAt    DateTime?
+  // What went wrong.
   error          String?
+  // When it was created.
   createdAt      DateTime  @default(now())
 
   @@unique([provider, dedupeKey])
@@ -618,64 +1004,113 @@ model WebhookEvent {
 
 // ---------- NexCove Hardware: catalogue and suppliers (no inventory) ----------
 
+// A group of hardware products.
 model ProductCategory {
+  // Unique id.
   id            String             @id @default(cuid())
+  // Parent category.
   parentId      String?
+  // Link to the parent.
   parent        ProductCategory?   @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  // Categories inside it.
   children      ProductCategory[]  @relation("CategoryTree")
+  // Name.
   name          String
+  // Name used in web addresses.
   slug          String             @unique
+  // Description.
   description   String?
+  // Position in the list.
   sort          Int                @default(0)
+  // Shown on the public catalogue.
   publicVisible Boolean            @default(true)
+  // When it was created.
   createdAt     DateTime           @default(now())
+  // When it was last changed.
   updatedAt     DateTime           @updatedAt
+  // Products in it.
   products      Product[]
+  // Suppliers who sell this kind.
   suppliers     SupplierCategory[]
 
   @@unique([parentId, name])
   @@index([parentId])
 }
 
+// A hardware item we can source.
 model Product {
+  // Unique id.
   id                   String                @id @default(cuid())
+  // Our product code.
   sku                  String                @unique
+  // Name used in web addresses.
   slug                 String                @unique
+  // Product name.
   name                 String
+  // Brand.
   brand                String?
+  // Model.
   model                String?
+  // Which category.
   categoryId           String
+  // Link to the category.
   category             ProductCategory       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  // Description.
   description          String?
+  // Technical details.
   specs                Json?
+  // Active or archived.
   status               ProductStatus         @default(ACTIVE)
+  // What we can promise.
   availability         ProductAvailability   @default(SUPPLIER_CONFIRMATION_REQUIRED)
+  // Shown on the public catalogue.
   publicVisible        Boolean               @default(false)
+  // Price shown publicly.
   showPublicPrice      Boolean               @default(false)
+  // Currency.
   currency             Currency              @default(NGN)
+  // Price before VAT.
   sellingPrice         Decimal?              @db.Decimal(18, 2)
+  // What we last paid.
   lastProcurementPrice Decimal?              @db.Decimal(18, 2)
+  // When we last bought it.
   lastProcuredAt       DateTime?
+  // Staff-only notes.
   internalNotes        String?
+  // Who added it.
   createdById          String?
+  // When it was created.
   createdAt            DateTime              @default(now())
+  // When it was last changed.
   updatedAt            DateTime              @updatedAt
+  // Pictures.
   images               ProductImage[]
+  // Past price changes.
   priceHistory         ProductPriceHistory[]
+  // Who sells it.
   suppliers            SupplierProduct[]
 
   @@index([categoryId])
   @@index([status, availability])
 }
 
+// A picture of a product.
 model ProductImage {
+  // Unique id.
   id          String   @id @default(cuid())
+  // Which product.
   productId   String
+  // Link to the product.
   product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // Where the file is stored.
   path        String
+  // File type.
   contentType String
+  // Description for screen readers.
   alt         String?
+  // Position.
   sort        Int      @default(0)
+  // When it was created.
   createdAt   DateTime @default(now())
 
   @@index([productId])
@@ -683,64 +1118,113 @@ model ProductImage {
 
 /// Append-only record of selling-price changes.
 model ProductPriceHistory {
+  // Unique id.
   id          String   @id @default(cuid())
+  // Which product.
   productId   String
+  // Link to the product.
   product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // Price before.
   oldPrice    Decimal? @db.Decimal(18, 2)
+  // Price after.
   newPrice    Decimal? @db.Decimal(18, 2)
+  // Currency.
   currency    Currency @default(NGN)
+  // Why it changed.
   reason      String?
+  // Who changed it.
   changedById String?
+  // When it was created.
   createdAt   DateTime @default(now())
 
   @@index([productId, createdAt])
 }
 
+// A business we buy from.
 model Supplier {
+  // Unique id.
   id                   String             @id @default(cuid())
+  // Short code.
   code                 String             @unique
+  // Name.
   name                 String
+  // Who to speak to.
   contactPerson        String?
+  // Phone.
   phone                String?
+  // Email.
   email                String?
+  // Where they are.
   location             String?
+  // Website.
   website              String?
+  // How they want to be paid.
   paymentTerms         String?
+  // How they deliver.
   deliveryArrangements String?
+  // How dependable they are.
   reliabilityNotes     String?
+  // Other notes.
   remarks              String?
+  // Still used.
   active               Boolean            @default(true)
+  // When it was created.
   createdAt            DateTime           @default(now())
+  // When it was last changed.
   updatedAt            DateTime           @updatedAt
+  // Kinds of product they sell.
   categories           SupplierCategory[]
+  // Their products.
   products             SupplierProduct[]
 }
 
+// Links suppliers to categories.
 model SupplierCategory {
+  // Which supplier.
   supplierId String
+  // Link to the supplier.
   supplier   Supplier        @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  // Which category.
   categoryId String
+  // Link to the category.
   category   ProductCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@id([supplierId, categoryId])
 }
 
+// A product as one supplier sells it.
 model SupplierProduct {
+  // Unique id.
   id                    String               @id @default(cuid())
+  // Which supplier.
   supplierId            String
+  // Link to the supplier.
   supplier              Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  // Which product.
   productId             String
+  // Link to the product.
   product               Product              @relation(fields: [productId], references: [id], onDelete: Restrict)
+  // Their model name.
   supplierModel         String?
+  // Their product code.
   supplierSku           String?
+  // Smallest order.
   minOrderQty           Int?
+  // Days to supply.
   leadTimeDays          Int?
+  // Confirmed or not.
   availability          SupplierAvailability @default(UNCONFIRMED)
+  // When last checked.
   availabilityCheckedAt DateTime?
+  // Still offered.
   active                Boolean              @default(true)
+  // Notes.
   notes                 String?
+  // When it was created.
   createdAt             DateTime             @default(now())
+  // When it was last changed.
   updatedAt             DateTime             @updatedAt
+  // Their price history.
   quotes                SupplierQuote[]
 
   @@unique([supplierId, productId])
@@ -749,19 +1233,33 @@ model SupplierProduct {
 
 /// Append-only: a new price is a new row. Rows are never updated or deleted.
 model SupplierQuote {
+  // Unique id.
   id                    String          @id @default(cuid())
+  // Which supplier product.
   supplierProductId     String
+  // Link to it.
   supplierProduct       SupplierProduct @relation(fields: [supplierProductId], references: [id], onDelete: Restrict)
+  // Price each.
   price                 Decimal         @db.Decimal(18, 2)
+  // Currency.
   currency              Currency        @default(NGN)
+  // Date quoted.
   quotedOn              DateTime        @db.Date
+  // Price holds until.
   validUntil            DateTime?       @db.Date
+  // Their quote reference.
   reference             String?
+  // Stock confirmed with the price.
   availabilityConfirmed Boolean         @default(false)
+  // Smallest order.
   minOrderQty           Int?
+  // Days to supply.
   leadTimeDays          Int?
+  // Notes.
   notes                 String?
+  // Who entered it.
   enteredById           String?
+  // When it was created.
   createdAt             DateTime        @default(now())
 
   @@index([supplierProductId, quotedOn])
@@ -769,6 +1267,7 @@ model SupplierQuote {
 
 // ---------- NexCove Hardware: sales, fulfilment and public API (NGN only) ----------
 
+// Where a customer enquiry stands.
 enum EnquiryStatus {
   NEW
   CONTACTED
@@ -776,6 +1275,7 @@ enum EnquiryStatus {
   CLOSED
 }
 
+// A hardware quotation's life.
 enum HardwareQuoteStatus {
   DRAFT
   SENT
@@ -784,6 +1284,7 @@ enum HardwareQuoteStatus {
   CONVERTED
 }
 
+// How far a hardware order has got.
 enum OrderStage {
   CONFIRMED
   PROCUREMENT
@@ -791,6 +1292,7 @@ enum OrderStage {
   CANCELLED
 }
 
+// Where a refund stands.
 enum RefundStatus {
   PENDING_APPROVAL
   APPROVED
@@ -798,206 +1300,366 @@ enum RefundStatus {
   PAID
 }
 
+// A customer asking about hardware.
 model Enquiry {
+  // Unique id.
   id         String          @id @default(cuid())
+  // Enquiry number.
   number     String          @unique
+  // Client, if known.
   clientId   String?
+  // Link to the client.
   client     Client?         @relation(fields: [clientId], references: [id])
+  // Who asked.
   name       String
+  // Their company.
   company    String?
+  // Email.
   email      String?
+  // Phone.
   phone      String?
+  // What they asked.
   message    String
+  // Products they listed.
   items      Json?
+  // Staff or website.
   source     String          @default("staff")
+  // Where it stands.
   status     EnquiryStatus   @default(NEW)
+  // Who is handling it.
   assigneeId String?
+  // When it was created.
   createdAt  DateTime        @default(now())
+  // When it was last changed.
   updatedAt  DateTime        @updatedAt
+  // Quotations made from it.
   quotes     HardwareQuote[]
 
   @@index([status, createdAt])
 }
 
+// A hardware price offered to a client.
 model HardwareQuote {
+  // Unique id.
   id                 String              @id @default(cuid())
+  // Quotation number.
   number             String              @unique
+  // Which client.
   clientId           String
+  // Link to the client.
   client             Client              @relation(fields: [clientId], references: [id])
+  // Enquiry it answers.
   enquiryId          String?
+  // Link to the enquiry.
   enquiry            Enquiry?            @relation(fields: [enquiryId], references: [id])
+  // Where it stands.
   status             HardwareQuoteStatus @default(DRAFT)
+  // Date issued.
   issueDate          DateTime            @db.Date
+  // Offer ends on this date.
   validUntil         DateTime            @db.Date
+  // Discount in money.
   discountAmount     Decimal             @default(0) @db.Decimal(18, 2)
+  // Delivery fee.
   deliveryCharge     Decimal             @default(0) @db.Decimal(18, 2)
+  // VAT percentage.
   vatRate            Decimal             @db.Decimal(5, 2)
+  // Items total.
   subtotal           Decimal             @db.Decimal(18, 2)
+  // VAT in money.
   vatAmount          Decimal             @db.Decimal(18, 2)
+  // What the client would pay.
   total              Decimal             @db.Decimal(18, 2)
+  // Notes.
   notes              String?
+  // Low price approved by the Founder.
   overrideApprovedAt DateTime?
+  // Who made it.
   createdById        String?
+  // When sent.
   sentAt             DateTime?
+  // When accepted.
   acceptedAt         DateTime?
+  // When it was created.
   createdAt          DateTime            @default(now())
+  // When it was last changed.
   updatedAt          DateTime            @updatedAt
+  // The items.
   lines              HardwareQuoteLine[]
+  // Order made from it.
   order              HardwareOrder?
 
   @@index([status])
 }
 
+// One item on a hardware quotation.
 model HardwareQuoteLine {
+  // Unique id.
   id              String        @id @default(cuid())
+  // Which quotation.
   quoteId         String
+  // Link to the quotation.
   quote           HardwareQuote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  // Catalogue product, if any.
   productId       String?
+  // What it is.
   description     String
+  // How many.
   quantity        Int
+  // Selling price each.
   unitPrice       Decimal       @db.Decimal(18, 2)
+  // Quantity times price.
   amount          Decimal       @db.Decimal(18, 2)
+  // Intended supplier.
   supplierId      String?
+  // Supplier price used.
   supplierQuoteId String?
   /// Per unit, saved when the line is written and never recomputed from later prices.
   supplierPrice   Decimal?      @db.Decimal(18, 2)
+  // Transport cost each.
   transport       Decimal       @default(0) @db.Decimal(18, 2)
+  // Handling cost each.
   handling        Decimal       @default(0) @db.Decimal(18, 2)
+  // Other cost each.
   otherCost       Decimal       @default(0) @db.Decimal(18, 2)
+  // Full cost each.
   landedCost      Decimal?      @db.Decimal(18, 2)
+  // Position.
   sort            Int           @default(0)
 }
 
+// A confirmed hardware sale.
 model HardwareOrder {
+  // Unique id.
   id               String              @id @default(cuid())
+  // Order number.
   number           String              @unique
+  // Which client.
   clientId         String
+  // Link to the client.
   client           Client              @relation(fields: [clientId], references: [id])
+  // Quotation it came from.
   quoteId          String?             @unique
+  // Link to the quotation.
   quote            HardwareQuote?      @relation(fields: [quoteId], references: [id])
+  // How far along.
   stage            OrderStage          @default(CONFIRMED)
+  // Discount in money.
   discountAmount   Decimal             @default(0) @db.Decimal(18, 2)
+  // Delivery fee.
   deliveryCharge   Decimal             @default(0) @db.Decimal(18, 2)
+  // VAT percentage.
   vatRate          Decimal             @db.Decimal(5, 2)
+  // Items total.
   subtotal         Decimal             @db.Decimal(18, 2)
+  // VAT in money.
   vatAmount        Decimal             @db.Decimal(18, 2)
+  // Amount to pay.
   total            Decimal             @db.Decimal(18, 2)
+  // Notes.
   notes            String?
+  // Who is handling it.
   assigneeId       String?
+  // Expected delivery.
   expectedDate     DateTime?           @db.Date
+  // When completed.
   completedAt      DateTime?
+  // When cancelled.
   cancelledAt      DateTime?
+  // Why cancelled.
   cancelReason     String?
+  // Proforma invoice number.
   proformaNumber   String?             @unique
+  // When the proforma was issued.
   proformaIssuedAt DateTime?
+  // Who made it.
   createdById      String?
+  // When it was created.
   createdAt        DateTime            @default(now())
+  // When it was last changed.
   updatedAt        DateTime            @updatedAt
+  // The items.
   lines            HardwareOrderLine[]
+  // Purchases for it.
   procurements     ProcurementRecord[]
+  // Deliveries.
   deliveries       Delivery[]
+  // Its sales invoice.
   invoice          Invoice?
+  // Money received.
   payments         Payment[]
+  // Payment links.
   links            PaymentLink[]
+  // Money returned.
   refunds          Refund[]
 
   @@index([stage])
   @@index([clientId])
 }
 
+// One item on an order.
 model HardwareOrderLine {
+  // Unique id.
   id           String              @id @default(cuid())
+  // Which order.
   orderId      String
+  // Link to the order.
   order        HardwareOrder       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  // Catalogue product, if any.
   productId    String?
+  // What it is.
   description  String
+  // How many.
   quantity     Int
+  // Selling price each.
   unitPrice    Decimal             @db.Decimal(18, 2)
+  // Quantity times price.
   amount       Decimal             @db.Decimal(18, 2)
+  // Intended supplier.
   supplierId   String?
   /// Expected landed cost per unit, fixed when the order is confirmed.
   expectedCost Decimal?            @db.Decimal(18, 2)
+  // Position.
   sort         Int                 @default(0)
+  // Purchases for this item.
   procurements ProcurementRecord[]
 }
 
+// A purchase from a supplier for an order.
 model ProcurementRecord {
+  // Unique id.
   id               String            @id @default(cuid())
+  // Which order.
   orderId          String
+  // Link to the order.
   order            HardwareOrder     @relation(fields: [orderId], references: [id])
+  // Which item.
   lineId           String
+  // Link to the item.
   line             HardwareOrderLine @relation(fields: [lineId], references: [id])
+  // Bought from.
   supplierId       String
+  // How many.
   quantity         Int
+  // Cost each.
   unitCost         Decimal           @db.Decimal(18, 2)
+  // Transport cost.
   transport        Decimal           @default(0) @db.Decimal(18, 2)
+  // Other cost.
   otherCost        Decimal           @default(0) @db.Decimal(18, 2)
+  // Total cost.
   total            Decimal           @db.Decimal(18, 2)
+  // Their invoice number.
   supplierInvoice  String?
+  // Date bought.
   purchasedOn      DateTime          @db.Date
   /// Null while the supplier is still owed (held in accounts payable).
   paidFrom         String?
+  // Date paid.
   paidOn           DateTime?         @db.Date
+  // Ledger entry for the purchase.
   journalEntryId   String?
+  // Ledger entry for paying.
   paymentJournalId String?
+  // Set if undone.
   reversedAt       DateTime?
+  // Who recorded it.
   createdById      String?
+  // When it was created.
   createdAt        DateTime          @default(now())
 
   @@index([orderId])
 }
 
+// Goods handed to the customer.
 model Delivery {
+  // Unique id.
   id             String        @id @default(cuid())
+  // Which order.
   orderId        String
+  // Link to the order.
   order          HardwareOrder @relation(fields: [orderId], references: [id])
+  // Date delivered.
   deliveredOn    DateTime      @db.Date
+  // How it was sent.
   method         String
+  // What delivery cost us.
   cost           Decimal       @default(0) @db.Decimal(18, 2)
+  // Who received it.
   deliveredTo    String
+  // Proof of delivery.
   proofNote      String?
   /// The final delivery completes the order and raises the sales invoice.
   isFinal        Boolean       @default(false)
+  // Ledger entry.
   journalEntryId String?
+  // Who recorded it.
   createdById    String?
+  // When it was created.
   createdAt      DateTime      @default(now())
 
   @@index([orderId])
 }
 
+// Reduces what an invoice charges.
 model CreditNote {
+  // Unique id.
   id             String   @id @default(cuid())
+  // Credit note number.
   number         String   @unique
+  // Which invoice.
   invoiceId      String
+  // Link to the invoice.
   invoice        Invoice  @relation(fields: [invoiceId], references: [id])
+  // Why.
   reason         String
+  // Before VAT.
   netAmount      Decimal  @db.Decimal(18, 2)
+  // VAT part.
   vatAmount      Decimal  @db.Decimal(18, 2)
+  // Full amount.
   total          Decimal  @db.Decimal(18, 2)
   /// How much of the total cancelled money still owed. The rest is owed back to the customer.
   appliedAmount  Decimal  @db.Decimal(18, 2)
+  // Ledger entry.
   journalEntryId String?
+  // Who made it.
   createdById    String?
+  // When it was created.
   createdAt      DateTime @default(now())
 
   @@index([invoiceId])
 }
 
+// Money returned to a customer.
 model Refund {
+  // Unique id.
   id             String        @id @default(cuid())
+  // Refund number.
   number         String        @unique
+  // Which order.
   orderId        String
+  // Link to the order.
   order          HardwareOrder @relation(fields: [orderId], references: [id])
+  // Amount.
   amount         Decimal       @db.Decimal(18, 2)
+  // Why.
   reason         String
+  // Where it stands.
   status         RefundStatus  @default(PENDING_APPROVAL)
   /// True when returned from a deposit (no invoice yet), false when returned against a credit note.
   fromDeposit    Boolean       @default(false)
+  // Account it was paid from.
   paidFrom       String?
+  // Payment reference.
   reference      String?
+  // When paid.
   paidAt         DateTime?
+  // Ledger entry.
   journalEntryId String?
+  // Who recorded it.
   createdById    String?
+  // When it was created.
   createdAt      DateTime      @default(now())
 
   @@index([orderId])
@@ -1005,12 +1667,20 @@ model Refund {
 
 /// A website allowed to use the public catalogue API. Only a hash of its key is kept.
 model ApiClient {
+  // Unique id.
   id             String    @id @default(cuid())
+  // Website name.
   name           String
+  // Start of the key, to recognise it.
   keyPrefix      String
+  // Scrambled key.
   keyHash        String    @unique
+  // Web addresses allowed to call.
   allowedOrigins String[]
+  // Can be switched off.
   active         Boolean   @default(true)
+  // Last time used.
   lastUsedAt     DateTime?
+  // When it was created.
   createdAt      DateTime  @default(now())
 }

@@ -62,16 +62,20 @@ import {
   HardwareSuppliersController,
 } from './hardware/hardware.controller';
 
+// A check that the API is up.
 @Controller()
 class HealthController {
   @Public()
   @Get('health')
+  // GET health.
   health() {
     return { ok: true, service: 'nexcove-ledger-api', time: new Date().toISOString() };
   }
 }
 
+// Everything the API is made of.
 @Module({
+  // Shared services, sign-in tokens and rate limiting.
   imports: [
     CoreModule,
     JwtModule.register({
@@ -81,6 +85,7 @@ class HealthController {
     }),
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }]),
   ],
+  // The routes.
   controllers: [
     HealthController,
     AuthController,
@@ -111,6 +116,7 @@ class HealthController {
     HardwareSalesController,
     PublicCatalogueController,
   ],
+  // Services, plus checks that run on every request: rate limit, sign-in, role.
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },

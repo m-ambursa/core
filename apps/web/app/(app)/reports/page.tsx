@@ -12,7 +12,9 @@ import { RevenueExpenseChart } from '@/components/RevenueExpenseChart';
 import { Card, Empty, ErrorBox, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// What inputs a report needs.
 type Kind = 'range' | 'asOf' | 'none' | 'months';
+// The list of reports.
 const REPORTS: { id: string; path: string; title: string; desc: string; kind: Kind }[] = [
   {
     id: 'profit-and-loss',
@@ -71,6 +73,7 @@ const REPORTS: { id: string; path: string; title: string; desc: string; kind: Ki
     kind: 'months',
   },
 ];
+// Reports in the monthly pack.
 const PACK = ['profit-and-loss', 'balance-sheet', 'cash-flow', 'ar-aging'];
 
 /** A report with hidden amounts is no use on paper, so it asks for them first. */
@@ -84,15 +87,19 @@ function PrintButton({ icon }: { icon?: boolean }) {
   );
 }
 
+// isAmt: is this a money value?
 const isAmt = (v: unknown) => typeof v === 'string' && /^-?\d+\.\d{2}$/.test(v);
+// Cell: one table cell, formatted by type.
 function Cell({ v }: { v: unknown }) {
   if (isAmt(v)) return <td className="num">{money(v as string)}</td>;
   if (typeof v === 'number') return <td className="num">{v.toLocaleString('en-GB')}</td>;
   return <td>{String(v ?? '')}</td>;
 }
 
+// GenericTable: show any report that is columns and rows.
 function GenericTable({ table }: { table: { columns: string[]; rows: unknown[][] } }) {
   if (!table.rows.length) return <Empty title="Nothing to report for this period." />;
+  // Column holding the currency, if any.
   const ccyCol = table.columns.findIndex((c) => c === 'Currency');
   return (
     <div className="table-wrap">
@@ -136,6 +143,7 @@ function GenericTable({ table }: { table: { columns: string[]; rows: unknown[][]
   );
 }
 
+// Section: one group of a statement with its total.
 function Section({
   title,
   rows,
@@ -176,7 +184,9 @@ function Section({
   );
 }
 
+// Statement: lay out each kind of report.
 function Statement({ id, d }: { id: string; d: any }) {
+  // Profit and loss.
   if (id === 'profit-and-loss') {
     const c = d.comparison;
     return (
@@ -212,6 +222,7 @@ function Statement({ id, d }: { id: string; d: any }) {
       </table>
     );
   }
+  // Balance sheet.
   if (id === 'balance-sheet') {
     return (
       <table className="t compact statement">
@@ -246,6 +257,7 @@ function Statement({ id, d }: { id: string; d: any }) {
       </table>
     );
   }
+  // Monthly comparison, with a chart.
   if (id === 'monthly')
     return (
       <>
@@ -255,6 +267,7 @@ function Statement({ id, d }: { id: string; d: any }) {
         </div>
       </>
     );
+  // Cash flow.
   if (id === 'cash-flow') {
     return (
       <table className="t compact statement">
@@ -295,11 +308,14 @@ function Statement({ id, d }: { id: string; d: any }) {
       </table>
     );
   }
+  // Everything else.
   return <GenericTable table={d.table} />;
 }
 
+// ReportView: load one report and print it on a page.
 function ReportView({ id, params }: { id: string; params: Record<string, string | undefined> }) {
   const r = REPORTS.find((x) => x.id === id)!;
+  // Load it.
   const { data, error, loading, reload } = useApi<any>(`/reports/${r.path}${qs(params)}`);
   return (
     <section className="paper report" style={{ marginBottom: 16 }}>
@@ -336,17 +352,29 @@ function ReportView({ id, params }: { id: string; params: Record<string, string 
   );
 }
 
+// Reports: choose and run reports.
 function Reports() {
+  // For moving between reports.
   const router = useRouter();
+  // The page address.
   const sp = useSearchParams();
+  // Chosen report.
   const id = sp.get('r');
+  // Monthly pack?
   const pack = sp.get('pack') === '1';
+  // This year.
   const y = new Date().getUTCFullYear();
+  // Start date.
   const [from, setFrom] = useState(sp.get('from') ?? `${y}-01-01`);
+  // End date.
   const [to, setTo] = useState(sp.get('to') ?? isoDate());
+  // Compare with last year?
   const [compare, setCompare] = useState(false);
+  // How many months.
   const [months, setMonths] = useState('12');
+  // The chosen report's details.
   const r = REPORTS.find((x) => x.id === id);
+  // Build its settings.
   const params = useMemo(() => {
     if (!r) return {};
     if (r.kind === 'range') {
@@ -365,9 +393,11 @@ function Reports() {
     if (r.kind === 'months') return { to, months };
     return {};
   }, [r, from, to, compare, months]);
+  // open: go to a report or the pack.
   const open = (rid: string | null, p = false) =>
     router.push(`/reports${qs({ r: rid ?? undefined, pack: p ? '1' : undefined })}`);
 
+  // Monthly pack view.
   if (pack) {
     const mStart = to.slice(0, 8) + '01';
     return (
@@ -398,6 +428,7 @@ function Reports() {
       </Page>
     );
   }
+  // No report chosen: list them.
   if (!r) {
     return (
       <Page
@@ -429,6 +460,7 @@ function Reports() {
       </Page>
     );
   }
+  // One report.
   return (
     <Page
       title={r.title}
@@ -444,6 +476,7 @@ function Reports() {
         </>
       }
     >
+      {/* Date and comparison inputs. */}
       <Card className="no-print">
         <div className="row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
           {r.kind === 'range' && (
@@ -512,12 +545,14 @@ function Reports() {
         </div>
       </Card>
       <div className="mt16">
+        {/* The report. */}
         <ReportView id={r.id} params={params} />
       </div>
     </Page>
   );
 }
 
+// The page, waiting for the address bar.
 export default function ReportsPage() {
   return (
     <Suspense fallback={null}>

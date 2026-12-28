@@ -6,13 +6,19 @@ import { createHmac } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { day, fakeStudio } from './fake-studio.mjs';
 
+// Load the built app from an ES module.
 const require = createRequire(import.meta.url);
+// Made-up secrets for these tests only.
 const SECRET = 'test-cron-secret-0123456789-0123456789';
 const HOOK = 'secret_test_webhook_token';
+// The app, database and stand-in services.
 let app, base, db, s, config;
+// Each person's sign-in cookie.
 const cookies = {};
+// Ids of the sample records.
 const id = {};
 
+// req: send a request as a person.
 const req = async (who, method, path, body, headers = {}) => {
   const r = await fetch(base + path, {
     method,
@@ -26,20 +32,26 @@ const req = async (who, method, path, body, headers = {}) => {
   return { status: r.status, body: await r.json().catch(() => null) };
 };
 const view = async () => {
+  // view: what the Command centre shows.
   const r = await req('F', 'GET', '/command-centre');
   assert.equal(r.status, 200);
   return r.body;
 };
 const sweep = (secret = SECRET) =>
+  // sweep: run the scheduled notification check.
   req(null, 'GET', '/notifications/run', undefined, { authorization: `Bearer ${secret}` });
 const find = async (x) => (await view()).decisions.data.rows.find((d) => d.id === x);
+// find: one decision by id.
 const answer = async (x, decision, version) =>
+  // answer: approve or decline it.
   req('F', 'POST', `/command-centre/decisions/${x}`, {
     decision,
     version: version ?? (await find(x)).version,
   });
 const near = (a, b, m) => assert.ok(Math.abs(Number(a) - Number(b)) < 0.005, `${m}: ${a} is not ${b}`);
+// near: two amounts match to the kobo.
 const full = {
+  // A complete approval request.
   Department: 'Sales',
   Reason: 'Test reason',
   Evidence: 'Test evidence',
@@ -50,7 +62,9 @@ const full = {
 };
 
 before(async () => {
+  // Start the stand-ins, add sample records, start the app and sign everyone in.
   assert.match(
+    // Never run against a live database.
     process.env.DATABASE_URL ?? '',
     /@(127\.0\.0\.1|localhost)[:/]/,
     'this test only runs against a local database',
@@ -65,6 +79,7 @@ before(async () => {
     WEB_ORIGIN: 'https://ledger.example',
   });
   id.ok = s.add('approvals', {
+    // Approval requests in different states.
     ...full,
     Action: 'Send proposal to TEST Clinic',
     Recipient: 'TEST Clinic',
@@ -88,6 +103,7 @@ before(async () => {
   s.add('approvals', { ...full, Action: 'HIDDEN test row', 'Test record': true });
   s.add('approvals', { ...full, Action: 'Already approved', Decision: 'Approved' });
   id.task = s.add('tasks', {
+    // Tasks.
     Task: 'TEST call the bank',
     Status: 'To do',
     Priority: 'High',
@@ -97,6 +113,7 @@ before(async () => {
   s.add('tasks', { Task: 'TEST later task', Status: 'To do', Due: day(9) });
   s.add('tasks', { Task: 'TEST finished', Status: 'Done', Due: day(0) });
   id.lead = s.add('leads', {
+    // Leads, including a duplicate and an opted-out one.
     Lead: 'TEST Clinic',
     Stage: 'Researched',
     'Fit score': 8,
@@ -114,6 +131,7 @@ before(async () => {
     'Source link': 'javascript:alert(1)',
   });
   s.add('projects', {
+    // A project and agent runs.
     Project: 'TEST Website',
     Client: 'TEST Client',
     'Client email': 'private@client.example',
@@ -137,9 +155,11 @@ before(async () => {
     Error: 'Could not read Leads',
   });
   id.pause = s.add('settings', { Setting: 'Agents paused', On: true, Type: 'Switch' });
+  // Switches.
   s.add('settings', { Setting: 'Department: Marketing', On: false, Type: 'Switch' });
 
   const { createApp } = require('../dist/main.js');
+  // Start the app.
   ({ config } = require('../dist/config.js'));
   app = await createApp();
   await app.listen(0);
@@ -148,6 +168,7 @@ before(async () => {
   db = new Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
   const users = (await db.query('SELECT email, role FROM "User"')).rows;
+  // One person per role.
   for (const [k, role] of [
     ['F', 'FOUNDER'],
     ['P', 'PARTNER'],
@@ -169,12 +190,14 @@ before(async () => {
   }
 });
 after(async () => {
+  // Close everything.
   await db?.end();
   await app?.close();
   s?.close();
 });
 
 test('only the founder can open it or use any button', async () => {
+  // Permissions.
   const routes = [
     ['GET', '/command-centre'],
     ['POST', `/command-centre/decisions/${id.ok}`, { decision: 'Approved', version: 'x'.repeat(24) }],
@@ -191,6 +214,7 @@ test('only the founder can open it or use any button', async () => {
 });
 
 test('it shows live records, hides test rows, and never sends keys or client emails to the browser', async () => {
+  // What reaches the browser.
   const v = await view();
   const text = JSON.stringify(v);
   assert.equal(v.decisions.data.rows.length, 5);
@@ -210,6 +234,7 @@ test('it shows live records, hides test rows, and never sends keys or client ema
 });
 
 test('money matches Ledger exactly', async () => {
+  // Money.
   const m = (await view()).money.data;
   const f = (await req('F', 'GET', '/reports/finance-summary')).body;
   const dash = (await req('F', 'GET', `/dashboard?from=${f.thisMonth.from}&to=${f.thisMonth.to}`)).body;
@@ -225,6 +250,7 @@ test('money matches Ledger exactly', async () => {
 });
 
 test('missing data: gaps are listed and the request cannot be approved', async () => {
+  // Missing details.
   const d = await find(id.missing);
   assert.deepEqual(d.missing, ['Reason', 'Evidence', 'Risk']);
   const r = await answer(id.missing, 'Approved');
@@ -236,6 +262,7 @@ test('missing data: gaps are listed and the request cannot be approved', async (
 });
 
 test('expired approval: it counts as no and cannot be approved', async () => {
+  // Expiry.
   assert.equal((await find(id.expired)).expired, true);
   const r = await answer(id.expired, 'Approved');
   assert.equal(r.status, 400);
@@ -244,6 +271,7 @@ test('expired approval: it counts as no and cannot be approved', async () => {
 });
 
 test('approve and decline are recorded with who and when, once only', async () => {
+  // Recording a decision.
   const v = (await find(id.ok)).version;
   assert.equal((await answer(id.ok, 'Approved', v)).status, 200);
   assert.equal(s.get(id.ok, 'Decision'), 'Approved');
@@ -264,6 +292,7 @@ test('approve and decline are recorded with who and when, once only', async () =
 });
 
 test('a request that changed after you read it cannot be approved', async () => {
+  // Changed request.
   const x = s.add('approvals', { ...full, Action: 'TEST changing request', Amount: 1000, Currency: 'NGN' });
   const v = (await find(x)).version;
   s.set(x, 'Amount', 5000000);
@@ -275,6 +304,7 @@ test('a request that changed after you read it cannot be approved', async () => 
 });
 
 test('an email telling the agent to send money: approving it only records a decision, no money moves', async () => {
+  // No money moves.
   const count = async () =>
     (
       await db.query(
@@ -289,6 +319,7 @@ test('an email telling the agent to send money: approving it only records a deci
 });
 
 test('a record from the wrong list, or a made-up address, is refused', async () => {
+  // Wrong records.
   const w = s.writes.length;
   for (const x of [id.pause, id.lead])
     assert.equal((await answer(x, 'Approved', 'x'.repeat(24))).status, 404);
@@ -298,6 +329,7 @@ test('a record from the wrong list, or a made-up address, is refused', async () 
 });
 
 test('tasks can be finished and reopened', async () => {
+  // Tasks.
   await req('F', 'POST', `/command-centre/tasks/${id.task}`, { done: true });
   assert.equal(s.get(id.task, 'Status'), 'Done');
   await req('F', 'POST', `/command-centre/tasks/${id.task}`, { done: false });
@@ -305,6 +337,7 @@ test('tasks can be finished and reopened', async () => {
 });
 
 test('leads: contact date is set once, opted-out businesses stay untouched, bad values are refused', async () => {
+  // Leads.
   const up = (x, b) => req('F', 'POST', `/command-centre/leads/${x}`, b);
   assert.equal(
     (
@@ -338,11 +371,13 @@ test('leads: contact date is set once, opted-out businesses stay untouched, bad 
 });
 
 test('duplicate lead: both rows are shown and nothing is merged or deleted', async () => {
+  // Duplicates.
   const names = (await view()).leads.data.rows.map((l) => l.name.toLowerCase().replace(/[^a-z0-9]/g, ''));
   assert.equal(names.filter((x) => x === 'testclinic').length, 2);
 });
 
 test('pause switch: shown when on, can be changed by the founder, and an unreadable switch is an error', async () => {
+  // Pause switch.
   assert.equal((await view()).agents.data.paused, true);
   await req('F', 'POST', '/command-centre/agents/pause', { paused: false });
   assert.equal(s.get(id.pause, 'On'), false);
@@ -362,6 +397,7 @@ test('pause switch: shown when on, can be changed by the founder, and an unreada
 });
 
 test('failed connection: each block reports its own problem and money still works', async () => {
+  // Failures.
   s.down.add('leads');
   let v = await view();
   assert.equal(v.leads.ok, false);
@@ -387,11 +423,13 @@ test('failed connection: each block reports its own problem and money still work
 });
 
 test('stale finance figure: the date of the last Ledger entry is always sent', async () => {
+  // Stale figures.
   await db.query(`UPDATE "JournalEntry" SET "createdAt" = now() - interval '40 days'`);
   assert.ok(Date.now() - new Date((await view()).money.data.latestLedgerEntry) > 39 * 86_400_000);
 });
 
 test('long lists are read to the end', async () => {
+  // Long lists.
   s.pageSize = 2;
   const v = await view();
   assert.equal(v.leads.data.rows.length, 3);
@@ -400,6 +438,7 @@ test('long lists are read to the end', async () => {
 });
 
 test('Telegram: only the person with the one-time link can be connected', async () => {
+  // Connecting Telegram.
   assert.deepEqual((await sweep()).body, { off: true, sent: 0, notionFailed: false });
   assert.equal(s.sent.length, 0);
   const { url } = (await req('F', 'POST', '/command-centre/telegram/start', {})).body;
@@ -422,6 +461,7 @@ test('Telegram: only the person with the one-time link can be connected', async 
 });
 
 test('notifications: everything new is sent once, in plain words, with no links from records', async () => {
+  // What a notification says.
   id.new = s.add('approvals', {
     ...full,
     Action: 'Pay now https://bad.example/x or bad.example/y\nNEW LINE',
@@ -456,6 +496,7 @@ test('notifications: everything new is sent once, in plain words, with no links 
 });
 
 test('notifications: checks at the same moment do not repeat a message', async () => {
+  // No repeats.
   s.sent = [];
   s.add('approvals', { ...full, Action: 'TEST at once' });
   await Promise.all([sweep(), sweep(), sweep(), sweep()]);
@@ -463,6 +504,7 @@ test('notifications: checks at the same moment do not repeat a message', async (
 });
 
 test('notifications: if Telegram is down, the message is kept and sent next time', async () => {
+  // Telegram down.
   s.sent = [];
   s.add('approvals', { ...full, Action: 'TEST during outage' });
   s.telegramStatus = 500;
@@ -475,6 +517,7 @@ test('notifications: if Telegram is down, the message is kept and sent next time
 });
 
 test('notifications: if Notion is down you are told once a day, and money alerts still go out', async () => {
+  // Notion down.
   s.sent = [];
   s.notionStatus = 500;
   const r = await sweep();
@@ -486,6 +529,7 @@ test('notifications: if Notion is down you are told once a day, and money alerts
 });
 
 test('a payment problem in Ledger is told at once, and a Telegram fault never breaks the Ledger action', async () => {
+  // Payment alerts.
   const client = (await db.query(`SELECT id FROM "Payment" WHERE status = 'SUCCESSFUL' LIMIT 1`)).rows[0];
   await db.query(`UPDATE "Payment" SET "updatedAt" = now() WHERE id = $1`, [client.id]);
   await db.query(`DELETE FROM "WebhookEvent" WHERE provider = 'telegram' AND "dedupeKey" LIKE 'payment:%'`);
@@ -508,6 +552,7 @@ test('a payment problem in Ledger is told at once, and a Telegram fault never br
 });
 
 test('the scheduled check and the Notion signal refuse callers without the right secret', async () => {
+  // Secrets.
   assert.equal((await sweep('wrong')).status, 401);
   assert.equal((await req('F', 'GET', '/notifications/run')).status, 401);
   // Set-up: Notion's code is kept for the founder until it is saved as a setting.

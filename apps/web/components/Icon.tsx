@@ -1,4 +1,5 @@
 // Small monochrome stroke icons, drawn on a 16px grid.
+// The drawings, by name.
 const P: Record<string, string> = {
   command:
     'M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 1.5v4M8 10.5v4M1.5 8h4M10.5 8h4',
@@ -49,6 +50,7 @@ const P: Record<string, string> = {
   edit: 'M10.5 2.5l3 3L6 13H3v-3z',
 };
 
+// Icon: draw one.
 export function Icon({
   name,
   size = 16,
@@ -68,10 +70,12 @@ export function Icon({
       strokeWidth={1.4}
       strokeLinecap="round"
       strokeLinejoin="round"
+      // Hidden from screen readers unless named.
       aria-hidden={title ? undefined : true}
       role={title ? 'img' : undefined}
       aria-label={title}
     >
+      {/* Unknown names show a file. */}
       <path d={P[name] ?? P.file} />
     </svg>
   );

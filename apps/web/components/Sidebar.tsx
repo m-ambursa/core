@@ -7,15 +7,23 @@ import { Icon } from './Icon';
 import { Emblem, Logo } from './Logo';
 import { useNav } from '@/lib/nav';
 
+// One menu entry.
 type Item = { href: string; label: string; icon: string; badge?: number; show?: boolean };
 
 /** Main menu. It shows only what the person's role can open. */
+// The menu.
 export function Sidebar() {
+  // Current page.
   const path = usePathname();
+  // Who is signed in, and counts.
   const { user, badges } = useUser();
+  // Narrow or phone state.
   const { collapsed, mobileOpen, closeMobile } = useNav();
+  // Management.
   const m = isManagement(user.role);
+  // Their home page.
   const home = homeFor(user.role);
+  // Menu sections.
   const groups: { title: string; items: Item[] }[] = [
     {
       title: 'Overview',
@@ -84,8 +92,10 @@ export function Sidebar() {
       ],
     },
   ];
+  // Drawn menu:
   return (
     <aside id="sidebar" className="sidebar" aria-label="Main navigation" data-open={mobileOpen || undefined}>
+      {/* logo and close button, */}
       <div className="sidebar-brand">
         <Link href={home} aria-label="NexCove Ledger home" className="brand-full">
           <Logo variant="light" size={18} />
@@ -98,17 +108,21 @@ export function Sidebar() {
           <Icon name="x" />
         </button>
       </div>
+      {/* then each section. */}
       <nav className="nav">
         {groups.map((g) => {
+          // Only allowed entries.
           const items = g.items.filter((i) => i.show !== false);
+          // Hide empty sections.
           if (!items.length) return null;
           return (
             <div className="nav-group" key={g.title}>
               <span className="eyebrow">{g.title}</span>
               {items.map((i) => {
-                const active =
-                  path === i.href || (path.startsWith(i.href + '/') && i.href !== '/hardware');
+                // Is this the current page?
+                const active = path === i.href || (path.startsWith(i.href + '/') && i.href !== '/hardware');
                 return (
+                  // The link, with icon, name and count.
                   <Link
                     key={i.href}
                     href={i.href}
@@ -132,6 +146,7 @@ export function Sidebar() {
           );
         })}
       </nav>
+      {/* Currency note. */}
       <div className="sidebar-foot">
         <span className="nav-label">Reporting currency NGN · ₦</span>
       </div>

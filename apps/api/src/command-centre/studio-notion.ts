@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { config } from '../config';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// A Notion page as we receive it.
 type Page = {
   id: string;
   archived?: boolean;
@@ -17,10 +18,14 @@ type Page = {
   parent?: { database_id?: string };
   properties: Record<string, any>;
 };
+// Which Notion list.
 export type Db = keyof typeof config.studio.databases;
 
+// Read at most this many pages.
 const MAX_PAGES = 5;
+// bare: an id without dashes.
 const bare = (id?: string) => (id ?? '').replace(/-/g, '').toLowerCase();
+// plain: join rich text into a string.
 const plain = (rt: any[] | undefined) =>
   (rt ?? [])
     .map((x) => x.plain_text ?? x.text?.content ?? '')
@@ -28,8 +33,11 @@ const plain = (rt: any[] | undefined) =>
     .trim() || null;
 
 /** Read one Notion property as a plain value. An unknown or empty property is null, never a guess. */
+// val: a property as a plain value.
 function val(p: any): any {
+  // Missing.
   if (!p) return null;
+  // By type.
   switch (p.type) {
     case 'title':
       return plain(p.title);
@@ -53,13 +61,17 @@ function val(p: any): any {
 }
 
 /** Only web links are passed to the browser, so a `javascript:` value in a record can never become a link. */
+// webLink: only real web addresses.
 const webLink = (v: unknown) => (typeof v === 'string' && /^https?:\/\//i.test(v) ? v : null);
 
+// lagosDay: the date in Lagos.
 export const lagosDay = (d: Date | string = new Date()) =>
   new Date(d).toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
 /** Notion dates are either a plain day or a time with an offset. */
+// dayOf: the day part of a Notion date.
 export const dayOf = (v: string | null) => (!v ? null : v.length === 10 ? v : lagosDay(v));
 
+// What a decision request contains.
 const DECISION_FIELDS = [
   'Action',
   'Department',
@@ -73,11 +85,16 @@ const DECISION_FIELDS = [
   'If declined',
   'Due date',
 ] as const;
+// Required before it can be approved.
 const NEEDED_TO_APPROVE = ['Action', 'Reason', 'Evidence', 'Risk', 'Due date'] as const;
 
+// decision: a page as a decision request.
 export function decision(p: Page) {
+  // Read the fields.
   const f = Object.fromEntries(DECISION_FIELDS.map((k) => [k, val(p.properties[k])]));
+  // Due day.
   const due = dayOf(f['Due date']);
+  // Return the request.
   return {
     id: p.id,
     action: f.Action as string | null,
@@ -100,6 +117,7 @@ export function decision(p: Page) {
 }
 export type Decision = ReturnType<typeof decision>;
 
+// task: a page as a task.
 export const task = (p: Page) => ({
   id: p.id,
   title: val(p.properties.Task) as string | null,
@@ -109,6 +127,7 @@ export const task = (p: Page) => ({
   due: dayOf(val(p.properties.Due)),
   notes: val(p.properties.Notes) as string | null,
 });
+// lead: a page as a sales lead.
 export const lead = (p: Page) => ({
   id: p.id,
   name: val(p.properties.Lead) as string | null,
@@ -123,6 +142,7 @@ export const lead = (p: Page) => ({
   market: val(p.properties.Market) as string | null,
   source: webLink(val(p.properties['Source link'])),
 });
+// project: a page as a project.
 export const project = (p: Page) => ({
   id: p.id,
   name: val(p.properties.Project) as string | null,
@@ -134,6 +154,7 @@ export const project = (p: Page) => ({
   deadline: dayOf(val(p.properties.Deadline)),
   ledgerProject: val(p.properties['Ledger project']) as string | null,
 });
+// run: a page as an agent run.
 export const run = (p: Page) => ({
   id: p.id,
   title: val(p.properties.Run) as string | null,
@@ -144,7 +165,9 @@ export const run = (p: Page) => ({
   error: val(p.properties.Error) as string | null,
 });
 
+// Hides test records.
 const notTest = { property: 'Test record', checkbox: { equals: false } };
+// Lead stages.
 export const STAGES = [
   'Researched',
   'Contacted',
@@ -154,17 +177,22 @@ export const STAGES = [
   'Won',
   'Lost or later',
 ] as const;
+// Name of the pause switch.
 const PAUSE_TITLE = 'Agents paused';
 
 /** The studio's Notion records. The key stays on this server; the browser only sees the fields picked out above. */
 @Injectable()
 export class StudioNotion {
+  // connected: is a key set?
   get connected() {
     return !!config.studio.notionToken;
   }
 
+  // call: one request to Notion.
   private async call(method: string, path: string, body?: unknown): Promise<any> {
+    // Needs the key.
     if (!this.connected) throw new ServiceUnavailableException('Notion is not connected yet.');
+    // Send, with a ten-second limit.
     const res = await fetch(`${config.studio.notionBaseUrl}/v1/${path}`, {
       method,
       signal: AbortSignal.timeout(10_000),
@@ -175,6 +203,7 @@ export class StudioNotion {
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     }).catch(() => null);
+    // Turn each failure into a plain message.
     if (!res) throw new BadGatewayException('Notion did not answer. Try again in a moment.');
     if (res.status === 401)
       throw new BadGatewayException('Notion refused the key. It may have been removed or replaced.');
@@ -188,11 +217,13 @@ export class StudioNotion {
       );
     if (res.status === 429) throw new BadGatewayException('Notion is busy. Try again in a minute.');
     if (!res.ok) throw new BadGatewayException(`Notion returned an error (${res.status}).`);
+    // Read the answer.
     const data = await res.json().catch(() => null);
     if (!data) throw new BadGatewayException('Notion sent an answer we could not read.');
     return data;
   }
 
+  // query: read a list, page by page.
   private async query(
     db: Db,
     filter?: unknown,
@@ -201,6 +232,7 @@ export class StudioNotion {
   ): Promise<{ rows: Page[]; more: boolean }> {
     const rows: Page[] = [];
     let cursor: string | undefined;
+    // Keep going while there is more.
     do {
       const r = await this.call('POST', `databases/${config.studio.databases[db]}/query`, {
         filter,
@@ -215,18 +247,24 @@ export class StudioNotion {
   }
 
   /** Read a record again right before changing it, and check it really belongs to the expected list. */
+  // one: fetch a single record safely.
   private async one(db: Db, id: string): Promise<Page> {
+    // A valid id.
     if (!/^[0-9a-f]{32}$/.test(bare(id))) throw new BadRequestException('That is not a valid record.');
+    // Read it.
     const p: Page = await this.call('GET', `pages/${bare(id)}`);
+    // It must be in the right list and not deleted.
     if (bare(p.parent?.database_id) !== bare(config.studio.databases[db]) || p.archived || p.in_trash)
       throw new NotFoundException('We could not find that record.');
     return p;
   }
 
+  // update: change properties.
   private update(id: string, properties: Record<string, unknown>): Promise<Page> {
     return this.call('PATCH', `pages/${bare(id)}`, { properties });
   }
 
+  // decisions: requests waiting for an answer.
   async decisions() {
     // An empty Decision also means "no decision yet", so it is shown rather than lost.
     const open = {
@@ -238,8 +276,10 @@ export class StudioNotion {
     const { rows, more } = await this.query('approvals', { and: [notTest, open] }, [
       { property: 'Due date', direction: 'ascending' },
     ]);
+    // Soonest first.
     return { rows: rows.map(decision), more };
   }
+  // tasks: unfinished tasks.
   async tasks() {
     const { rows, more } = await this.query(
       'tasks',
@@ -248,10 +288,12 @@ export class StudioNotion {
     );
     return { rows: rows.map(task), more };
   }
+  // leads: all leads.
   async leads() {
     const { rows, more } = await this.query('leads', notTest);
     return { rows: rows.map(lead), more };
   }
+  // projects: live projects.
   async projects() {
     const { rows, more } = await this.query(
       'projects',
@@ -266,6 +308,7 @@ export class StudioNotion {
     );
     return { rows: rows.map(project), more };
   }
+  // runs: recent agent activity.
   async runs(limit = 30) {
     const { rows } = await this.query(
       'agentLog',
@@ -277,18 +320,23 @@ export class StudioNotion {
   }
 
   /** Ticked means stop. If the switch cannot be found, that is an error, never "not paused". */
+  // switches: the pause switch and departments.
   async switches() {
+    // Read the switches.
     const { rows } = await this.query('settings', { property: 'Type', select: { equals: 'Switch' } });
+    // Simplify them.
     const all = rows.map((p) => ({
       id: p.id,
       name: val(p.properties.Setting) as string | null,
       on: val(p.properties.On) === true,
     }));
+    // There must be exactly one pause switch.
     const pause = all.filter((s) => s.name === PAUSE_TITLE);
     if (pause.length !== 1)
       throw new BadGatewayException(
         'We could not read the pause switch. Agents stop when they cannot read it.',
       );
+    // Return the state.
     return {
       paused: pause[0].on,
       pauseId: pause[0].id,
@@ -299,32 +347,42 @@ export class StudioNotion {
     };
   }
 
+  // decide: answer a request.
   async decide(id: string, version: string, choice: 'Approved' | 'Declined' | 'Changes requested') {
+    // Read it fresh.
     const p = await this.one('approvals', id);
     const d = decision(p);
+    // Not already answered.
     if (d.decision && d.decision !== 'Waiting')
       throw new BadRequestException(`This request was already answered: ${d.decision.toLowerCase()}.`);
+    // Unchanged since it was read.
     if (d.version !== version)
       throw new BadRequestException(
         'This request changed after you opened it. Read it again before you decide.',
       );
+    // Approving needs
     if (choice === 'Approved') {
+      // it to be in date
       if (d.expired)
         throw new BadRequestException('This request has expired, which means no. The agent must ask again.');
+      // and complete.
       if (d.missing.length)
         throw new BadRequestException(
           `This request cannot be approved because it is missing: ${d.missing.join(', ')}. Ask for changes instead.`,
         );
     }
+    // Save the answer.
     const after = await this.update(id, {
       Decision: { select: { name: choice } },
       'Decided at': { date: { start: new Date().toISOString() } },
     });
+    // Check Notion kept it.
     if (val(after.properties?.Decision) !== choice)
       throw new BadGatewayException('Notion did not confirm the decision. Refresh before trying again.');
     return d;
   }
 
+  // setTaskDone: tick or reopen.
   async setTaskDone(id: string, done: boolean) {
     const t = task(await this.one('tasks', id));
     await this.update(id, { Status: { status: { name: done ? 'Done' : 'To do' } } });
@@ -334,16 +392,20 @@ export class StudioNotion {
   async updateLead(
     id: string,
     input: { stage?: string; nextStep?: string; nextDate?: string | null; contactedOn?: string },
+    // updateLead: change a lead.
   ) {
     const l = lead(await this.one('leads', id));
     if (
       l.consent === 'Opted out' &&
+      // Read it.
       (input.contactedOn || (input.stage && input.stage !== 'Lost or later'))
+      // Respect opt-outs.
     ) {
       throw new BadRequestException(
         'This business asked not to be contacted. It can only be moved to “Lost or later”.',
       );
     }
+    // Build the changes.
     const props: Record<string, unknown> = {};
     if (input.stage) props.Stage = { select: { name: input.stage } };
     if (input.nextStep !== undefined)
@@ -353,19 +415,26 @@ export class StudioNotion {
     if (input.nextDate !== undefined)
       props['Next date'] = { date: input.nextDate ? { start: input.nextDate } : null };
     // Follow-up days are counted from the first contact, so a date that is already there is never replaced.
+    // Only set the first contact once.
     if (input.contactedOn && !l.firstContacted)
       props['First contacted'] = { date: { start: input.contactedOn } };
+    // Save if anything changed.
     if (Object.keys(props).length) await this.update(id, props);
     return l;
   }
 
+  // setPaused: pause or resume.
   async setPaused(paused: boolean) {
+    // Current state.
     const s = await this.switches();
+    // Change only if needed,
     if (s.paused !== paused) {
       const after = await this.update(s.pauseId, { On: { checkbox: paused } });
+      // and confirm it.
       if (val(after.properties?.On) !== paused)
         throw new BadGatewayException('Notion did not confirm the switch. Refresh and check it.');
     }
+    // Return the previous state.
     return s.paused;
   }
 }

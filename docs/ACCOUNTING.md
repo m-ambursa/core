@@ -16,16 +16,16 @@ Once a day at 04:30 UTC the scheduler calls `/finance-summary/publish`, which ad
 
 ## Hardware sales
 
-| When | Debit | Credit |
-| --- | --- | --- |
-| Deposit received | Bank or Bachs balance (fee to 5900) | 2200 Customer deposits, VAT part to 2310 |
-| Goods bought | 1170 Procurement in progress | Bank, petty cash or 2100 |
-| Delivered (invoice) | 1200 Receivables; discount to 4190 | 4100 Hardware revenue, 2310 VAT |
-| Deposit applied | 2200 and 2310 | 1200 |
-| Cost of the goods | 5050 | 1170 |
-| Delivery cost | 5060 | Bank or petty cash |
-| Credit note | 4100 and 2310 | 1200 |
-| Refund sent | 1200 (or 2200 and 2310 for a deposit) | Bank, petty cash or Bachs balance |
+| When                | Debit                                 | Credit                                   |
+| ------------------- | ------------------------------------- | ---------------------------------------- |
+| Deposit received    | Bank or Bachs balance (fee to 5900)   | 2200 Customer deposits, VAT part to 2310 |
+| Goods bought        | 1170 Procurement in progress          | Bank, petty cash or 2100                 |
+| Delivered (invoice) | 1200 Receivables; discount to 4190    | 4100 Hardware revenue, 2310 VAT          |
+| Deposit applied     | 2200 and 2310                         | 1200                                     |
+| Cost of the goods   | 5050                                  | 1170                                     |
+| Delivery cost       | 5060                                  | Bank or petty cash                       |
+| Credit note         | 4100 and 2310                         | 1200                                     |
+| Refund sent         | 1200 (or 2200 and 2310 for a deposit) | Bank, petty cash or Bachs balance        |
 
 The **Ledger checks** hardware report compares deposits held and procurement in progress with their accounts. Both should read "Agrees".
 

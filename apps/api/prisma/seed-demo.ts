@@ -20,10 +20,14 @@ import { TransactionsService } from '../src/transactions/transactions.service';
 import { CatalogueService } from '../src/hardware/catalogue.service';
 import { SuppliersService } from '../src/hardware/suppliers.service';
 
+// Password shared by the demo accounts, for local use only.
 const DEMO_PASSWORD = 'Demo-Pass-2026';
 
+// seedDemo: create the sample company data.
 export async function seedDemo() {
+  // Start the app without a web server.
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
+  // The services used below.
   const prisma = app.get(PrismaService);
   const clients = app.get(ClientsService);
   const projects = app.get(ProjectsService);
@@ -36,8 +40,10 @@ export async function seedDemo() {
   const txns = app.get(TransactionsService);
   const settlements = app.get(SettlementsController);
 
+  // d and iso: a date some days from today.
   const d = (n: number) => addDays(today(), n);
   const iso = (n: number) => d(n).toISOString().slice(0, 10);
+  // asUser: the fields the services need about a person.
   const asUser = (u: {
     id: string;
     email: string;
@@ -46,12 +52,14 @@ export async function seedDemo() {
     totpEnabled: boolean;
   }): AuthUser => ({ id: u.id, email: u.email, name: u.name, role: u.role, totpEnabled: u.totpEnabled });
 
+  // Act as the Founder.
   const founderRow = await prisma.user.findFirstOrThrow({
     where: { role: 'FOUNDER' },
     orderBy: { createdAt: 'asc' },
   });
   const F = asUser(founderRow);
   const hash = await bcrypt.hash(DEMO_PASSWORD, 12);
+  // mk: create a demo team member if missing.
   const mk = async (email: string, name: string, role: AuthUser['role']) =>
     asUser(
       await prisma.user.upsert({
@@ -60,6 +68,7 @@ export async function seedDemo() {
         update: {},
       }),
     );
+  // One person for each role.
   const P = await mk('partner@example.com', 'Kemi Adeyemi (sample)', 'PARTNER');
   const FA = await mk('finance@example.com', 'Ibrahim Musa (sample)', 'FINANCE_ADMIN');
   const S = await mk('staff@example.com', 'Chidi Okafor (sample)', 'STAFF');
@@ -68,6 +77,7 @@ export async function seedDemo() {
   await mk('viewer@example.com', 'Emeka Obi (sample)', 'VIEWER');
   void P;
 
+  // Opening balances at the start of the year.
   // Opening balances at the start of the year.
   const yearStart = new Date(Date.UTC(today().getUTCFullYear(), 0, 1));
   await prisma.run((tx) =>
@@ -108,6 +118,7 @@ export async function seedDemo() {
     update: {},
   });
 
+  // client: create a sample client with its contact.
   const client = (
     name: string,
     extra: Record<string, unknown>,
@@ -130,6 +141,7 @@ export async function seedDemo() {
       F,
     );
 
+  // Six sample clients.
   const halden = await client(
     'Halden Logistics',
     {
@@ -176,6 +188,7 @@ export async function seedDemo() {
     { name: 'Musa Bello', title: 'Director', email: 'accounts@sahelsolar.example' },
   );
 
+  // Halden: quotation, accepted, converted to a project with four 25% milestones.
   // Halden: quotation → accepted → converted project with four 25% milestones.
   const q = await quotes.create(
     {
@@ -206,10 +219,12 @@ export async function seedDemo() {
     },
     F,
   );
+  // Send, accept and convert it.
   await quotes.send(q.id, F);
   await quotes.accept(q.id, F);
   const conv = await quotes.convert(q.id, { budget: 9_000_000 }, F);
   const haldenProject = conv.project;
+  // First milestone: date it back, issue it and collect it by card.
   // M1: date it back, issue, and collect by card through the gateway booking.
   await invoices.update(conv.invoice.id, { issueDate: iso(-110), dueDate: iso(-96) }, F);
   await invoices.issue(conv.invoice.id, F);
@@ -232,6 +247,7 @@ export async function seedDemo() {
     transfer: null,
     metadata: { invoiceId: m1.id, invoiceNumber: m1.number },
   });
+  // Settle the payout to the bank.
   const m1Txn = await prisma.transaction.findFirstOrThrow({
     where: { providerRef: `NCL-${m1.number.replace(/\D/g, '')}-a1b2c3d4` },
   });
@@ -239,6 +255,7 @@ export async function seedDemo() {
     { transactionIds: [m1Txn.id], date: iso(-99), reference: 'BACHS-PAYOUT-SAMPLE-01' },
     F,
   );
+  // Second milestone: issued and part-paid by bank transfer.
   // M2: issued and part-paid by bank transfer.
   const ms = await prisma.milestone.findMany({
     where: { projectId: haldenProject.id },
@@ -273,6 +290,7 @@ export async function seedDemo() {
   await invoices.createLink(m2.id, { allowPartial: true }, F);
 
   // Other projects.
+  // proj: create a project.
   const proj = (clientId: string, name: string, contractValue: number, budget: number, currency = 'NGN') =>
     projects.create(
       { clientId, name, contractValue, budget, currency: currency as never, startDate: iso(-90) },
@@ -428,7 +446,9 @@ export async function seedDemo() {
     F,
   );
 
+  // Expenses: paid, approved but unpaid, pending and draft.
   // Expenses: paid, approved-unpaid and pending.
+  // exp: create an expense and take it to the given stage.
   const exp = async (
     by: AuthUser,
     dto: Record<string, unknown>,
@@ -566,6 +586,7 @@ export async function seedDemo() {
     'draft',
   );
 
+  // Three unmatched bank lines to try matching.
   // Three unmatched bank lines for the reconciliation demo.
   const operating = await prisma.bankAccount.findUniqueOrThrow({ where: { ledgerAccountCode: '1100' } });
   const arewaFull = await prisma.invoice.findUniqueOrThrow({ where: { id: arewaInv.id } });
@@ -579,6 +600,7 @@ export async function seedDemo() {
 
   void meridianInv;
   console.log('Demo data created through the services.');
+  // Then the hardware sample data.
   await seedHardwareDemo(app, F, PR, FA);
   console.log(
     `Demo users (password ${DEMO_PASSWORD}): partner@example.com, finance@example.com, staff@example.com, sales@example.com, procurement@example.com, viewer@example.com`,
@@ -587,15 +609,18 @@ export async function seedDemo() {
 }
 
 /** Fictional suppliers and price quotes on a few starter-catalogue products. */
+// seedHardwareDemo: sample suppliers, prices and selling prices.
 async function seedHardwareDemo(
   app: Awaited<ReturnType<typeof NestFactory.createApplicationContext>>,
   F: AuthUser,
   PR: AuthUser,
   FA: AuthUser,
 ) {
+  // Services.
   const prisma = app.get(PrismaService);
   const suppliers = app.get(SuppliersService);
   const catalogue = app.get(CatalogueService);
+  // bySku: find a starter product.
   const bySku = async (sku: string) => prisma.product.findUnique({ where: { sku } });
   const router = await bySku('NET-RTR-01');
   const sw = await bySku('NET-SWT-02');
@@ -603,11 +628,13 @@ async function seedHardwareDemo(
   const ups = await bySku('PWR-UPS-01');
   if (!router || !sw || !laptop || !ups)
     return console.log('Hardware demo skipped: starter catalogue not loaded.');
+  // cats: category ids by name.
   const cats = async (...names: string[]) =>
     (await prisma.productCategory.findMany({ where: { name: { in: names }, parentId: null } })).map(
       (c) => c.id,
     );
 
+  // Three sample suppliers.
   const a = await suppliers.create(
     {
       name: 'Sample Networks Wholesale (sample)',
@@ -648,11 +675,13 @@ async function seedHardwareDemo(
     PR,
   );
 
+  // ago: the date some days ago.
   const ago = (n: number) => {
     const x = today();
     x.setUTCDate(x.getUTCDate() - n);
     return x.toISOString().slice(0, 10);
   };
+  // quote: link a supplier to a product and record its prices.
   const quote = async (
     supplierId: string,
     productId: string,
@@ -675,6 +704,7 @@ async function seedHardwareDemo(
     if (link.availability)
       await suppliers.updateLink(l.id, { availability: link.availability as 'UNAVAILABLE' }, PR);
   };
+  // Price history for several suppliers, so comparison has something to show.
   // The brief's example: a router at ₦40,000 from one supplier, sold at ₦50,000.
   await quote(
     a.id,
@@ -693,6 +723,7 @@ async function seedHardwareDemo(
   await quote(c.id, ups.id, [[96_000, 2, 'DPS-318']], { leadTimeDays: 5 });
   await quote(b.id, ups.id, [[101_500, 8, 'ETD-2201']], { leadTimeDays: 1, availability: 'UNAVAILABLE' });
 
+  // Selling prices and product details.
   await catalogue.update(router.id, { sellingPrice: 50_000, priceReason: 'Launch price' }, FA);
   await catalogue.update(sw.id, { sellingPrice: 145_000, priceReason: 'Launch price' }, FA);
   await catalogue.update(laptop.id, { sellingPrice: 760_000, priceReason: 'Launch price' }, FA);

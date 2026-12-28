@@ -16,39 +16,58 @@ import { useToast } from '@/components/Toast';
 import { Card, Chip, Empty, ErrorBox, Kpi, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// One product.
 export default function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  // Who is signed in.
   const { user } = useUser();
+  // Success messages.
   const toast = useToast();
+  // May they see supplier costs?
   const costs = hwCosts(user.role);
+  // Load the product.
   const { data: p, error, loading, reload } = useApi<any>(`/hardware/products/${id}`);
+  // Extra costs added when comparing suppliers.
   const [extra, setExtra] = useState({ transport: '', handling: '', other: '', quantity: '1' });
+  // Supplier comparison, only for those who see costs.
   const {
     data: cmp,
     error: cmpError,
     loading: cmpLoading,
     reload: reloadCmp,
   } = useApi<any>(costs ? `/hardware/products/${id}/comparison${qs(extra)}` : null);
+  // Is the edit panel open?
   const [edit, setEdit] = useState(false);
+  // Price popup.
   const [pricing, setPricing] = useState<{ price: string } | null>(null);
+  // Supplier price popup.
   const [quote, setQuote] = useState<{ linkId?: string } | null>(null);
+  // Confirm archive?
   const [archive, setArchive] = useState(false);
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Image to remove.
   const [removeImg, setRemoveImg] = useState<string | null>(null);
+  // Upload error.
   const [imgErr, setImgErr] = useState<string | null>(null);
+  // The hidden file input.
   const fileRef = useRef<HTMLInputElement>(null);
+  // Path back to the list.
   const crumbs = [{ label: 'Products', href: '/hardware/products' }, { label: p?.sku ?? 'Product' }];
+  // refresh: reload product and comparison.
   const refresh = () => {
     reload();
     if (costs) reloadCmp();
   };
 
+  // Error.
   if (error)
     return (
       <Page title="Product" crumbs={crumbs}>
         <ErrorBox message={error} onRetry={reload} />
       </Page>
     );
+  // Loading.
   if (loading && !p)
     return (
       <Page title="Loading…" crumbs={crumbs}>
@@ -58,9 +77,12 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
       </Page>
     );
   if (!p) return null;
+  // Availability label.
   const av = availabilityOf(p.availability);
+  // Archived?
   const archived = p.status === 'ARCHIVED';
 
+  // upload: check the image, then send it.
   const upload = async (file?: File | null) => {
     setImgErr(null);
     if (!file) return;
@@ -79,6 +101,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
     setBusy(false);
     if (fileRef.current) fileRef.current.value = '';
   };
+  // doRemoveImg: delete an image.
   const doRemoveImg = async () => {
     if (!removeImg) return;
     setBusy(true);
@@ -92,6 +115,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
     }
     setBusy(false);
   };
+  // doArchive: archive or restore.
   const doArchive = async () => {
     setBusy(true);
     try {
@@ -107,6 +131,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
 
   return (
     <Page
+      // Category, name, codes and buttons.
       crumbs={crumbs}
       eyebrow={p.categoryPath}
       title={
@@ -139,11 +164,13 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
         </>
       }
     >
+      {/* Archived warning. */}
       {archived && (
         <div className="alert warn" role="status" style={{ marginBottom: 16 }}>
           This product is archived. It is hidden from the catalogue and cannot be added to new quotations.
         </div>
       )}
+      {/* Price, VAT and margin. */}
       <div className={`grid ${costs ? 'g4' : 'g3'}`}>
         <Kpi
           label="Selling price (before VAT)"
@@ -184,6 +211,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
 
       <div className="grid g-1-2 mt16">
         <div className="stack">
+          {/* Details. */}
           <Card title="Details" actions={<Chip tone={av.tone}>{av.label}</Chip>}>
             <dl className="kv">
               <dt>Category</dt>
@@ -203,6 +231,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
               </p>
             )}
           </Card>
+          {/* Specifications. */}
           <Card title="Specifications" pad={!p.specs?.length}>
             {!p.specs?.length ? (
               <p className="muted small">No specifications recorded yet.</p>
@@ -221,6 +250,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
               </table>
             )}
           </Card>
+          {/* Images. */}
           <Card
             title="Images"
             actions={
@@ -276,6 +306,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
               </div>
             )}
           </Card>
+          {/* Internal notes. */}
           {costs && p.internalNotes && (
             <Card title="Internal notes" sub="Not shown to Sales or customers">
               <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{p.internalNotes}</p>
@@ -285,6 +316,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
 
         <div className="stack">
           {costs && (
+            // Supplier comparison.
             <Card
               pad={false}
               title="Supplier comparison"
@@ -299,6 +331,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
                 )
               }
             >
+              {/* Extra costs to include. */}
               <div className="card-body form-grid four" style={{ paddingBottom: 0 }}>
                 {(['transport', 'handling', 'other'] as const).map((k) => (
                   <div className="field" key={k}>
@@ -348,6 +381,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
               ) : (
                 <>
                   {cmp.suggestion ? (
+                    // The suggested supplier.
                     <div className="card-body">
                       <div className="alert info" role="status">
                         <div>
@@ -368,6 +402,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
                       </div>
                     </div>
                   )}
+                  {/* One row per supplier. */}
                   <div className="table-wrap">
                     <table className="t compact">
                       <thead>
@@ -455,6 +490,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
               )}
             </Card>
           )}
+          {/* Price history. */}
           <Card
             pad={false}
             title="Price history"
@@ -492,9 +528,11 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
         </div>
       </div>
 
+      {/* Edit panel. */}
       {edit && (
         <ProductDrawer role={user.role} product={p} onClose={() => setEdit(false)} onSaved={refresh} />
       )}
+      {/* Price popup. */}
       {pricing && (
         <PriceModal
           product={p}
@@ -504,6 +542,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
           onDone={refresh}
         />
       )}
+      {/* Supplier price popup. */}
       {quote && (
         <SupplierQuoteModal
           productId={id}
@@ -513,6 +552,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
           onDone={refresh}
         />
       )}
+      {/* Confirm archive. */}
       {archive && (
         <Confirm
           title={archived ? `Restore ${p.name}?` : `Archive ${p.name}?`}
@@ -527,6 +567,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
           }
         />
       )}
+      {/* Confirm image removal. */}
       {removeImg && (
         <Confirm
           destructive
@@ -542,6 +583,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
   );
 }
 
+// PriceModal: change the selling price.
 function PriceModal({
   product,
   best,
@@ -555,15 +597,25 @@ function PriceModal({
   onClose: () => void;
   onDone: () => void;
 }) {
+  // Success messages.
   const toast = useToast();
+  // New price.
   const [price, setPrice] = useState<string>(product.sellingPrice ?? '');
+  // Why.
   const [reason, setReason] = useState('');
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Error.
   const [err, setErr] = useState<string | null>(null);
+  // The price as a number.
   const n = Number(price);
+  // Best supplier cost.
   const cost = best ? Number(best) : null;
+  // Margin at this price.
   const margin = cost && n > 0 && product.currency === 'NGN' ? ((n - cost) / n) * 100 : null;
+  // Under the minimum?
   const below = margin !== null && margin < min;
+  // save: a reason is required below the minimum margin.
   const save = async () => {
     if (!(n >= 0) || price === '') return setErr('Enter the new selling price.');
     if (below && !reason.trim())
@@ -583,6 +635,7 @@ function PriceModal({
       setBusy(false);
     }
   };
+  // The popup.
   return (
     <Modal
       title={product.sellingPrice ? 'Change selling price' : 'Set selling price'}
@@ -604,6 +657,7 @@ function PriceModal({
             {err}
           </div>
         )}
+        {/* Price before and with VAT. */}
         <div className="form-grid">
           <div className="field">
             <label htmlFor="sp">Price before VAT ({product.currency})</label>
@@ -625,6 +679,7 @@ function PriceModal({
             </div>
           </div>
         </div>
+        {/* Profit and margin preview. */}
         {cost !== null && product.currency === 'NGN' && n > 0 && (
           <div className={`alert ${margin! < 0 ? 'bad' : below ? 'warn' : 'ok'}`} role="status">
             <div>
@@ -633,6 +688,7 @@ function PriceModal({
             </div>
           </div>
         )}
+        {/* Reason. */}
         <div className="field">
           <label htmlFor="sr">Reason{below ? ' *' : ''}</label>
           <input

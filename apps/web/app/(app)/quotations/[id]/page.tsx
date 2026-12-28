@@ -17,26 +17,37 @@ import { useToast } from '@/components/Toast';
 import { Card, ErrorBox, QuoteChip, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// The stages of a quotation.
 const STEPS = ['DRAFT', 'SENT', 'ACCEPTED', 'CONVERTED'];
 
+// One quotation.
 export default function QuotationDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const toast = useToast();
   const { user, refreshBadges } = useUser();
+  // Load it.
   const { data: q, error, loading, reload } = useApi<any>(`/quotations/${id}`);
+  // Editing?
   const [editing, setEditing] = useState(false);
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Converting to a project?
   const [converting, setConverting] = useState(false);
+  // Marking rejected?
   const [rejecting, setRejecting] = useState(false);
+  // Budget and due date for conversion.
   const [conv, setConv] = useState({ budget: '', dueDate: '' });
+  // Path back to the list.
   const crumbs = [{ label: 'Quotations', href: '/quotations' }, { label: q?.number ?? 'Quotation' }];
+  // Error.
   if (error)
     return (
       <Page title="Quotation" crumbs={crumbs}>
         <ErrorBox message={error} onRetry={reload} />
       </Page>
     );
+  // Loading.
   if (loading || !q)
     return (
       <Page title="Loading…" crumbs={crumbs}>
@@ -45,6 +56,7 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
         </div>
       </Page>
     );
+  // Edit mode.
   if (editing)
     return (
       <Page title={`Edit ${q.number}`} crumbs={crumbs} sub="Saving moves the quotation back to draft.">
@@ -58,6 +70,7 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
       </Page>
     );
 
+  // act: send, accept, reject or convert.
   const act = async (path: string, msg: string, body?: unknown) => {
     setBusy(true);
     try {
@@ -71,6 +84,7 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
     }
     setBusy(false);
   };
+  // decide: approve the discount.
   const decide = async (decision: 'APPROVE') => {
     setBusy(true);
     try {
@@ -83,8 +97,11 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
     }
     setBusy(false);
   };
+  // Current stage.
   const stepIdx = STEPS.indexOf(q.status === 'EXPIRED' ? 'SENT' : q.status);
+  // Payment schedule.
   const schedule = (q.paymentSchedule ?? []) as { name: string; percent: number }[];
+  // Amount before VAT.
   const net = n(q.net);
 
   return (
@@ -96,6 +113,7 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
         </span>
       }
       sub={`${q.title} · ${q.client.name}`}
+      // Buttons allowed at each stage.
       actions={
         <>
           <a className="btn" href={`/api/quotations/${id}/pdf`} target="_blank" rel="noreferrer">
@@ -143,6 +161,7 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
         </>
       }
     >
+      {/* Progress steps. */}
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="steps" aria-label="Quotation progress">
           {['Draft', 'Sent', 'Accepted', 'Converted'].map((s, i) => (
@@ -152,6 +171,7 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
           ))}
         </div>
       </div>
+      {/* Discount waiting for, or refused, approval. */}
       {q.needsApproval && q.approval?.status !== 'APPROVED' && (
         <div
           className={`alert ${q.approval?.status === 'REJECTED' ? 'bad' : 'warn'}`}
@@ -180,6 +200,7 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
         </div>
       )}
       <div className="grid g-2-1" style={{ alignItems: 'start' }}>
+        {/* The document. */}
         <article className="paper">
           <div className="doc-head">
             <div>
@@ -204,6 +225,7 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
           </p>
           <p className="muted small">{q.client.contacts?.[0]?.name}</p>
           <h2 className="mt16">{q.title}</h2>
+          {/* Items. */}
           <table className="t mt12">
             <thead>
               <tr>
@@ -230,6 +252,7 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
               ))}
             </tbody>
           </table>
+          {/* Totals. */}
           <div className="totals">
             <div className="r">
               <span className="muted">Subtotal</span>
@@ -250,6 +273,7 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
               <span>{money(q.total, q.currency)}</span>
             </div>
           </div>
+          {/* Payment schedule. */}
           {schedule.length > 0 && (
             <>
               <div className="label mt24">Payment schedule</div>
@@ -268,6 +292,7 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
               </table>
             </>
           )}
+          {/* Notes. */}
           {q.notes && (
             <>
               <div className="label mt24">Notes</div>
@@ -275,6 +300,7 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
             </>
           )}
         </article>
+        {/* Side column. */}
         <div className="stack">
           <Card title="Details">
             <dl className="kv">
@@ -319,6 +345,7 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
           </Card>
         </div>
       </div>
+      {/* Convert to project popup. */}
       {converting && (
         <Modal
           title={`Convert ${q.number} to a project`}
@@ -404,6 +431,7 @@ export default function QuotationDetail({ params }: { params: Promise<{ id: stri
           </div>
         </Modal>
       )}
+      {/* Confirm rejection. */}
       {rejecting && (
         <Confirm
           title="Mark as rejected"

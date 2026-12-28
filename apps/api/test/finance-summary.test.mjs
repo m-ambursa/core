@@ -5,24 +5,33 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 
+// Load the built app from an ES module.
 const require = createRequire(import.meta.url);
+// A made-up secret for these tests.
 const SECRET = 'test-cron-secret-0123456789-0123456789';
+// One day in milliseconds.
 const DAY = 86_400_000;
+// The app, database, stand-in Notion and what it received.
 let app,
   base,
   db,
   notion,
   sent = [],
   notionStatus = 200;
+// Sign-in cookies.
 const cookies = {};
 
+// get: a request to the API.
 const get = (path, headers = {}) => fetch(base + path, { headers });
+// publish: trigger the Notion publish.
 const publish = (secret = SECRET) => get('/finance-summary/publish', { authorization: `Bearer ${secret}` });
+// summary: the finance summary as the Founder.
 const summary = async () => {
   const r = await get('/reports/finance-summary', { cookie: cookies.F });
   assert.equal(r.status, 200);
   return r.json();
 };
+// login: keep a person's cookie.
 const login = async (who, email, password) => {
   const r = await fetch(`${base}/auth/login`, {
     method: 'POST',
@@ -32,14 +41,18 @@ const login = async (who, email, password) => {
   assert.equal(r.status, 200);
   cookies[who] = r.headers.get('set-cookie').split(';')[0];
 };
+// near: two amounts match to the kobo.
 const near = (a, b, msg) => assert.ok(Math.abs(Number(a) - Number(b)) < 0.005, `${msg}: ${a} is not ${b}`);
 
+// Start a stand-in Notion and the app, then sign in.
 before(async () => {
+  // Never run against a live database.
   assert.match(
     process.env.DATABASE_URL ?? '',
     /@(127\.0\.0\.1|localhost)[:/]/,
     'this test only runs against a local database',
   );
+  // The stand-in records what it is sent.
   notion = createServer((req, res) => {
     let body = '';
     req.on('data', (c) => (body += c));
@@ -64,17 +77,20 @@ before(async () => {
   await login('F', process.env.SEED_FOUNDER_EMAIL, process.env.SEED_FOUNDER_PASSWORD);
   await login('S', 'staff@example.com', 'Demo-Pass-2026');
 });
+// Close everything.
 after(async () => {
   await db?.end();
   await app?.close();
   notion?.close();
 });
 
+// Permissions.
 test('only management can view it', async () => {
   assert.equal((await get('/reports/finance-summary')).status, 401);
   assert.equal((await get('/reports/finance-summary', { cookie: cookies.S })).status, 403);
 });
 
+// Same figures as the other reports.
 test('figures match the existing Ledger reports', async () => {
   const f = await summary();
   const json = async (p) => (await get(p, { cookie: cookies.F })).json();
@@ -97,6 +113,7 @@ test('figures match the existing Ledger reports', async () => {
     assert.equal(p.marginPercent, margin.rows.find((r) => r.code === p.code).marginPercent);
 });
 
+// Forecast.
 test('the forecast covers 13 weeks, adds up, and leaves out overdue money', async () => {
   const f = await summary();
   assert.equal(f.forecast.weeks.length, 13);
@@ -117,6 +134,7 @@ test('the forecast covers 13 weeks, adds up, and leaves out overdue money', asyn
   assert.equal(new Date(last) - new Date(f.forecast.weeks[0].from), 90 * DAY);
 });
 
+// Quotations and milestones.
 test('quotations and milestones match Ledger, and unsent quotations are left out', async () => {
   const f = await summary();
   const all = await (await get('/quotations', { cookie: cookies.F })).json();
@@ -136,6 +154,7 @@ test('quotations and milestones match Ledger, and unsent quotations are left out
   assert.equal(f.milestones.filter((m) => m.invoices.length).length, 2);
 });
 
+// Freshness and warnings.
 test('it shows when it was updated and warns about unmatched payments', async () => {
   const f = await summary();
   assert.ok(Date.now() - new Date(f.lastUpdated) < 60_000);
@@ -144,6 +163,7 @@ test('it shows when it was updated and warns about unmatched payments', async ()
   assert.ok(f.warnings.some((w) => w.includes('may already be paid')));
 });
 
+// Secret.
 test('publishing needs the right secret', async () => {
   for (const r of [
     await get('/finance-summary/publish'),
@@ -154,11 +174,13 @@ test('publishing needs the right secret', async () => {
   assert.equal(sent.length, 0);
 });
 
+// Sample data.
 test('sample data is never published', async () => {
   assert.equal((await publish()).status, 409);
   assert.equal(sent.length, 0);
 });
 
+// Publishing must only read.
 test('it works on a read-only database connection and adds one complete page', async () => {
   await db.query(`UPDATE "JournalEntry" SET memo = replace(memo, 'sample data', 'test')`);
   // From here every new connection refuses writes, so any write to Ledger would fail the call.
@@ -204,11 +226,13 @@ test('it works on a read-only database connection and adds one complete page', a
     assert.ok(!page.includes(secret));
 });
 
+// Failure.
 test('a Notion failure is reported, not hidden', async () => {
   notionStatus = 500;
   assert.equal((await publish()).status, 502);
 });
 
+// Switched off.
 test('it is off without its settings', async () => {
   const { config } = require('../dist/config.js');
   const keep = config.financeSummary.notionToken;

@@ -8,27 +8,37 @@ import { Icon } from '@/components/Icon';
 import { PortalShell, StateCard } from '@/components/Portal';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// How many times to check.
 const MAX_TRIES = 15; // 15 × 4 s ≈ 1 minute
 
+// The page a customer lands on after paying.
 function Complete({ token }: { token: string }) {
   const sp = useSearchParams();
   // Bachs returns here with ?checkout_id=…; older links may carry ?reference=….
+  // What Bachs sends back.
   const checkoutId = sp.get('checkout_id');
   const reference = (sp.get('reference') ?? '').split('?')[0] || null;
   const lookup = reference ?? checkoutId;
+  // The result.
   const [r, setR] = useState<any>(null);
+  // Checks made so far.
   const [tries, setTries] = useState(0);
+  // Billing email for help.
   const [email, setEmail] = useState<string | undefined>();
+  // The next check.
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Get the billing email.
   useEffect(() => {
     api<any>(`/public/pay/${encodeURIComponent(token)}`, { noRedirect: true })
       .then((v) => setEmail(v.billingEmail))
       .catch(() => undefined);
   }, [token]);
+  // Ask about the payment until it settles.
   useEffect(() => {
     if (!lookup) return;
     let cancelled = false;
+    // check: ask once, then again in 4 seconds while pending.
     const check = async (i: number) => {
       try {
         const res = await api<any>(
@@ -45,24 +55,28 @@ function Complete({ token }: { token: string }) {
       }
     };
     check(0);
+    // Stop checking when leaving.
     return () => {
       cancelled = true;
       if (timer.current) clearTimeout(timer.current);
     };
   }, [token, reference, checkoutId, lookup]);
 
+  // Link back to the invoice.
   const back = (
     <Link className="btn" href={`/pay/${token}`}>
       Back to the invoice
     </Link>
   );
   let body;
+  // No reference to check.
   if (!lookup)
     body = (
       <StateCard icon="alert" tone="warn" title="We could not find your payment reference">
         If you completed a payment, it will still be recorded. {back}
       </StateCard>
     );
+  // Still checking.
   else if (!r || (r.status === 'pending' && tries < MAX_TRIES))
     body = (
       <StateCard icon="card" title="Confirming your payment…">
@@ -73,6 +87,7 @@ function Complete({ token }: { token: string }) {
         </div>
       </StateCard>
     );
+  // Paid: show the receipt.
   else if (r.status === 'success') {
     const rc = r.receipt;
     body = (
@@ -100,6 +115,7 @@ function Complete({ token }: { token: string }) {
             </>
           )}
         </dl>
+        {/* Download it. */}
         <div className="row mt16" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
           <a
             className="btn primary"
@@ -114,6 +130,7 @@ function Complete({ token }: { token: string }) {
         </div>
       </StateCard>
     );
+    // Money arrived, being checked.
   } else if (r.status === 'review')
     body = (
       <StateCard icon="alert" tone="info" title="Payment received, being checked">
@@ -121,6 +138,7 @@ function Complete({ token }: { token: string }) {
         a receipt once it is confirmed.
       </StateCard>
     );
+  // It failed.
   else if (r.status === 'failed' || r.status === 'error')
     body = (
       <StateCard icon="x" tone="bad" title="The payment did not go through">
@@ -128,6 +146,7 @@ function Complete({ token }: { token: string }) {
         <div className="mt16">{back}</div>
       </StateCard>
     );
+  // Gave up waiting.
   else
     body = (
       <StateCard icon="alert" tone="warn" title="Still waiting for confirmation">
@@ -144,6 +163,7 @@ function Complete({ token }: { token: string }) {
   return <PortalShell billingEmail={email}>{body}</PortalShell>;
 }
 
+// The route: reads the token from the address.
 export default function CompletePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
   return (

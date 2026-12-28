@@ -10,8 +10,10 @@ import { RevenueExpenseChart } from '@/components/RevenueExpenseChart';
 import { Bar, Card, Delta, Empty, ErrorBox, Kpi, Skeleton } from '@/components/ui';
 import { Icon } from '@/components/Icon';
 
+// Time ranges.
 type Period = 'MTD' | 'QTD' | 'YTD' | '12M';
 
+// range: the first and last day of a range.
 function range(p: Period) {
   const t = new Date();
   const y = t.getUTCFullYear();
@@ -27,15 +29,22 @@ function range(p: Period) {
   return { from: isoDate(from), to: isoDate(t) };
 }
 
+// Shades for the cash split bar.
 const SPLIT = ['#171717', '#3A3A3A', '#6B6B66', '#A6A6A6', '#D4D4D4', '#E4E4DF'];
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// The dashboard.
 export default function Dashboard() {
+  // Two-factor reminder and menu counts.
   const { mustEnrolTotp, badges } = useUser();
+  // Chosen range.
   const [period, setPeriod] = useState<Period>('YTD');
+  // Its dates.
   const r = useMemo(() => range(period), [period]);
+  // Company figures.
   const { data, error, loading, reload } = useApi<any>(`/dashboard${qs(r)}`);
   const k = data?.kpis;
+  // Hardware figures.
   const { data: hw } = useApi<any>('/hardware/overview');
 
   return (
@@ -43,6 +52,7 @@ export default function Dashboard() {
       title="Dashboard"
       sub={`${date(r.from)} – ${date(r.to)} · compared with the same period last year`}
       eyebrow="00 — Overview"
+      // Range switch.
       actions={
         <div className="seg" role="group" aria-label="Period">
           {(['MTD', 'QTD', 'YTD', '12M'] as Period[]).map((p) => (
@@ -53,6 +63,7 @@ export default function Dashboard() {
         </div>
       }
     >
+      {/* Remind them to turn on two-factor. */}
       {mustEnrolTotp && (
         <div className="alert warn" style={{ marginBottom: 16 }}>
           <div className="grow">
@@ -66,6 +77,7 @@ export default function Dashboard() {
       )}
       {error && <ErrorBox message={error} onRetry={reload} />}
       <div className="dash">
+        {/* Headline figures. */}
         <div className="grid g5 dash-kpis">
           <Kpi
             loading={loading}
@@ -114,6 +126,7 @@ export default function Dashboard() {
 
         {data &&
           (() => {
+            // Phones: what needs a decision, before the long scroll.
             // Phones: the things that need a decision, one tap away, before the long scroll.
             const items = [
               {
@@ -140,6 +153,7 @@ export default function Dashboard() {
           })()}
 
         <div className="grid g-2-1 mt16">
+          {/* Revenue against expenses. */}
           <Card title="Revenue vs expenses" sub="Last 12 months, NGN">
             {loading ? (
               <div className="skeleton" style={{ height: 220 }} />
@@ -147,6 +161,7 @@ export default function Dashboard() {
               <RevenueExpenseChart series={data?.series ?? []} />
             )}
           </Card>
+          {/* Cash this month, split by account. */}
           <Card title="Cash this month" sub={data ? `Since ${date(data.cash.monthStart)}` : undefined}>
             {loading || !data ? (
               <div className="skeleton" style={{ height: 200 }} />
@@ -196,6 +211,7 @@ export default function Dashboard() {
         </div>
 
         <div className="grid g2 mt16">
+          {/* Revenue by client. */}
           <Card title="Revenue by client" sub="Income tagged to each client">
             {loading ? (
               <Skeleton rows={4} cols={2} />
@@ -213,6 +229,7 @@ export default function Dashboard() {
               ))
             )}
           </Card>
+          {/* Revenue by project. */}
           <Card title="Revenue by project" pad={false}>
             {loading ? (
               <Skeleton rows={4} cols={4} />
@@ -265,6 +282,7 @@ export default function Dashboard() {
         </div>
 
         <div className="grid g2 mt16">
+          {/* Latest money in and out. */}
           <Card
             title="Recent transactions"
             pad={false}
@@ -313,6 +331,7 @@ export default function Dashboard() {
               </>
             )}
           </Card>
+          {/* Waiting for approval. */}
           <Card
             id="approvals"
             title="Pending approvals"
@@ -355,6 +374,7 @@ export default function Dashboard() {
         </div>
 
         <div className="grid g3 mt16">
+          {/* Overdue invoices. */}
           <Card id="overdue" title="Overdue invoices" pad={false}>
             {loading ? (
               <Skeleton rows={3} cols={2} />
@@ -381,6 +401,7 @@ export default function Dashboard() {
               </table>
             )}
           </Card>
+          {/* Due soon. */}
           <Card title="Upcoming payments" sub="Due in the next 30 days" pad={false}>
             {loading ? (
               <Skeleton rows={3} cols={2} />
@@ -407,6 +428,7 @@ export default function Dashboard() {
               </table>
             )}
           </Card>
+          {/* Expenses still to pay. */}
           <Card title="Approved, unpaid expenses" pad={false}>
             {loading ? (
               <Skeleton rows={3} cols={2} />
@@ -430,6 +452,7 @@ export default function Dashboard() {
           </Card>
         </div>
       </div>
+      {/* Hardware summary. */}
       {hw && (
         <Card
           className="mt16"

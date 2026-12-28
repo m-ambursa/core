@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { Page } from '@/components/Page';
 import { QuoteEditor } from '@/components/QuoteEditor';
 
+// NewQuote: a blank quotation, for a client if one is in the address.
 function NewQuote() {
   const params = useSearchParams();
   return (
@@ -13,6 +14,7 @@ function NewQuote() {
   );
 }
 
+// The New quotation page.
 export default function NewQuotePage() {
   return (
     <Suspense fallback={null}>

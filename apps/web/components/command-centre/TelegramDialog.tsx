@@ -8,6 +8,7 @@ import { when, day } from './shared';
 import type { Block, NotifyData } from './types';
 
 /** Connects one private Telegram chat and lists what is sent there. */
+// The Telegram popup.
 export function TelegramDialog({
   block,
   close,
@@ -18,16 +19,22 @@ export function TelegramDialog({
   reload: () => void;
 }) {
   const toast = useToast();
+  // The link to the bot.
   const [link, setLink] = useState<{ url: string; bot: string } | null>(null);
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Error.
   const [err, setErr] = useState<string | null>(null);
+  // act: run one Telegram action.
   const act = async (path: string, ok?: string) => {
     setBusy(true);
     setErr(null);
     try {
       const r = await post<{ url: string; bot: string }>(`/command-centre/telegram/${path}`);
+      // Show the link.
       if (path === 'start') setLink(r);
       if (ok) toast(ok);
+      // Otherwise refresh.
       if (path !== 'start' && path !== 'test') {
         setLink(null);
         reload();
@@ -37,6 +44,7 @@ export function TelegramDialog({
     }
     setBusy(false);
   };
+  // Current settings.
   const d = block.ok ? block.data : null;
   return (
     <Modal title="Telegram notifications" onClose={close}>
@@ -44,11 +52,13 @@ export function TelegramDialog({
         {err && <ErrorBox message={err} />}
         {!d ? (
           <ErrorBox message={block.ok ? '' : block.error} onRetry={reload} />
-        ) : !d.botReady ? (
+        ) : // No bot token yet.
+        !d.botReady ? (
           <p>
             <strong>Not set up yet.</strong> The Telegram bot token has to be added in Vercel first.
           </p>
-        ) : d.connected ? (
+        ) : // Connected: status,
+        d.connected ? (
           <>
             <p>
               <strong>Connected.</strong> You are told about decisions, due tasks and follow-ups, payments,
@@ -77,6 +87,7 @@ export function TelegramDialog({
               )}
             </dl>
             <div className="row">
+              {/* test */}
               <button
                 className="btn primary"
                 disabled={busy}
@@ -84,6 +95,7 @@ export function TelegramDialog({
               >
                 Send a test
               </button>
+              {/* and disconnect. */}
               <button
                 className="btn"
                 disabled={busy}
@@ -93,7 +105,8 @@ export function TelegramDialog({
               </button>
             </div>
           </>
-        ) : link ? (
+        ) : // Linking: open the bot, then finish.
+        link ? (
           <>
             <p>
               1. Open the bot and press <strong>Start</strong>.
@@ -111,6 +124,7 @@ export function TelegramDialog({
             </button>
           </>
         ) : (
+          // Not connected: offer to connect.
           <>
             <p>
               Connect your own Telegram. Only your chat gets the messages, and nothing can be approved from
@@ -121,6 +135,7 @@ export function TelegramDialog({
             </button>
           </>
         )}
+        {/* Notion's confirmation code. */}
         {d?.notionToken && (
           <div>
             <div className="label">Code from Notion</div>
@@ -131,6 +146,7 @@ export function TelegramDialog({
             <code className="cc-code">{d.notionToken}</code>
           </div>
         )}
+        {/* What the messages contain. */}
         <p className="muted small">
           Messages contain request titles, invoice numbers and amounts. Client names from invoices are left
           out.

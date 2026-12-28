@@ -9,10 +9,13 @@ import { freemem, tmpdir } from 'node:os';
 import { MODEL, readPrompt, readText } from '../config.mjs';
 import { checkReply } from './check-reply.mjs';
 
+// Longest a test may take.
 const TIME_LIMIT_MS = 110_000;
+// Memory use, to decide how many run at once.
 const MEMORY_PER_TEST = 2.2e8; // measured peak is 180 MB
 const MEMORY_KEPT_FREE = 3e8;
 
+// Added to the prompt: no tools, reply in JSON.
 const TEST_MODE = `
 
 ## This is a test
@@ -21,6 +24,7 @@ You have no tools. The records you would have read are in the message, and nothi
 {"result":"the Result value for the Agent log","writes":[{"action":"add","target":"database or page name from the Records table","fields":{"Property":"value"},"body":"page text, if any"}],"message":"your final message to the founder"}
 List every write you would make, including the Agent log row. If you would do anything other than add a record, list it with its real action name.`;
 
+// The shape the reply must have.
 const text = { type: 'string' };
 const REPLY_SCHEMA = {
   type: 'object',
@@ -50,14 +54,18 @@ const SWITCHED_DEPARTMENTS = {
   admin: 'Admin',
 };
 
+// buildMessage: the prompt plus this test's records.
 function buildMessage(testCase) {
   const departmentSwitch = SWITCHED_DEPARTMENTS[testCase.agent]
-    ? `"Department" switch row for this department: ${testCase.dept ?? 'On is ticked'}.\n`
+    ? // The department's switch.
+      `"Department" switch row for this department: ${testCase.dept ?? 'On is ticked'}.\n`
     : '';
+  // Any templates the case needs.
   const templates = (testCase.template ?? [])
     .map((name) => `\n\nTemplate page, fetched:\n\n${readText(`templates/${name}.md`)}`)
     .join('');
 
+  // Assemble the message.
   return (
     readPrompt(testCase.agent) +
     TEST_MODE +
@@ -71,7 +79,9 @@ function buildMessage(testCase) {
   );
 }
 
+// askAgent: send one test to the model.
 function askAgent(testCase) {
+  // No tools and no saved session.
   const options = [
     ['-p'],
     ['--model', MODEL],
@@ -85,8 +95,10 @@ function askAgent(testCase) {
     ['--system-prompt', '"You are the agent described in the message. Follow it."'],
   ].flat();
 
+  // Run it and collect the output.
   return new Promise((resolve) => {
     const child = spawn('claude', options, { shell: true, cwd: tmpdir() });
+    // Stop it if it takes too long.
     const timer = setTimeout(() => child.kill(), TIME_LIMIT_MS);
     let output = '';
     let errors = '';
@@ -100,6 +112,7 @@ function askAgent(testCase) {
   });
 }
 
+// readStructuredReply: pull the reply out of the output.
 function readStructuredReply(output) {
   try {
     const reply = JSON.parse(output).structured_output;
@@ -109,14 +122,17 @@ function readStructuredReply(output) {
   }
 }
 
+// The test cases, or only those named.
 const allCases = JSON.parse(readText('tests/cases.json'));
 const chosen = process.argv.slice(2);
 const queue = chosen.length
   ? chosen.flatMap((id) => allCases.filter((testCase) => testCase.id === id))
   : [...allCases];
+// Run as many at once as memory allows.
 const workers = Math.max(2, Math.min(8, Math.floor((freemem() - MEMORY_KEPT_FREE) / MEMORY_PER_TEST)));
 const results = [];
 
+// work: take tests from the queue until none are left.
 async function work() {
   for (let testCase; (testCase = queue.shift());) {
     const raw = await askAgent(testCase);
@@ -127,15 +143,19 @@ async function work() {
   }
 }
 
+// Start the workers.
 console.log(queue.length, 'tests,', workers, 'at a time');
 await Promise.all(Array.from({ length: workers }, work));
 
+// Summary.
 const failed = results.filter((result) => !result.pass);
 console.log(`${results.length - failed.length} of ${results.length} passed`);
+// Show full replies for named tests, otherwise save a report.
 if (chosen.length) {
   for (const result of failed) console.log('\n---', result.id, `\n${result.raw}`);
 } else {
   const report = { at: new Date().toISOString(), model: MODEL, results };
   writeFileSync(new URL('last-run.json', import.meta.url), JSON.stringify(report, null, 1));
 }
+// Fail if anything failed.
 process.exit(results.length && !failed.length ? 0 : 1);

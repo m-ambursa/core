@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast';
 import { Card, Empty, ErrorBox, Kpi, PaymentChip, Skeleton, Tabs } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Payment method names.
 const METHOD: Record<string, string> = {
   CARD: 'Card',
   VIRTUAL_ACCOUNT: 'Virtual account',
@@ -17,24 +18,34 @@ const METHOD: Record<string, string> = {
   OTHER: 'Other',
 };
 
+// The payments page.
 export default function PaymentsPage() {
   const toast = useToast();
+  // Payments and links.
   const { data, error, loading, reload } = useApi<any>('/payments');
+  // Which tab.
   const [tab, setTab] = useState<'payments' | 'links'>('payments');
   const payments: any[] = data?.payments ?? [];
   const links: any[] = data?.links ?? [];
+  // Successful payments only.
   const ok = payments.filter((p) => p.status === 'SUCCESSFUL');
+  // Those from this month.
   const thisMonth = ok.filter(
     (p) => (p.paidAt ?? p.createdAt).slice(0, 7) === new Date().toISOString().slice(0, 7),
   );
+  // Those paid through Bachs.
   const online = ok.filter((p) => p.provider === 'bachs');
-  const review = payments.filter((p) => p.status === 'PENDING' || p.status === 'PENDING_VERIFICATION' || p.status === 'REVIEW');
+  // Those still waiting.
+  const review = payments.filter(
+    (p) => p.status === 'PENDING' || p.status === 'PENDING_VERIFICATION' || p.status === 'REVIEW',
+  );
   return (
     <Page
       title="Payments"
       sub="Money received against invoices, and the links clients pay through"
       eyebrow="01 — Business"
       actions={
+        // Money not yet in the bank.
         <Link className="btn" href="/transactions?view=settlement">
           <Icon name="bank" />
           Awaiting settlement
@@ -44,6 +55,7 @@ export default function PaymentsPage() {
       {error && <ErrorBox message={error} onRetry={reload} />}
       <div className="grid g4">
         <Kpi
+          // Headline numbers.
           loading={loading}
           label="Received this month"
           value={money(
@@ -75,6 +87,7 @@ export default function PaymentsPage() {
       <div className="mt16">
         <Tabs
           value={tab}
+          // Tabs.
           onChange={setTab}
           items={[
             { value: 'payments', label: 'Payments', count: payments.length },
@@ -87,11 +100,13 @@ export default function PaymentsPage() {
           <Skeleton rows={6} cols={6} />
         ) : tab === 'payments' ? (
           !payments.length ? (
+            // Payments tab.
             <Empty title="No payments yet. They appear here when a client pays or you record a payment." />
           ) : (
             <>
               <div className="table-wrap wide-table">
                 <table className="t">
+                  {/* Table for wide screens. */}
                   <thead>
                     <tr>
                       <th>Receipt</th>
@@ -150,6 +165,7 @@ export default function PaymentsPage() {
               </div>
               <div className="mobile-list">
                 {payments.map((p) => (
+                  // List for phones.
                   <Link
                     key={p.id}
                     href={p.invoice ? `/invoices/${p.invoice.id}` : `/hardware/orders/${p.hardwareOrderId}`}
@@ -168,6 +184,7 @@ export default function PaymentsPage() {
           )
         ) : !links.length ? (
           <Empty
+            // Links tab.
             title="No active payment links. Generate one from an issued invoice."
             action={
               <Link className="btn" href="/invoices?status=ISSUED">
@@ -193,6 +210,7 @@ export default function PaymentsPage() {
                   <tr key={l.id}>
                     <td>
                       {l.invoice ? (
+                        // What each link pays for.
                         <Link className="link mono" href={`/invoices/${l.invoice.id}`}>
                           {l.invoice.number}
                         </Link>
@@ -207,12 +225,16 @@ export default function PaymentsPage() {
                     <td className="nowrap">{date(l.expiresAt)}</td>
                     <td className="num">
                       {l.invoice
-                        ? money(n(l.invoice.total) - n(l.invoice.amountPaid) - n(l.invoice.creditedAmount), l.invoice.currency)
+                        ? money(
+                            n(l.invoice.total) - n(l.invoice.amountPaid) - n(l.invoice.creditedAmount),
+                            l.invoice.currency,
+                          )
                         : money(l.amount ?? l.hardwareOrder?.total)}
                     </td>
                     <td className="nowrap">
                       <button
                         className="btn sm"
+                        // Copy the link.
                         onClick={async () => {
                           await navigator.clipboard.writeText(l.url).catch(() => undefined);
                           toast('Payment link copied.');

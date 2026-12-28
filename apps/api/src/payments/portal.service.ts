@@ -27,10 +27,14 @@ export class PortalService {
    * The link with what it is for. A link to a hardware order that has no invoice yet is shown
    * through the same shape as an invoice: the order number, its lines and what is still owed.
    */
+  // load: find a payment link and what it pays for.
   private async load(token: string) {
+    // Reject tokens of the wrong length before searching.
     if (!token || token.length < 16 || token.length > 64)
       throw new NotFoundException('This payment link is not valid.');
+    // Include the client's billing contact.
     const clientInclude = { include: { contacts: { where: { isBilling: true }, take: 1 } } } as const;
+    // Look up the link.
     const link = await this.prisma.paymentLink.findUnique({
       where: { token },
       include: {
@@ -44,11 +48,17 @@ export class PortalService {
         hardwareOrder: { include: { client: clientInclude, lines: { orderBy: { sort: 'asc' } } } },
       },
     });
+    // No such link.
     if (!link) throw new NotFoundException('This payment link is not valid.');
+    // Separate the invoice and order from the rest.
     const { invoice, hardwareOrder: o, ...rest } = link;
+    // An invoice link is ready as it is.
     if (invoice) return { ...rest, orderId: null, invoice };
+    // A link must have one or the other.
     if (!o) throw new NotFoundException('This payment link is not valid.');
+    // Money already held for the order.
     const held = await this.orderMoney.held(o.id);
+    // Work out the order's payment status.
     const status: InvoiceStatus =
       o.stage === 'CANCELLED'
         ? 'VOID'
@@ -57,9 +67,11 @@ export class PortalService {
           : held.greaterThan(0)
             ? 'PARTIALLY_PAID'
             : 'ISSUED';
+    // Show delivery as its own line, if charged.
     const delivery = D(o.deliveryCharge).isZero()
       ? []
       : [{ description: 'Delivery', quantity: 1, unitPrice: o.deliveryCharge, amount: o.deliveryCharge }];
+    // Present the order in the shape of an invoice.
     return {
       ...rest,
       orderId: o.id,
@@ -87,24 +99,31 @@ export class PortalService {
   }
 
   /** How payments for this link are filed. */
+  // target: which record a payment belongs to.
   private target(link: { orderId: string | null; invoiceId: string | null }) {
+    // The order, or the invoice.
     return link.orderId ? { hardwareOrderId: link.orderId } : { invoiceId: link.invoiceId! };
   }
 
+  // owns: does a payment belong to this link?
   private owns(
     link: { orderId: string | null; invoiceId: string | null },
     p: { invoiceId: string | null; hardwareOrderId: string | null },
   ) {
+    // Compare the order or invoice ids.
     return link.orderId ? p.hardwareOrderId === link.orderId : p.invoiceId === link.invoiceId;
   }
 
+  // lastReceipt: the latest successful payment.
   private lastReceipt(link: { orderId: string | null; invoiceId: string | null }) {
+    // Newest first.
     return this.prisma.payment.findFirst({
       where: { ...this.target(link), status: 'SUCCESSFUL' },
       orderBy: { paidAt: 'desc' },
     });
   }
 
+  // receiptView: the receipt details the payer may see.
   private receiptView(
     p: {
       id: string;
@@ -118,7 +137,9 @@ export class PortalService {
     },
     invoice: { number: string; total: unknown; amountPaid: unknown },
   ) {
+    // Extra stored details.
     const m = (p.metadata ?? {}) as Record<string, unknown>;
+    // Only safe fields are returned.
     return {
       id: p.id,
       receiptNumber: p.receiptNumber,
@@ -133,11 +154,15 @@ export class PortalService {
     };
   }
 
+  // view: what the payment page shows.
   async view(token: string) {
+    // Find the link.
     const link = await this.load(token);
     const inv = link.invoice;
+    // Company details.
     const org = await this.settings.get('org');
     const billingEmail = org.email;
+    // Fields every answer includes.
     const base = {
       billingEmail,
       invoiceNumber: inv.number,
@@ -146,19 +171,28 @@ export class PortalService {
       clientName: inv.client.name,
       website: org.website,
     };
+    // Cancelled invoice.
     if (inv.status === 'VOID') return { state: 'void', ...base };
+    // Already paid: show the receipt.
     if (inv.status === 'PAID') {
       const p = await this.lastReceipt(link);
       return { state: 'paid', ...base, receipt: p ? this.receiptView(p, inv) : null };
     }
+    // Switched off.
     if (!link.active) return { state: 'inactive', ...base };
+    // Past its end date.
     if (link.expiresAt < new Date()) return { state: 'expired', ...base };
+    // Not open for payment.
     if (!isOpen(inv)) return { state: 'inactive', ...base };
+    // A payment waiting for review?
     const review = await this.prisma.transaction.findFirst({
       where: { matchStatus: 'UNMATCHED', raw: { path: ['invoiceHint'], equals: inv.id } },
     });
+    // What is still owed.
     const balance = balanceOf(inv);
+    // A link may ask for less than the balance.
     const amountDue = link.amount && D(link.amount).lessThan(balance) ? D(link.amount) : balance;
+    // Everything the page needs.
     return {
       state: review ? 'review' : 'payable',
       ...base,
@@ -183,6 +217,7 @@ export class PortalService {
       amountDue,
       allowPartial: link.allowPartial,
       minPartAmount: inv.minPartAmount,
+      // Only these two methods are offered.
       methods: link.methods.filter((m) => m === 'CARD' || m === 'VIRTUAL_ACCOUNT'),
       cardAvailable: this.bachs.configured() && inv.currency === 'NGN' && link.methods.includes('CARD'),
       virtualAccountAvailable:
@@ -196,56 +231,84 @@ export class PortalService {
   }
 
   /** Whether Bachs has issued the business's NGN collection account (cached by the client). */
+  // collectionAccountReady: can bank transfer be offered?
   private async collectionAccountReady(): Promise<boolean> {
+    // Not without Bachs.
     if (!this.bachs.configured()) return false;
     try {
+      // True if the account exists.
       return !!(await this.bachs.virtualAccount());
     } catch {
+      // Treat errors as "not available".
       return false;
     }
   }
 
+  // payable: like load, but only if it can be paid now.
   private async payable(token: string) {
     const link = await this.load(token);
     const inv = link.invoice;
+    // The invoice must be open.
     if (inv.status === 'VOID' || !isOpen(inv))
       throw new BadRequestException('This invoice is not open for payment.');
+    // The link must be active and in date.
     if (!link.active || link.expiresAt < new Date())
       throw new BadRequestException(
         `This payment link has expired. Email ${(await this.settings.get('org')).email} for a new one.`,
       );
+    // Good to use.
     return link;
   }
 
+  // resolveAmount: decide how much to charge.
   private resolveAmount(link: Awaited<ReturnType<PortalService['payable']>>, requested?: number) {
     const inv = link.invoice;
+    // Balance owed.
     const balance = balanceOf(inv);
+    // Fixed amount on the link, if any.
     const fixed = link.amount ? D(link.amount) : null;
+    // The usual amount due.
     const due = fixed && fixed.lessThan(balance) ? fixed : balance;
+    // The payer chose nothing: charge that.
     if (requested === undefined || requested === null) return due;
+    // Round what they typed.
     const amt = r2(requested);
+    // Same as due.
     if (amt.equals(due)) return due;
+    // Part payment must be allowed.
     if (!link.allowPartial)
       throw new BadRequestException(
         `This link is for ${fmt(due, inv.currency)}. Part payments are not enabled.`,
       );
+    // Never more than the balance.
     if (amt.greaterThan(balance))
       throw new BadRequestException(`The amount is more than the balance of ${fmt(balance, inv.currency)}.`);
+    // Respect the minimum, unless clearing the balance.
     if (inv.minPartAmount && amt.lessThan(inv.minPartAmount) && !amt.equals(balance))
       throw new BadRequestException(`The minimum part payment is ${fmt(inv.minPartAmount, inv.currency)}.`);
+    // Must be above zero.
     if (amt.lessThanOrEqualTo(0)) throw new BadRequestException('Enter an amount above zero.');
+    // Accept it.
     return amt;
   }
 
+  // card: start an online payment.
   async card(token: string, body: { amount?: number; email?: string }) {
+    // Check the link.
     const link = await this.payable(token);
     const inv = link.invoice;
+    // Naira only, and card must be allowed.
     if (inv.currency !== 'NGN' || !link.methods.includes('CARD'))
       throw new BadRequestException('Online payment is not available for this invoice.');
+    // The amount.
     const amount = this.resolveAmount(link, body.amount);
+    // Where to send the receipt.
     const email = inv.client.contacts[0]?.email || inv.client.email || body.email;
+    // An email is required.
     if (!email) throw new BadRequestException('Enter the email address the receipt should go to.');
+    // A unique reference: invoice digits plus random characters.
     const reference = `NCL-${inv.number.replace(/\D/g, '')}-${randomBytes(4).toString('hex')}`;
+    // Open the Bachs page.
     const checkout = await this.bachs.createCheckout({
       amount: r2(amount).toFixed(2),
       currency: 'NGN',
@@ -261,6 +324,7 @@ export class PortalService {
         paymentLinkId: link.id,
       },
     });
+    // Save the expected payment as pending.
     await this.prisma.payment.create({
       data: {
         ...this.target(link),
@@ -279,6 +343,7 @@ export class PortalService {
         },
       },
     });
+    // Send the browser to Bachs.
     return {
       authorizationUrl: checkout.checkout_url,
       checkoutUrl: checkout.checkout_url,
@@ -291,16 +356,22 @@ export class PortalService {
    * Bachs issues one permanent NGN account per business, not one per client. The client pays into it with
    * the invoice number in the narration, and the deposit is matched to the invoice when it arrives.
    */
+  // virtualAccount: show our account for a bank transfer.
   async virtualAccount(token: string) {
+    // Check the link.
     const link = await this.payable(token);
     const inv = link.invoice;
+    // Naira only, and transfers must be allowed.
     if (inv.currency !== 'NGN' || !link.methods.includes('VIRTUAL_ACCOUNT'))
       throw new BadRequestException('Virtual account payment is not available for this invoice.');
+    // Get the account.
     const va = await this.bachs.virtualAccount();
+    // None available.
     if (!va)
       throw new BadRequestException(
         `Transfer to our account is not available right now. Pay online, or email ${(await this.settings.get('org')).email}.`,
       );
+    // Account details, with the number to quote as the note.
     return {
       accountNumber: va.account_number,
       bankName: va.bank_name,
@@ -311,8 +382,11 @@ export class PortalService {
     };
   }
 
+  // verify: after returning from Bachs, check the result.
   async verify(token: string, q: { reference?: string; checkoutId?: string }) {
+    // Find the link.
     const link = await this.load(token);
+    // Find the expected payment by reference or checkout id.
     const intent = q.reference
       ? await this.prisma.payment.findUnique({ where: { providerRef: q.reference } })
       : await this.prisma.payment.findFirst({
@@ -322,9 +396,12 @@ export class PortalService {
             metadata: { path: ['checkoutId'], equals: q.checkoutId },
           },
         });
+    // It must belong to this link.
     if (!intent || !this.owns(link, intent))
       throw new NotFoundException('We could not find that payment reference for this invoice.');
+    // Already confirmed.
     if (intent.status === 'SUCCESSFUL') return this.result(link, intent.id);
+    // Already failed.
     if (intent.status === 'FAILED')
       return {
         status: 'failed',
@@ -332,15 +409,21 @@ export class PortalService {
           ((intent.metadata as Record<string, unknown>)?.gatewayResponse as string) ??
           'The payment was declined.',
       };
+    // The checkout to ask Bachs about.
     const checkoutId = (intent.metadata as Record<string, unknown> | null)?.checkoutId as string | undefined;
+    // Cannot check yet.
     if (!this.bachs.configured() || !checkoutId) return { status: 'pending' };
+    // Ask Bachs directly; do not trust the browser.
     const c = collectionFromSession(await this.bachs.getCheckout(checkoutId));
+    // The reply must be for this payment.
     if (c.reference !== intent.providerRef) return { status: 'pending' };
+    // Paid: book it.
     if (c.outcome === 'succeeded') {
       const r = await this.gateway.bookCollection(c);
       if (r.status === 'review') return { status: 'review' };
       return this.result(link, intent.id);
     }
+    // Failed: record it.
     if (c.outcome === 'failed') {
       const r = await this.gateway.bookCollection(c, { final: true });
       return {
@@ -348,27 +431,39 @@ export class PortalService {
         reason: r.status === 'failed' ? r.reason : 'The payment was not completed.',
       };
     }
+    // Still waiting.
     return { status: 'pending', reference: intent.providerRef };
   }
 
+  // result: the answer after a payment.
   private async result(link: { token: string }, paymentId: string) {
+    // Load the payment.
     const p = await this.prisma.payment.findUnique({ where: { id: paymentId } });
     // Read the link again so the balance reflects this payment.
+    // Reload for the new balance.
     const { invoice: inv } = await this.load(link.token);
+    // Not successful yet:
     if (!p || p.status !== 'SUCCESSFUL') {
+      // is it waiting for review?
       const review = await this.prisma.transaction.findFirst({
         where: { matchStatus: 'UNMATCHED', raw: { path: ['invoiceHint'], equals: inv.id } },
       });
       return { status: review ? 'review' : 'pending' };
     }
+    // Success, with the receipt.
     return { status: 'success', receipt: this.receiptView(p, inv) };
   }
 
+  // receiptFor: allow a payer to download a receipt.
   async receiptFor(token: string, paymentId: string) {
+    // Find the link.
     const link = await this.load(token);
+    // Find the payment.
     const p = await this.prisma.payment.findUnique({ where: { id: paymentId } });
+    // It must belong to the link and be successful.
     if (!p || !this.owns(link, p) || p.status !== 'SUCCESSFUL')
       throw new NotFoundException('Receipt not found.');
+    // Return it.
     return p;
   }
 }

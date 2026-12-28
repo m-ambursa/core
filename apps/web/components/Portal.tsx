@@ -15,6 +15,7 @@ export function PortalShell({
 }) {
   return (
     <div className="portal">
+      {/* Logo and "secure payment". */}
       <header className="portal-head">
         <div className="in">
           <Logo variant="dark" size={20} />
@@ -24,9 +25,11 @@ export function PortalShell({
           </span>
         </div>
       </header>
+      {/* Page content. */}
       <main className="portal-main" id="main">
         {children}
       </main>
+      {/* Reassurance and contact. */}
       <footer className="portal-foot">
         Card and bank payments are processed by licensed payment providers. NexCove never sees or stores your
         card details.
@@ -46,6 +49,7 @@ export function PortalShell({
 }
 
 /** One large message on the payment pages, such as "paid" or "link not valid". */
+// StateCard: the icon, title and text.
 export function StateCard({
   icon,
   title,
@@ -59,6 +63,7 @@ export function StateCard({
 }) {
   return (
     <div className="card" style={{ maxWidth: 560, margin: '24px auto', padding: 32, textAlign: 'center' }}>
+      {/* The round icon. */}
       <div
         style={{
           width: 56,
@@ -73,6 +78,7 @@ export function StateCard({
       >
         <Icon name={icon} size={26} />
       </div>
+      {/* Title and message. */}
       <h1 style={{ fontSize: 22, margin: '0 0 8px' }}>{title}</h1>
       <div className="muted">{children}</div>
     </div>

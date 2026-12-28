@@ -16,6 +16,7 @@ import { useToast } from '@/components/Toast';
 import { Bar, Card, Empty, ErrorBox, InvoiceChip, PaymentChip, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Names of payment methods.
 const METHOD_LABEL: Record<string, string> = {
   CARD: 'Card',
   VIRTUAL_ACCOUNT: 'Virtual account',
@@ -24,30 +25,44 @@ const METHOD_LABEL: Record<string, string> = {
   OTHER: 'Other',
 };
 
+// One invoice.
 export default function InvoiceDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  // Who is signed in.
   const { user, refreshBadges } = useUser();
+  // Success messages.
   const toast = useToast();
+  // Load it.
   const { data: inv, error, loading, reload } = useApi<any>(`/invoices/${id}`);
+  // The open popup.
   const [modal, setModal] = useState<null | 'link' | 'pay' | 'void' | 'issue' | 'disable'>(null);
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Popup error.
   const [formErr, setFormErr] = useState<string | null>(null);
+  // Payment link form.
   const [link, setLink] = useState({
     amount: '',
     allowPartial: false,
     expiresAt: '',
     methods: [] as string[],
   });
+  // Manual payment form.
   const [pay, setPay] = useState({ amount: '', date: isoDate(), method: 'BANK_TRANSFER', reference: '' });
+  // Why it is being voided.
   const [reason, setReason] = useState('');
+  // Link being disabled.
   const [disableId, setDisableId] = useState<string | null>(null);
+  // Path back to the list.
   const crumbs = [{ label: 'Invoices', href: '/invoices' }, { label: inv?.number ?? 'Invoice' }];
+  // Error.
   if (error)
     return (
       <Page title="Invoice" crumbs={crumbs}>
         <ErrorBox message={error} onRetry={reload} />
       </Page>
     );
+  // Loading.
   if (loading || !inv)
     return (
       <Page title="Loading…" crumbs={crumbs}>
@@ -57,9 +72,13 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
       </Page>
     );
 
+  // Still awaiting money?
   const open = inv.status === 'ISSUED' || inv.status === 'PARTIALLY_PAID';
+  // The link that still works.
   const activeLink = inv.links.find((l: any) => l.usable);
+  // Online methods work for naira only.
   const defaultMethods = inv.currency === 'NGN' ? ['CARD', 'VIRTUAL_ACCOUNT'] : [];
+  // run: do an action, close the popup, reload.
   const run = async (fn: () => Promise<unknown>, msg: string) => {
     setBusy(true);
     setFormErr(null);
@@ -74,10 +93,12 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
     }
     setBusy(false);
   };
+  // copy: put the link on the clipboard.
   const copy = async (text: string) => {
     await navigator.clipboard.writeText(text).catch(() => undefined);
     toast('Payment link copied.');
   };
+  // openModal: reset the form, then open it.
   const openModal = (m: typeof modal) => {
     setFormErr(null);
     if (m === 'link')
@@ -95,6 +116,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
   return (
     <Page
       crumbs={crumbs}
+      // Number, client and project.
       title={
         <span className="row">
           {inv.number} <InvoiceChip status={inv.status} overdueDays={inv.overdueDays} />
@@ -117,6 +139,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
           {inv.milestone && <> · milestone {inv.milestone.sequence}</>}
         </>
       }
+      // Buttons allowed by role and status.
       actions={
         <>
           <a className="btn" href={`/api/invoices/${id}/pdf`} target="_blank" rel="noreferrer">
@@ -146,6 +169,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
         </>
       }
     >
+      {/* Voided notice. */}
       {inv.status === 'VOID' && (
         <div className="alert info" style={{ marginBottom: 16 }}>
           Voided on {date(inv.voidedAt)}: {inv.voidReason}. The issue entry was reversed.
@@ -153,6 +177,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
       )}
       <div className="grid g-2-1" style={{ alignItems: 'start' }}>
         <div className="stack">
+          {/* The document. */}
           <article className="paper">
             <div className="doc-head">
               <div>
@@ -212,6 +237,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
                 </dl>
               </div>
             </div>
+            {/* Items. */}
             <table className="t mt16">
               <thead>
                 <tr>
@@ -237,6 +263,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
                 ))}
               </tbody>
             </table>
+            {/* Totals. */}
             <div className="totals">
               <div className="r">
                 <span className="muted">Subtotal</span>
@@ -276,6 +303,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
               </>
             )}
           </article>
+          {/* Payments and receipts. */}
           <Card title="Payments" pad={false}>
             {!inv.payments.length ? (
               <Empty title="No payments recorded yet." />
@@ -328,6 +356,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
               </div>
             )}
           </Card>
+          {/* The accounting entry. */}
           {inv.journal && (
             <Card
               title={
@@ -347,6 +376,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
           )}
         </div>
         <div className="stack">
+          {/* Balance. */}
           <Card title="Balance">
             <div className="amount-xl" style={{ fontSize: 28 }}>
               {money(inv.balance, inv.currency)}
@@ -363,6 +393,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
               <span className="muted">Due {date(inv.dueDate)}</span>
             </div>
           </Card>
+          {/* Payment link. */}
           <Card
             title="Payment link"
             actions={
@@ -432,12 +463,14 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
               </p>
             )}
           </Card>
+          {/* History. */}
           <Card title="Activity">
             <Activity items={inv.activity} />
           </Card>
         </div>
       </div>
 
+      {/* Confirm issue. */}
       {modal === 'issue' && (
         <Confirm
           needsAmounts
@@ -458,6 +491,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
         </Confirm>
       )}
 
+      {/* New payment link popup. */}
       {modal === 'link' && (
         <Modal
           title="Generate payment link"
@@ -550,6 +584,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
         </Modal>
       )}
 
+      {/* Record a manual payment. */}
       {modal === 'pay' && (
         <Modal
           title="Record payment"
@@ -636,6 +671,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
         </Modal>
       )}
 
+      {/* Void, with a reason. */}
       {modal === 'void' && (
         <Confirm
           title={`Void ${inv.number}`}
@@ -662,6 +698,7 @@ export default function InvoiceDetail({ params }: { params: Promise<{ id: string
         </Confirm>
       )}
 
+      {/* Confirm disabling the link. */}
       {modal === 'disable' && disableId && (
         <Confirm
           title="Disable payment link"

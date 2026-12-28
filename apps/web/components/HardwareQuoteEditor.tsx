@@ -10,6 +10,7 @@ import { ClientSelect } from './SalesBits';
 import { Card, Field } from './ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// One item being typed.
 type Line = {
   productId: string;
   description: string;
@@ -22,11 +23,24 @@ type Line = {
   otherCost: string;
 };
 
-const blank = (): Line => ({ productId: '', description: '', quantity: '1', unitPrice: '', supplierPrice: '', transport: '', handling: '', otherCost: '' });
+// blank: an empty item.
+const blank = (): Line => ({
+  productId: '',
+  description: '',
+  quantity: '1',
+  unitPrice: '',
+  supplierPrice: '',
+  transport: '',
+  handling: '',
+  otherCost: '',
+});
+// text: a saved number for a box; zero shows empty.
 const text = (v: unknown) => (v === null || v === undefined || Number(v) === 0 ? '' : String(Number(v)));
+// opt: a typed number, or nothing.
 const opt = (v: string) => (v.trim() === '' ? undefined : Number(v));
 
 /** Create or edit a hardware quotation. The server works out the totals, costs and approvals. */
+// The quotation form.
 export function HardwareQuoteEditor({
   quote,
   clientId,
@@ -45,10 +59,15 @@ export function HardwareQuoteEditor({
   /** Shown above the buttons, for choices made at the moment of saving. */
   extra?: React.ReactNode;
 }) {
+  // Who is signed in.
   const { user } = useUser();
+  // May they see costs?
   const costs = hwCosts(user.role);
+  // Products to choose.
   const { data: products } = useApi<{ rows: any[]; vatRate: number }>('/hardware/products?pageSize=200');
+  // The customer.
   const [client, setClient] = useState<string>(quote?.clientId ?? clientId ?? '');
+  // The items.
   const [lines, setLines] = useState<Line[]>(
     quote?.lines.map((l: any) => ({
       productId: l.productId ?? '',
@@ -62,14 +81,25 @@ export function HardwareQuoteEditor({
       otherCost: text(l.otherCost),
     })) ?? [blank()],
   );
+  // Discount.
   const [discount, setDiscount] = useState(text(quote?.discountAmount));
+  // Delivery.
   const [delivery, setDelivery] = useState(text(quote?.deliveryCharge));
-  const [validUntil, setValidUntil] = useState(quote && !quote.expired ? String(quote.validUntil).slice(0, 10) : '');
+  // Expiry date.
+  const [validUntil, setValidUntil] = useState(
+    quote && !quote.expired ? String(quote.validUntil).slice(0, 10) : '',
+  );
+  // Note.
   const [notes, setNotes] = useState(quote?.notes ?? '');
+  // Error.
   const [error, setError] = useState<string | null>(null);
+  // Saving.
   const [busy, setBusy] = useState(false);
 
-  const change = (i: number, v: Partial<Line>) => setLines(lines.map((l, k) => (k === i ? { ...l, ...v } : l)));
+  // change: update one item.
+  const change = (i: number, v: Partial<Line>) =>
+    setLines(lines.map((l, k) => (k === i ? { ...l, ...v } : l)));
+  // choose: fill an item from the catalogue.
   const choose = (i: number, productId: string) => {
     const p = products?.rows.find((x) => x.id === productId);
     change(i, {
@@ -80,12 +110,15 @@ export function HardwareQuoteEditor({
       supplierPrice: '',
     });
   };
+  // Goods total.
   const goods = lines.reduce((a, l) => a + n(l.quantity) * n(l.unitPrice), 0);
 
+  // save: send the quotation.
   const save = async () => {
     if (!client) return setError('Choose a customer.');
     setBusy(true);
     setError(null);
+    // What to send.
     const body = {
       clientId: client,
       enquiryId: quote?.enquiryId ?? enquiryId ?? undefined,
@@ -98,6 +131,7 @@ export function HardwareQuoteEditor({
         description: l.description.trim() || undefined,
         quantity: Math.floor(n(l.quantity)),
         unitPrice: opt(l.unitPrice),
+        // Costs only from people who see them.
         ...(costs
           ? {
               // A typed supplier price replaces the saved supplier quote.
@@ -110,14 +144,18 @@ export function HardwareQuoteEditor({
           : {}),
       })),
     };
+    // Create or update.
     try {
-      onSaved(quote ? await patch(`/hardware/quotes/${quote.id}`, body) : await post('/hardware/quotes', body));
+      onSaved(
+        quote ? await patch(`/hardware/quotes/${quote.id}`, body) : await post('/hardware/quotes', body),
+      );
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
     }
   };
 
+  // input: one box of an item.
   const input = (i: number, k: keyof Line, label: string, type = 'number') => (
     <Field label={label}>
       {(id) => (
@@ -128,13 +166,18 @@ export function HardwareQuoteEditor({
           min={type === 'number' ? 0 : undefined}
           value={lines[i][k] as string}
           onChange={(e) =>
-            change(i, { [k]: e.target.value, ...(k === 'supplierPrice' ? { supplierQuoteId: undefined } : {}) })
+            change(i, {
+              [k]: e.target.value,
+              // A typed price drops the saved supplier quote.
+              ...(k === 'supplierPrice' ? { supplierQuoteId: undefined } : {}),
+            })
           }
         />
       )}
     </Field>
   );
 
+  // The form.
   return (
     <div className="stack">
       {error && (
@@ -142,14 +185,24 @@ export function HardwareQuoteEditor({
           {error}
         </div>
       )}
+      {/* Customer and expiry. */}
       <Card title="Customer">
         <div className="form-grid">
           <ClientSelect value={client} onChange={setClient} canAdd={hwSell(user.role)} />
           <Field label="Valid until" hint="Two weeks from today if left empty">
-            {(id) => <input id={id} type="date" className="input" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />}
+            {(id) => (
+              <input
+                id={id}
+                type="date"
+                className="input"
+                value={validUntil}
+                onChange={(e) => setValidUntil(e.target.value)}
+              />
+            )}
           </Field>
         </div>
       </Card>
+      {/* Each item: */}
       {lines.map((l, i) => (
         <Card
           key={i}
@@ -163,9 +216,15 @@ export function HardwareQuoteEditor({
           }
         >
           <div className="form-grid">
+            {/* product, */}
             <Field label="Product">
               {(id) => (
-                <select id={id} className="input" value={l.productId} onChange={(e) => choose(i, e.target.value)}>
+                <select
+                  id={id}
+                  className="input"
+                  value={l.productId}
+                  onChange={(e) => choose(i, e.target.value)}
+                >
                   <option value="">Not in the catalogue</option>
                   {products?.rows.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -175,6 +234,7 @@ export function HardwareQuoteEditor({
                 </select>
               )}
             </Field>
+            {/* details, price and costs. */}
             {input(i, 'description', 'Description', 'text')}
             {input(i, 'quantity', 'Quantity')}
             {input(i, 'unitPrice', 'Selling price each (₦, before VAT)')}
@@ -184,33 +244,65 @@ export function HardwareQuoteEditor({
             {costs && input(i, 'otherCost', 'Other cost each')}
           </div>
           {costs && l.productId && !l.supplierPrice && (
-            <p className="small muted mt8">Leave the supplier price empty to use the suggested supplier’s latest price.</p>
+            <p className="small muted mt8">
+              Leave the supplier price empty to use the suggested supplier’s latest price.
+            </p>
           )}
         </Card>
       ))}
+      {/* Add an item. */}
       <div>
         <button className="btn" onClick={() => setLines([...lines, blank()])}>
           <Icon name="plus" />
           Add item
         </button>
       </div>
+      {/* Delivery, discount, note and total. */}
       <Card title="Totals">
         <div className="form-grid">
           <Field label="Delivery charge (₦)">
-            {(id) => <input id={id} type="number" min={0} className="input" value={delivery} onChange={(e) => setDelivery(e.target.value)} />}
+            {(id) => (
+              <input
+                id={id}
+                type="number"
+                min={0}
+                className="input"
+                value={delivery}
+                onChange={(e) => setDelivery(e.target.value)}
+              />
+            )}
           </Field>
           <Field label="Discount (₦)">
-            {(id) => <input id={id} type="number" min={0} className="input" value={discount} onChange={(e) => setDiscount(e.target.value)} />}
+            {(id) => (
+              <input
+                id={id}
+                type="number"
+                min={0}
+                className="input"
+                value={discount}
+                onChange={(e) => setDiscount(e.target.value)}
+              />
+            )}
           </Field>
           <Field label="Note on the quotation" className="full">
-            {(id) => <textarea id={id} rows={2} className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />}
+            {(id) => (
+              <textarea
+                id={id}
+                rows={2}
+                className="input"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            )}
           </Field>
         </div>
         <p className="mt8">
-          <strong>{money(goods + n(delivery) - n(discount))}</strong> <span className="muted">before VAT</span>
+          <strong>{money(goods + n(delivery) - n(discount))}</strong>{' '}
+          <span className="muted">before VAT</span>
         </p>
       </Card>
       {extra}
+      {/* Buttons. */}
       <div className="row">
         <button className="btn primary" disabled={busy} onClick={save}>
           {busy ? 'Saving…' : saveLabel}

@@ -13,6 +13,7 @@ import { InvoicesService } from '../invoices/invoices.service';
 import { ProjectsService } from '../projects/projects.service';
 import { ConvertDto, QuotationDto, ScheduleItemDto } from './quotations.dto';
 
+// Payment stages as stored.
 type Schedule = { name: string; percent: number }[];
 
 @Injectable()
@@ -27,8 +28,10 @@ export class QuotationsService implements OnModuleInit {
     private projects: ProjectsService,
   ) {}
 
+  // onModuleInit: say what happens when a discount is decided.
   onModuleInit() {
     this.approvals.register('QUOTATION_DISCOUNT', {
+      // Approved: record it.
       onApprove: async (tx, req, user) => {
         const q = await tx.quotation.findUniqueOrThrow({ where: { id: req.refId } });
         await this.audit.log(
@@ -42,6 +45,7 @@ export class QuotationsService implements OnModuleInit {
           tx,
         );
       },
+      // Rejected: record why.
       onReject: async (tx, req, user, comment) => {
         const q = await tx.quotation.findUniqueOrThrow({ where: { id: req.refId } });
         await this.audit.log(
@@ -58,8 +62,11 @@ export class QuotationsService implements OnModuleInit {
     });
   }
 
+  // checkSchedule: stages must total 100%.
   private checkSchedule(s?: ScheduleItemDto[]) {
+    // No stages is fine.
     if (!s || s.length === 0) return;
+    // Add them.
     const total = sum(s.map((x) => x.percent));
     if (!total.equals(100))
       throw new BadRequestException(
@@ -68,12 +75,15 @@ export class QuotationsService implements OnModuleInit {
   }
 
   /** Status shown to users: a sent quotation past its validity date reads as expired. */
+  // view: add the shown status and net amount.
   private view<T extends Quotation>(q: T) {
     const expired = q.status === 'SENT' && q.validUntil < today();
     return { ...q, status: expired ? 'EXPIRED' : q.status, net: r2(D(q.subtotal).minus(q.discountAmount)) };
   }
 
+  // list: quotations, optionally by status.
   async list(status?: string) {
+    // Load up to 500.
     const rows = await this.prisma.quotation.findMany({
       orderBy: [{ issueDate: 'desc' }, { number: 'desc' }],
       include: { client: { select: { id: true, name: true, code: true } } },
@@ -84,11 +94,15 @@ export class QuotationsService implements OnModuleInit {
   }
 
   async get(id: string) {
+    // Add shown status.
     const q = await this.prisma.quotation.findUnique({
+      // Filter.
       where: { id },
       include: {
         client: { include: { contacts: { where: { isBilling: true }, take: 1 } } },
+        // get: one quotation in full.
         lines: { orderBy: { sort: 'asc' } },
+        // Load it.
         convertedProject: { select: { id: true, code: true, name: true } },
         invoices: { select: { id: true, number: true, status: true } },
       },
@@ -98,22 +112,31 @@ export class QuotationsService implements OnModuleInit {
       where: { type: 'QUOTATION_DISCOUNT', refId: id },
       orderBy: { createdAt: 'desc' },
     });
+    // Must exist.
     const policy = await this.settings.get('policy');
+    // Latest approval request.
     const needsApproval = D(q.discountPercent).greaterThan(policy.discountApprovalPercent);
     const activity = await this.audit.list('Quotation', id, 100);
     return {
       ...this.view(q),
+      // The discount limit.
       approval,
       needsApproval,
+      // History.
       discountLimit: policy.discountApprovalPercent,
+      // Return it all.
       approved: !needsApproval || approval?.status === 'APPROVED',
       activity,
     };
   }
 
+  // maybeRequestDiscount: large discounts need the Founder.
   private async maybeRequestDiscount(tx: Tx, q: Quotation, user: AuthUser) {
+    // The limit.
     const policy = await this.settings.get('policy', tx);
+    // Above it:
     if (D(q.discountPercent).greaterThan(policy.discountApprovalPercent)) {
+      // ask for approval
       await this.approvals.create(
         {
           type: 'QUOTATION_DISCOUNT',
@@ -125,6 +148,7 @@ export class QuotationsService implements OnModuleInit {
         },
         tx,
       );
+      // and record that.
       await this.audit.log(
         {
           userId: user.id,
@@ -135,6 +159,7 @@ export class QuotationsService implements OnModuleInit {
         },
         tx,
       );
+      // Otherwise withdraw any pending request.
     } else {
       await tx.approvalRequest.updateMany({
         where: { type: 'QUOTATION_DISCOUNT', refId: q.id, status: 'PENDING' },
@@ -143,18 +168,27 @@ export class QuotationsService implements OnModuleInit {
     }
   }
 
+  // create: a new quotation.
   async create(dto: QuotationDto, user: AuthUser, tx?: Tx) {
+    // Required fields.
     if (!dto.clientId || !dto.title || !dto.lines?.length)
       throw new BadRequestException('Choose a client, enter a title and add at least one line.');
+    // Check the stages.
     this.checkSchedule(dto.paymentSchedule);
+    // All or nothing.
     return this.prisma.run(async (t) => {
+      // The client.
       const client = await t.client.findUnique({ where: { id: dto.clientId! } });
       if (!client) throw new BadRequestException('Choose a valid client.');
+      // VAT rate.
       const policy = await this.settings.get('policy', t);
       const vatRate = dto.vatRate ?? (client.vatApplicable ? policy.vatRate : 0);
+      // Totals.
       const totals = computeTotals(dto.lines!, { discountPercent: dto.discountPercent ?? 0, vatRate });
+      // Date and number.
       const issueDate = parseDate(dto.issueDate);
       const number = await this.counters.next('QT', t, issueDate);
+      // Save it.
       const q = await t.quotation.create({
         data: {
           number,
@@ -185,6 +219,7 @@ export class QuotationsService implements OnModuleInit {
           },
         },
       });
+      // Audit line.
       await this.audit.log(
         {
           userId: user.id,
@@ -195,20 +230,28 @@ export class QuotationsService implements OnModuleInit {
         },
         t,
       );
+      // Ask for approval if needed.
       await this.maybeRequestDiscount(t, q, user);
       return q;
     }, tx);
   }
 
+  // update: edit a quotation.
   async update(id: string, dto: QuotationDto, user: AuthUser) {
+    // Find it.
     const q = await this.prisma.quotation.findUnique({ where: { id }, include: { lines: true } });
+    // Must exist.
     if (!q) throw new NotFoundException('Quotation not found.');
+    // Converted ones are locked.
     if (q.status === 'CONVERTED')
       throw new BadRequestException(
         `${q.number} has been converted to a project and can no longer be edited.`,
       );
+    // Check the stages.
     this.checkSchedule(dto.paymentSchedule);
+    // All or nothing.
     return this.prisma.run(async (t) => {
+      // New lines, or the old ones.
       const lines =
         dto.lines ??
         q.lines.map((l) => ({
@@ -218,10 +261,14 @@ export class QuotationsService implements OnModuleInit {
           unit: l.unit ?? undefined,
           unitPrice: D(l.unitPrice).toNumber(),
         }));
+      // Discount and VAT.
       const discountPercent = dto.discountPercent ?? D(q.discountPercent).toNumber();
       const vatRate = dto.vatRate ?? D(q.vatRate).toNumber();
+      // Recalculate.
       const totals = computeTotals(lines, { discountPercent, vatRate });
+      // Replace lines if sent.
       if (dto.lines) await t.quotationLine.deleteMany({ where: { quotationId: id } });
+      // Save; editing puts it back to draft.
       const updated = await t.quotation.update({
         where: { id },
         data: {
@@ -258,6 +305,7 @@ export class QuotationsService implements OnModuleInit {
             : undefined,
         },
       });
+      // Audit line.
       await this.audit.log(
         {
           userId: user.id,
@@ -268,11 +316,13 @@ export class QuotationsService implements OnModuleInit {
         },
         t,
       );
+      // Re-check the discount.
       if (dto.discountPercent !== undefined || dto.lines) await this.maybeRequestDiscount(t, updated, user);
       return updated;
     });
   }
 
+  // transition: move to a new status.
   private async transition(
     id: string,
     user: AuthUser,
@@ -280,31 +330,41 @@ export class QuotationsService implements OnModuleInit {
     to: 'SENT' | 'ACCEPTED' | 'REJECTED',
     verb: string,
   ) {
+    // Find it.
     const q = await this.prisma.quotation.findUnique({ where: { id } });
+    // Must exist.
     if (!q) throw new NotFoundException('Quotation not found.');
+    // Current status.
     const shown = this.view(q).status;
+    // The move must be allowed.
     if (!from.includes(shown))
       throw new BadRequestException(`${q.number} is ${shown.toLowerCase()} and cannot be ${verb}.`);
+    // Before sending,
     if (to === 'SENT') {
       const policy = await this.settings.get('policy');
+      // a large discount
       if (D(q.discountPercent).greaterThan(policy.discountApprovalPercent)) {
         const a = await this.prisma.approvalRequest.findFirst({
           where: { type: 'QUOTATION_DISCOUNT', refId: id },
           orderBy: { createdAt: 'desc' },
         });
+        // must have been approved.
         if (a?.status !== 'APPROVED')
           throw new BadRequestException(
             `The ${D(q.discountPercent).toString()}% discount is above the ${policy.discountApprovalPercent}% limit. The Founder must approve it before ${q.number} can be sent.`,
           );
       }
     }
+    // Record when.
     const stamp =
       to === 'SENT'
         ? { sentAt: new Date() }
         : to === 'ACCEPTED'
           ? { acceptedAt: new Date() }
           : { rejectedAt: new Date() };
+    // Save.
     const updated = await this.prisma.quotation.update({ where: { id }, data: { status: to, ...stamp } });
+    // Audit line.
     await this.audit.log({
       userId: user.id,
       action: `quotation.${to.toLowerCase()}`,
@@ -315,28 +375,38 @@ export class QuotationsService implements OnModuleInit {
     return updated;
   }
 
+  // send: mark it sent.
   send(id: string, user: AuthUser) {
     return this.transition(id, user, ['DRAFT', 'SENT'], 'SENT', 'sent');
   }
+  // accept: the client agreed.
   accept(id: string, user: AuthUser) {
     return this.transition(id, user, ['SENT'], 'ACCEPTED', 'accepted');
   }
+  // reject: the client declined.
   reject(id: string, user: AuthUser) {
     return this.transition(id, user, ['SENT', 'EXPIRED'], 'REJECTED', 'rejected');
   }
 
+  // convert: make the project, milestones and first invoice.
   async convert(id: string, dto: ConvertDto, user: AuthUser, tx?: Tx) {
+    // All or nothing.
     return this.prisma.run(async (t) => {
+      // Load it.
       const q = await t.quotation.findUnique({
         where: { id },
         include: { lines: { orderBy: { sort: 'asc' } } },
       });
+      // Must exist.
       if (!q) throw new NotFoundException('Quotation not found.');
+      // Accepted only.
       if (q.status !== 'ACCEPTED')
         throw new BadRequestException(
           `Only accepted quotations can be converted. ${q.number} is ${q.status.toLowerCase()}.`,
         );
+      // Value before VAT.
       const net = r2(D(q.subtotal).minus(q.discountAmount));
+      // Create the project.
       const project = await this.projects.create(
         {
           clientId: q.clientId,
@@ -351,9 +421,12 @@ export class QuotationsService implements OnModuleInit {
         t,
       );
 
+      // Payment stages become milestones.
       const schedule = (q.paymentSchedule as Schedule | null) ?? [];
       const milestones = [];
+      // Value still to share.
       let left = net;
+      // Each stage; the last takes the remainder.
       for (let i = 0; i < schedule.length; i++) {
         const s = schedule[i];
         const amount = i === schedule.length - 1 ? left : r2(net.times(s.percent).dividedBy(100));
@@ -370,9 +443,11 @@ export class QuotationsService implements OnModuleInit {
       let invoice;
       if (milestones.length) {
         const m = milestones[0];
+        // Today and due date.
         invoice = await this.invoices.createDraft(
           {
             kind: 'MILESTONE',
+            // With milestones, invoice the first one.
             clientId: q.clientId,
             projectId: project.id,
             milestoneId: m.id,
@@ -393,6 +468,7 @@ export class QuotationsService implements OnModuleInit {
           user,
           t,
         );
+        // Otherwise invoice everything.
       } else {
         invoice = await this.invoices.createDraft(
           {
@@ -417,7 +493,9 @@ export class QuotationsService implements OnModuleInit {
           t,
         );
       }
+      // Mark the quotation converted.
       await t.quotation.update({ where: { id }, data: { status: 'CONVERTED', projectId: project.id } });
+      // Audit line.
       await this.audit.log(
         {
           userId: user.id,
@@ -428,6 +506,7 @@ export class QuotationsService implements OnModuleInit {
         },
         t,
       );
+      // Return what was made.
       return { project, milestones, invoice };
     }, tx);
   }

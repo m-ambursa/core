@@ -3,6 +3,7 @@
 // /public/brand, pass `src` to use them unchanged instead.
 export const EMBLEM_PATH = 'M0 0 H30 L72 61 V14 L100 0 V100 H70 L28 39 V100 H0 Z';
 
+// Emblem: the N mark alone.
 export function Emblem({
   size = 24,
   color = 'currentColor',
@@ -13,6 +14,7 @@ export function Emblem({
   title?: string;
 }) {
   return (
+    // Drawn from its outline.
     <svg
       width={size}
       height={size}
@@ -27,6 +29,7 @@ export function Emblem({
 }
 
 /** variant="light" is for dark backgrounds (sidebar, login); "dark" for documents and the portal. */
+// Logo: the mark and the name.
 export function Logo({
   variant = 'dark',
   size = 24,
@@ -36,13 +39,16 @@ export function Logo({
   size?: number;
   src?: string;
 }) {
+  // A supplied image is used as is.
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element
     return (
       <img src={src} alt="NexCove" height={size} style={{ height: size, width: 'auto', display: 'block' }} />
     );
   }
+  // White on dark, black on light.
   const color = variant === 'light' ? '#FFFFFF' : '#171717';
+  // Size relative to 24px.
   const scale = size / 24;
   return (
     <span
@@ -50,7 +56,9 @@ export function Logo({
       aria-label="NexCove"
       role="img"
     >
+      {/* The mark, */}
       <Emblem size={size} color={color} />
+      {/* then the name. */}
       <span
         aria-hidden
         style={{

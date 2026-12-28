@@ -8,6 +8,7 @@ import type { MoneyData } from './types';
 
 /** Money figures. They come from Ledger only. */
 export function Money({ d }: { d: MoneyData }) {
+  // The figures to show.
   const rows: [string, ReactNode][] = [
     ['Cash in bank', money(d.cash.total)],
     ['Awaiting settlement', money(d.cash.awaitingSettlement)],
@@ -17,11 +18,13 @@ export function Money({ d }: { d: MoneyData }) {
     ['Expenses this month', money(d.thisMonth.expenses)],
     [`Lowest cash in 13 weeks (week ${d.lowest.week}, estimate)`, money(d.lowest.closing)],
   ];
+  // Days since the last bookkeeping entry.
   const age = d.latestLedgerEntry
     ? Math.floor((Date.now() - Date.parse(d.latestLedgerEntry)) / 86_400_000)
     : null;
   return (
     <div className="card-body">
+      {/* Figure grid. */}
       <dl className="cc-money">
         {rows.map(([k, v]) => (
           <div key={k}>
@@ -30,6 +33,7 @@ export function Money({ d }: { d: MoneyData }) {
           </div>
         ))}
       </dl>
+      {/* Freshness and warnings. */}
       <ul className="cc-notes">
         <li>
           {age === null ? (
@@ -46,10 +50,12 @@ export function Money({ d }: { d: MoneyData }) {
             <li key={w}>{veil(w)}</li>
           ))}
       </ul>
+      {/* Overdue invoices, */}
       {d.overdue.invoices.length > 0 && (
         <>
           <div className="label mt16">Overdue</div>
           <ul className="cc-list flush">
+            {/* the first five. */}
             {d.overdue.invoices.slice(0, 5).map((i) => (
               <li key={i.number}>
                 <Link className="cc-row" href={`/invoices?search=${encodeURIComponent(i.number)}`}>

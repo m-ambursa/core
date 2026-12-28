@@ -4,8 +4,10 @@ import { useSearchParams } from 'next/navigation';
 import { SignedIn, SignInPopup } from '@/components/SignIn';
 import { homeFor, Role } from '@/lib/roles';
 
+// LoginArt: the drawing beside the sign-in box.
 function LoginArt() {
   // Monochrome isometric ledger blocks.
+  // block: draw one block.
   const block = (x: number, y: number, h: number, k: number) => (
     <g key={k} transform={`translate(${x} ${y})`}>
       <path d={`M0 ${-h} L40 ${-h - 20} L80 ${-h} L40 ${-h + 20}Z`} fill="#3A3A3A" />
@@ -21,6 +23,7 @@ function LoginArt() {
   );
   return (
     <svg viewBox="0 0 420 260" width="100%" style={{ maxWidth: 460 }} aria-hidden>
+      {/* Floor lines. */}
       <g stroke="#262626" strokeWidth="1">
         {Array.from({ length: 9 }).map((_, i) => (
           <path key={`a${i}`} d={`M${i * 50 - 40} 260 L${i * 50 + 160} 160`} />
@@ -29,6 +32,7 @@ function LoginArt() {
           <path key={`b${i}`} d={`M${i * 50 + 20} 260 L${i * 50 - 180} 160`} />
         ))}
       </g>
+      {/* The four blocks. */}
       {[
         [60, 210, 40],
         [140, 230, 90],
@@ -39,11 +43,15 @@ function LoginArt() {
   );
 }
 
+// Popup: the sign-in box.
 function Popup() {
   const params = useSearchParams();
+  // done: where to go after signing in.
   const done = (r: SignedIn) => {
     const next = params.get('next');
+    // Only follow addresses inside this app.
     const safe = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
+    // Two-step setup comes first if required.
     window.location.href = r.mustEnrolTotp
       ? '/settings/account?enrol=1'
       : (safe ?? homeFor(r.user.role as Role));
@@ -58,6 +66,7 @@ function Popup() {
   );
 }
 
+// The sign-in page.
 export default function LoginPage() {
   return (
     <main className="signin-stage">

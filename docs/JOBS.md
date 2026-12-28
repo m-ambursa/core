@@ -33,7 +33,7 @@ No scheduled task exists for these yet. Create one only when its gate is met, so
 
 ## Setting them up
 
-**Use this way: the coding assistant (Claude Code) creates them.** In a session opened on this project, say: "Create the NexCove scheduled tasks, locked, as described in docs/JOBS.md." Each task must have:
+**Use this way: a coding assistant creates them.** In a session opened on this project, say: "Create the NexCove scheduled tasks, locked, as described in docs/JOBS.md." Each task must have:
 
 - Only the Notion connector
 - Every tool in `agents/jobs/blocked-tools.json` blocked by name, through `disallowed_tools`, as `mcp__Notion__notion-[name]`

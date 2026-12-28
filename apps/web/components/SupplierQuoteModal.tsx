@@ -12,6 +12,7 @@ import { useToast } from './Toast';
  * Record a supplier's price. Prices are never edited: each one is added to the history, so we keep
  * what every supplier quoted and when. With no linkId, the supplier is linked to the product first.
  */
+// The supplier price popup.
 export function SupplierQuoteModal({
   productId,
   productName,
@@ -27,18 +28,26 @@ export function SupplierQuoteModal({
   onClose: () => void;
   onDone: () => void;
 }) {
+  // Messages.
   const toast = useToast();
+  // Suppliers, when one must be chosen.
   const { data: suppliers } = useApi<any[]>(!linkId && !supplierId ? '/hardware/suppliers' : null);
+  // Product search box.
   const [search, setSearch] = useState('');
+  // The search after a pause.
   const [term, setTerm] = useState('');
+  // Chosen product.
   const [pid, setPid] = useState(productId ?? '');
+  // Wait until typing stops.
   useEffect(() => {
     const t = setTimeout(() => setTerm(search), 250);
     return () => clearTimeout(t);
   }, [search]);
+  // Matching products.
   const { data: found } = useApi<any>(
     !linkId && !productId ? `/hardware/products${qs({ search: term, pageSize: 20 })}` : null,
   );
+  // Form values.
   const [f, setF] = useState({
     supplierId: supplierId ?? '',
     price: '',
@@ -53,8 +62,11 @@ export function SupplierQuoteModal({
     availability: 'CONFIRMED',
     notes: '',
   });
+  // Saving.
   const [busy, setBusy] = useState(false);
+  // Error.
   const [err, setErr] = useState<string | null>(null);
+  // set: change one field.
   const set =
     (k: keyof typeof f) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -62,8 +74,10 @@ export function SupplierQuoteModal({
         ...f,
         [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value,
       });
+  // int: a number, or nothing.
   const int = (v: string) => (v.trim() ? Number(v) : undefined);
 
+  // save: record the price.
   const save = async () => {
     if (!linkId && !f.supplierId) return setErr('Choose the supplier.');
     if (!linkId && !pid) return setErr('Choose the product.');
@@ -71,7 +85,9 @@ export function SupplierQuoteModal({
     setBusy(true);
     setErr(null);
     try {
+      // The supplier and product link.
       let id = linkId;
+      // Create it if new.
       if (!id) {
         const link = await post<any>('/hardware/supplier-products', {
           supplierId: f.supplierId,
@@ -83,6 +99,7 @@ export function SupplierQuoteModal({
         });
         id = link.id;
       }
+      // Add the price.
       await post(`/hardware/supplier-products/${id}/quotes`, {
         price: Number(f.price),
         currency: f.currency,
@@ -103,6 +120,7 @@ export function SupplierQuoteModal({
     }
   };
 
+  // The popup.
   return (
     <Modal
       title={linkId ? 'Record a new price' : 'Add a supplier price'}
@@ -119,6 +137,7 @@ export function SupplierQuoteModal({
       }
     >
       <div className="stack" style={{ gap: 12 }}>
+        {/* Which product. */}
         {productName && (
           <p className="small muted">
             For <strong>{productName}</strong>. Earlier prices are kept in the history; nothing is
@@ -131,6 +150,7 @@ export function SupplierQuoteModal({
           </div>
         )}
         <div className="form-grid">
+          {/* Supplier. */}
           {!linkId && !supplierId && (
             <div className="field full">
               <label htmlFor="q-sup">Supplier *</label>
@@ -147,6 +167,7 @@ export function SupplierQuoteModal({
               )}
             </div>
           )}
+          {/* Product search. */}
           {!linkId && !productId && (
             <div className="field full">
               <label htmlFor="q-ps">Product *</label>
@@ -173,6 +194,7 @@ export function SupplierQuoteModal({
               {found && !found.rows.length && <span className="small muted">No products match.</span>}
             </div>
           )}
+          {/* Price and currency. */}
           <div className="field">
             <label htmlFor="q-price">Price *</label>
             <input
@@ -193,6 +215,7 @@ export function SupplierQuoteModal({
               ))}
             </select>
           </div>
+          {/* Dates. */}
           <div className="field">
             <label htmlFor="q-on">Quoted on *</label>
             <input
@@ -215,6 +238,7 @@ export function SupplierQuoteModal({
               onChange={set('validUntil')}
             />
           </div>
+          {/* Lead time and minimum order. */}
           <div className="field">
             <label htmlFor="q-lead">Lead time (days)</label>
             <input
@@ -238,6 +262,7 @@ export function SupplierQuoteModal({
               onChange={set('minOrderQty')}
             />
           </div>
+          {/* Supplier's reference. */}
           <div className="field full">
             <label htmlFor="q-ref">Supplier’s reference</label>
             <input
@@ -248,6 +273,7 @@ export function SupplierQuoteModal({
               placeholder="Quote or invoice number, WhatsApp message date…"
             />
           </div>
+          {/* Details for a new link. */}
           {!linkId && (
             <>
               <div className="field">
@@ -271,10 +297,12 @@ export function SupplierQuoteModal({
               </div>
             </>
           )}
+          {/* Notes. */}
           <div className="field full">
             <label htmlFor="q-notes">Notes</label>
             <textarea id="q-notes" className="input" rows={2} value={f.notes} onChange={set('notes')} />
           </div>
+          {/* Stock confirmed. */}
           <label className="check full">
             <input
               type="checkbox"

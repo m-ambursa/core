@@ -11,19 +11,29 @@ import { Page } from '@/components/Page';
 import { useToast } from '@/components/Toast';
 import { Card, Chip } from '@/components/ui';
 
+// Account: password and two-step sign-in.
 function Account() {
   const { user, mustEnrolTotp } = useUser();
   const toast = useToast();
   const sp = useSearchParams();
+  // Password boxes.
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '', confirm: '' });
+  // Password error.
   const [pwErr, setPwErr] = useState<string | null>(null);
+  // Secret while setting up two-step.
   const [setup, setSetup] = useState<null | { secret: string; otpauthUrl: string }>(null);
+  // The 6-digit code.
   const [code, setCode] = useState('');
+  // Two-step error.
   const [tErr, setTErr] = useState<string | null>(null);
+  // Is two-step on?
   const [enabled, setEnabled] = useState(user.totpEnabled);
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Must they set it up now?
   const enrol = sp.get('enrol') === '1' || mustEnrolTotp;
 
+  // changePw: check and change the password.
   const changePw = async () => {
     setPwErr(null);
     if (pw.newPassword.length < 10) return setPwErr('Use at least 10 characters for the new password.');
@@ -38,6 +48,7 @@ function Account() {
     }
     setBusy(false);
   };
+  // start: get a new secret.
   const start = async () => {
     setTErr(null);
     setBusy(true);
@@ -48,6 +59,7 @@ function Account() {
     }
     setBusy(false);
   };
+  // confirm: turn two-step on with a code.
   const confirm = async () => {
     setTErr(null);
     if (!/^\d{6}$/.test(code)) return setTErr('Enter the 6-digit code from your authenticator app.');
@@ -64,22 +76,26 @@ function Account() {
     setBusy(false);
   };
 
+  // The page.
   return (
     <Page
       title="Account & security"
       crumbs={[{ label: 'Settings', href: '/settings' }, { label: 'Account & security' }]}
       sub={`${user.name} · ${user.email} · ${ROLE_LABEL[user.role]}`}
     >
+      {/* Reminder to set up two-step. */}
       {enrol && !enabled && (
         <div className="alert warn" style={{ marginBottom: 16 }}>
           Your role requires two-factor sign-in. Set it up below to keep access.
         </div>
       )}
       <div className="grid g2" style={{ alignItems: 'start' }}>
+        {/* Two-step sign-in card. */}
         <Card
           title="Two-factor sign-in"
           actions={enabled ? <Chip tone="ok">On</Chip> : <Chip tone="warn">Off</Chip>}
         >
+          {/* Already on, */}
           {enabled && !setup ? (
             <div className="stack">
               <p>You enter a 6-digit code from your authenticator app each time you sign in.</p>
@@ -88,7 +104,8 @@ function Account() {
               </button>
               {tErr && <div className="alert bad">{tErr}</div>}
             </div>
-          ) : !setup ? (
+          ) : // not started,
+          !setup ? (
             <div className="stack">
               <p>
                 Use an authenticator app such as Google Authenticator, 1Password or Authy. You will need it
@@ -106,6 +123,7 @@ function Account() {
               </button>
             </div>
           ) : (
+            // or part way through setup.
             <div className="stack">
               <ol className="steps" style={{ paddingLeft: 18, margin: 0 }}>
                 <li>In your authenticator app, add an account and choose to enter a key.</li>
@@ -114,6 +132,7 @@ function Account() {
                 </li>
                 <li>Enter the code the app shows.</li>
               </ol>
+              {/* The key to copy. */}
               <div className="copy-row">
                 <code className="mono" style={{ letterSpacing: 2, wordBreak: 'break-all' }}>
                   {setup.secret.match(/.{1,4}/g)?.join(' ')}
@@ -133,6 +152,7 @@ function Account() {
                 Open in an authenticator app on this device
               </a>
               {tErr && <div className="alert bad">{tErr}</div>}
+              {/* Enter the code to finish. */}
               <div className="row" style={{ alignItems: 'flex-end' }}>
                 <div className="field">
                   <label htmlFor="t-c">6-digit code</label>
@@ -157,6 +177,7 @@ function Account() {
             </div>
           )}
         </Card>
+        {/* Change password card. */}
         <Card title="Password">
           <div className="form-grid">
             {pwErr && <div className="alert bad full">{pwErr}</div>}
@@ -203,6 +224,7 @@ function Account() {
   );
 }
 
+// The Account page.
 export default function AccountPage() {
   return (
     <Suspense fallback={null}>

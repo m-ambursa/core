@@ -9,6 +9,7 @@ export class AuditController {
 
   @Get()
   @Roles(...MANAGEMENT)
+  // GET the history, optionally for one record.
   list(@Query('entity') entity?: string, @Query('entityId') entityId?: string) {
     return this.audit.list(entity, entityId);
   }

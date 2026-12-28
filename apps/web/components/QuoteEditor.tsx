@@ -10,9 +10,11 @@ import { LinesEditor, toApiLines } from './LinesEditor';
 import { useToast } from './Toast';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// A payment stage being typed.
 type Stage = { name: string; percent: string };
 
 /** Form for a new or changed quotation, with its milestones and totals. */
+// The quotation form.
 export function QuoteEditor({
   initial,
   clientId,
@@ -22,11 +24,17 @@ export function QuoteEditor({
   clientId?: string;
   onCancel?: () => void;
 }) {
+  // For moving to another page.
   const router = useRouter();
+  // Messages.
   const toast = useToast();
+  // Clients to pick.
   const { data: clients } = useApi<any[]>('/clients');
+  // Company rules.
   const { data: settings } = useApi<any>('/settings');
+  // Largest discount without approval.
   const limit = settings?.policy?.discountApprovalPercent ?? 10;
+  // Form values.
   const [f, setF] = useState({
     clientId: initial?.clientId ?? clientId ?? '',
     title: initial?.title ?? '',
@@ -37,6 +45,7 @@ export function QuoteEditor({
     vatRate: initial ? String(n(initial.vatRate)) : '',
     notes: initial?.notes ?? '',
   });
+  // Line items.
   const [lines, setLines] = useState<Line[]>(
     initial?.lines?.map((l: any) => ({
       description: l.description,
@@ -46,26 +55,36 @@ export function QuoteEditor({
       unitPrice: String(n(l.unitPrice)),
     })) ?? [blankLine()],
   );
+  // Payment stages.
   const [schedule, setSchedule] = useState<Stage[]>(
     (initial?.paymentSchedule as any[])?.map((s) => ({ name: s.name, percent: String(s.percent) })) ?? [],
   );
+  // Error.
   const [error, setError] = useState<string | null>(null);
+  // Saving.
   const [busy, setBusy] = useState(false);
 
+  // The chosen client.
   const client = clients?.find((c) => c.id === f.clientId);
+  // Their currency unless changed.
   const currency = f.currency || client?.currency || 'NGN';
+  // VAT: typed, or from the client and rules.
   const vatRate =
     f.vatRate === ''
       ? client && !client.vatApplicable
         ? 0
         : (settings?.policy?.vatRate ?? 7.5)
       : Number(f.vatRate);
+  // Totals.
   const t = useMemo(
     () => totals(lines, Number(f.discountPercent), vatRate),
     [lines, f.discountPercent, vatRate],
   );
+  // Stages' total share.
   const scheduleTotal = r2(schedule.reduce((a, s) => a + (Number(s.percent) || 0), 0));
+  // Must be none, or 100%.
   const scheduleOk = schedule.length === 0 || scheduleTotal === 100;
+  // Each stage's amount; the last takes the rest.
   const stageAmounts = schedule.map((s, i) =>
     i === schedule.length - 1
       ? r2(
@@ -74,9 +93,11 @@ export function QuoteEditor({
       : r2((t.net * (Number(s.percent) || 0)) / 100),
   );
 
+  // save: create or update.
   const save = async () => {
     setBusy(true);
     setError(null);
+    // What to send.
     const body = {
       clientId: f.clientId,
       title: f.title.trim(),
@@ -91,11 +112,13 @@ export function QuoteEditor({
         .filter((s) => s.name.trim())
         .map((s) => ({ name: s.name.trim(), percent: Number(s.percent) })),
     };
+    // Send it.
     try {
       const q = initial
         ? await patch<any>(`/quotations/${initial.id}`, { ...body, clientId: undefined })
         : await post<any>('/quotations', body);
       toast(initial ? `${q.number} saved and returned to draft.` : `${q.number} created.`);
+      // Open it.
       router.push(`/quotations/${q.id}`);
       if (initial) onCancel?.();
     } catch (e) {
@@ -105,6 +128,7 @@ export function QuoteEditor({
   };
 
   return (
+    // Form on the left, summary on the right.
     <div className="grid g-2-1" style={{ alignItems: 'start' }}>
       <div className="stack">
         {error && (
@@ -112,6 +136,7 @@ export function QuoteEditor({
             {error}
           </div>
         )}
+        {/* Client, currency, title and dates. */}
         <section className="card card-body">
           <div className="form-grid">
             <div className="field">
@@ -176,6 +201,7 @@ export function QuoteEditor({
             </div>
           </div>
         </section>
+        {/* Line items. */}
         <section className="card">
           <div className="card-head">
             <h2>Line items</h2>
@@ -184,6 +210,7 @@ export function QuoteEditor({
             <LinesEditor lines={lines} onChange={setLines} currency={currency} amounts={t.amounts} />
           </div>
         </section>
+        {/* Payment stages. */}
         <section className="card">
           <div className="card-head">
             <div>
@@ -195,6 +222,7 @@ export function QuoteEditor({
             </span>
           </div>
           <div className="card-body">
+            {/* Each stage. */}
             {schedule.map((s, i) => (
               <div key={i} className="row" style={{ marginBottom: 8 }}>
                 <input
@@ -228,6 +256,7 @@ export function QuoteEditor({
               </div>
             ))}
             <div className="row">
+              {/* Add a stage, or use the usual split. */}
               <button
                 type="button"
                 className="btn sm"
@@ -259,6 +288,7 @@ export function QuoteEditor({
             </div>
           </div>
         </section>
+        {/* Notes. */}
         <section className="card card-body">
           <div className="field">
             <label htmlFor="q-n">Notes for the client</label>
@@ -271,6 +301,7 @@ export function QuoteEditor({
           </div>
         </section>
       </div>
+      {/* Summary. */}
       <aside className="card" style={{ position: 'sticky', top: 72 }}>
         <div className="card-head">
           <h2>Summary</h2>
@@ -278,9 +309,11 @@ export function QuoteEditor({
         </div>
         <div className="card-body stack" style={{ gap: 10 }}>
           <div className="between">
+            {/* Subtotal, */}
             <span className="muted">Subtotal</span>
             <span className="num">{money(t.subtotal, currency)}</span>
           </div>
+          {/* discount, */}
           <div className="between">
             <label htmlFor="q-d" className="muted">
               Discount %
@@ -300,10 +333,12 @@ export function QuoteEditor({
               <span className="num">{money(-t.discount, currency)}</span>
             </div>
           )}
+          {/* net, */}
           <div className="between">
             <span className="muted">Net</span>
             <span className="num">{money(t.net, currency)}</span>
           </div>
+          {/* VAT */}
           <div className="between">
             <label htmlFor="q-vat" className="muted">
               VAT %
@@ -322,17 +357,20 @@ export function QuoteEditor({
             <span className="muted">VAT</span>
             <span className="num">{money(t.vat, currency)}</span>
           </div>
+          {/* and total. */}
           <div className="between" style={{ borderTop: '1px solid var(--obsidian)', paddingTop: 10 }}>
             <strong>Total</strong>
             <strong className="num" style={{ fontSize: 18 }}>
               {money(t.total, currency)}
             </strong>
           </div>
+          {/* Approval warning. */}
           {Number(f.discountPercent) > limit && (
             <div className="alert warn small">
               A discount above {limit}% needs the Founder’s approval before this quotation can be sent.
             </div>
           )}
+          {/* Amount per stage. */}
           {schedule.length > 0 && (
             <div>
               <div className="label" style={{ margin: '8px 0 4px' }}>
@@ -351,6 +389,7 @@ export function QuoteEditor({
               {!scheduleOk && <p className="small neg mt8">The schedule must add up to 100%.</p>}
             </div>
           )}
+          {/* Save. */}
           <button
             className="btn primary block mt8"
             disabled={busy || !f.clientId || !f.title.trim() || !scheduleOk || !toApiLines(lines).length}

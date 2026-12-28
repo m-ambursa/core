@@ -12,18 +12,27 @@ import { Page } from '@/components/Page';
 import { Card, Chip, Empty, ErrorBox, Kpi, MatchChip, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// The reconciliation page.
 export default function ReconciliationPage() {
   const { user, refreshBadges } = useUser();
+  // Bank accounts.
   const { data: banks } = useApi<any[]>('/transactions/bank-accounts');
+  // The chosen one.
   const [bankId, setBankId] = useState('');
+  // Its unmatched lines and totals.
   const { data, error, loading, reload } = useApi<any>(
     `/transactions/reconciliation${qs({ bankAccountId: bankId || undefined })}`,
   );
+  // Line being matched.
   const [matching, setMatching] = useState<any>(null);
+  // Is the import popup open?
   const [importing, setImporting] = useState(false);
+  // Only finance can match and import.
   const finance = isFinance(user.role);
   const lines: any[] = data?.lines ?? [];
+  // Total lines.
   const total = (data?.matchedCount ?? 0) + (data?.unmatchedCount ?? 0);
+  // done: close the popup and refresh.
   const done = () => {
     setMatching(null);
     reload();
@@ -36,6 +45,7 @@ export default function ReconciliationPage() {
       eyebrow="02 — Money"
       actions={
         <>
+          {/* Choose the bank account. */}
           <select
             className="input"
             style={{ width: 240 }}
@@ -49,6 +59,7 @@ export default function ReconciliationPage() {
               </option>
             ))}
           </select>
+          {/* Import a statement. */}
           {finance && (
             <button className="btn" onClick={() => setImporting(true)}>
               <Icon name="upload" />
@@ -62,6 +73,7 @@ export default function ReconciliationPage() {
       <div className="grid g4">
         <Kpi
           loading={loading}
+          // Balances and progress.
           label="Ledger balance"
           value={money(data?.ledgerBalance, 'NGN', { dp: 0 })}
           foot={`Account ${data?.bankAccount?.ledgerAccountCode ?? ''}`}
@@ -88,6 +100,7 @@ export default function ReconciliationPage() {
       <Card
         className="mt16"
         title="To match"
+        // Lines still to match.
         sub="Suggestions score invoice number, client name and amount. You confirm every match."
         pad={false}
       >
@@ -109,6 +122,7 @@ export default function ReconciliationPage() {
             {lines.map((t) => {
               const s = t.suggestions?.[0];
               return (
+                // One row per line, with the best suggestion.
                 <div
                   key={t.id}
                   className="between"
@@ -122,6 +136,7 @@ export default function ReconciliationPage() {
                   <div style={{ minWidth: 220, flex: '1 1 260px' }}>
                     <div className="row">
                       <span className="mono small">{t.ref}</span>
+                      {/* The bank line. */}
                       <MatchChip status={t.matchStatus} inSuspense={t.inSuspense} />
                     </div>
                     <div className="strong mt8">{t.counterparty ?? t.narration ?? '—'}</div>
@@ -134,10 +149,12 @@ export default function ReconciliationPage() {
                   <div className="num strong" style={{ minWidth: 140 }}>
                     {t.direction === 'OUT' ? '−' : '+'}
                     {money(t.amount, t.currency)}
+                    {/* Amount. */}
                   </div>
                   <div style={{ flex: '1 1 260px' }} className="small">
                     {s ? (
                       <>
+                        {/* Suggestion. */}
                         <Chip
                           tone={
                             s.confidence === 'high' ? 'ok' : s.confidence === 'medium' ? 'warn' : 'neutral'
@@ -173,6 +190,7 @@ export default function ReconciliationPage() {
                   {finance && (
                     <button className="btn primary sm" onClick={() => setMatching(t)}>
                       {s ? 'Review match' : 'Match'}
+                      {/* Open the match popup. */}
                     </button>
                   )}
                 </div>
@@ -184,6 +202,7 @@ export default function ReconciliationPage() {
       {matching && <MatchModal txn={matching} onClose={() => setMatching(null)} onDone={done} />}
       {importing && (
         <ImportCsvModal
+          // Match and import popups.
           onClose={() => setImporting(false)}
           onDone={() => {
             reload();

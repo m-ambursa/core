@@ -44,17 +44,17 @@ The full steps are in [Getting started](docs/GETTING-STARTED.md).
 
 ## Guides
 
-| I want to                         | Read                                                              |
-| --------------------------------- | ----------------------------------------------------------------- |
-| Run the business day to day       | [Runbook](docs/RUNBOOK.md)                                        |
-| Understand how the parts connect  | [Architecture](docs/ARCHITECTURE.md)                              |
-| Run or change the code            | [Getting started](docs/GETTING-STARTED.md)                        |
-| Put a new version online          | [Deployment](docs/DEPLOYMENT.md)                                  |
-| Know the money rules              | [Accounting](docs/ACCOUNTING.md) and [Payments](docs/PAYMENTS.md) |
-| Know who can do what              | [Security](docs/SECURITY.md)                                      |
-| Work with the agents              | [Agents](agents/README.md) and [Jobs](docs/JOBS.md)               |
-| See what is done and what is next | [Status](docs/STATUS.md) and [Upgrades](docs/UPGRADES.md)         |
-| Read the full business plan       | [Blueprint](docs/BLUEPRINT.md)                                    |
+| I want to                         | Read                                                                              |
+| --------------------------------- | --------------------------------------------------------------------------------- |
+| Run the business day to day       | [Runbook](docs/RUNBOOK.md)                                                        |
+| Understand how the parts connect  | [Architecture](docs/ARCHITECTURE.md)                                              |
+| Run or change the code            | [Getting started](docs/GETTING-STARTED.md) and [Development](docs/DEVELOPMENT.md) |
+| Put a new version online          | [Deployment](docs/DEPLOYMENT.md)                                                  |
+| Know the money rules              | [Accounting](docs/ACCOUNTING.md) and [Payments](docs/PAYMENTS.md)                 |
+| Know who can do what              | [Security](docs/SECURITY.md)                                                      |
+| Work with the agents              | [Agents](agents/README.md) and [Jobs](docs/JOBS.md)                               |
+| See what is done and what is next | [Status](docs/STATUS.md) and [Upgrades](docs/UPGRADES.md)                         |
+| Read the full business plan       | [Blueprint](docs/BLUEPRINT.md)                                                    |
 
 ## Rules that never change
 

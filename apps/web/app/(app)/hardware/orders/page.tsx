@@ -14,6 +14,7 @@ import { Status } from '@/components/SalesBits';
 import { Card, Chip, Empty, ErrorBox, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Flags: payment status, and overdue.
 function Flags({ o }: { o: any }) {
   return (
     <>
@@ -23,16 +24,20 @@ function Flags({ o }: { o: any }) {
   );
 }
 
+// The list of hardware orders.
 export default function OrdersPage() {
   const router = useRouter();
   const { user } = useUser();
+  // Stage filter.
   const [stage, setStage] = useState('');
+  // The orders.
   const { data, error, loading, reload } = useApi<any[]>(`/hardware/orders${qs({ stage })}`);
   return (
     <Page
       title="Hardware orders"
       eyebrow="Hardware"
       sub="Create an order here, or turn an accepted quotation into one."
+      // Only sales roles can add one.
       actions={
         hwSell(user.role) && (
           <Link className="btn primary" href="/hardware/orders/new">
@@ -42,6 +47,7 @@ export default function OrdersPage() {
         )
       }
     >
+      {/* Stage buttons. */}
       <div className="seg" role="group" aria-label="Stage">
         {[
           ['', 'All'],
@@ -57,12 +63,14 @@ export default function OrdersPage() {
       </div>
       {error && <ErrorBox message={error} onRetry={reload} />}
       <Card pad={false} className="mt16">
+        {/* Loading, empty, or the list. */}
         {loading && !data ? (
           <Skeleton rows={5} />
         ) : !data?.length ? (
           <Empty title="No orders here." />
         ) : (
           <>
+            {/* Table for wide screens. */}
             <div className="table-wrap wide-table">
               <table className="t">
                 <thead>
@@ -99,6 +107,7 @@ export default function OrdersPage() {
                 </tbody>
               </table>
             </div>
+            {/* List for phones. */}
             <div className="mobile-list">
               {data.map((o) => (
                 <Link key={o.id} href={`/hardware/orders/${o.id}`} className="mobile-item">

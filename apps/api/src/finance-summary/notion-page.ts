@@ -1,15 +1,21 @@
 import { fmt } from '../common/money';
 import type { FinanceSummary } from './finance-summary.service';
 
+// Longest table.
 const MAX_ROWS = 40;
+// text: Notion rich text, trimmed.
 const text = (content: string) => [{ type: 'text', text: { content: content.slice(0, 1900) } }];
+// heading: a heading block.
 const heading = (t: string) => ({ object: 'block', type: 'heading_2', heading_2: { rich_text: text(t) } });
+// line: a paragraph.
 const line = (t: string) => ({ object: 'block', type: 'paragraph', paragraph: { rich_text: text(t) } });
+// bullet: a bullet point.
 const bullet = (t: string) => ({
   object: 'block',
   type: 'bulleted_list_item',
   bulleted_list_item: { rich_text: text(t) },
 });
+// table: a table block.
 const table = (rows: string[][]) => ({
   object: 'block',
   type: 'table',
@@ -21,11 +27,14 @@ const table = (rows: string[][]) => ({
   },
 });
 
+// lagosTime: a timestamp in Lagos time.
 export const lagosTime = (iso: string) =>
   `${new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} Africa/Lagos`;
 
 /** The summary as a Notion page. Amounts are naira unless another currency is shown. */
+// notionPage: lay the summary out as a page.
 export function notionPage(f: FinanceSummary, parentId: string) {
+  // invoices: table rows for invoices.
   const invoices = (rows: FinanceSummary['overdue']['invoices']) => [
     ['Invoice', 'Client', 'Amount left', 'Due date', 'Days late', 'Reminders'],
     ...rows
@@ -39,12 +48,16 @@ export function notionPage(f: FinanceSummary, parentId: string) {
         i.remindersEnabled ? 'On' : 'Off',
       ]),
   ];
+  // more: a note about hidden rows.
   const more = (n: number) => (n > MAX_ROWS ? [line(`${n - MAX_ROWS} more are not shown. See Ledger.`)] : []);
+  // list: a table, or "None".
   const list = (rows: FinanceSummary['overdue']['invoices']) =>
     rows.length ? [table(invoices(rows)), ...more(rows.length)] : [line('None.')];
+  // month: one month in a sentence.
   const month = (m: FinanceSummary['thisMonth']) =>
     `revenue ${fmt(m.revenue)}, expenses ${fmt(m.expenses)}, net ${fmt(m.net)}`;
 
+  // The page: title and then sections.
   return {
     parent: { type: 'page_id', page_id: parentId },
     properties: { title: { title: text(`Finance summary - ${lagosTime(f.lastUpdated)}`) } },

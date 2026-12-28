@@ -11,15 +11,21 @@ import { useToast } from '@/components/Toast';
 import { Chip } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Kinds of invoice.
 type Kind = 'ONE_OFF' | 'MILESTONE' | 'RECURRING';
 
+// NewInvoice: the invoice form.
 function NewInvoice() {
   const params = useSearchParams();
   const router = useRouter();
   const toast = useToast();
+  // Clients to choose from.
   const { data: clients } = useApi<any[]>('/clients');
+  // Policy settings, such as VAT.
   const { data: settings } = useApi<any>('/settings');
+  // Chosen kind.
   const [kind, setKind] = useState<Kind>(params.get('milestoneId') ? 'MILESTONE' : 'ONE_OFF');
+  // The form, prefilled from the address bar.
   const [f, setF] = useState({
     clientId: params.get('clientId') ?? '',
     projectId: params.get('projectId') ?? '',
@@ -36,28 +42,39 @@ function NewInvoice() {
   });
   const [lines, setLines] = useState<Line[]>([blankLine()]);
   const [error, setError] = useState<string | null>(null);
+  // The items.
   const [busy, setBusy] = useState(false);
+  // Error.
   const { data: project } = useApi<any>(f.projectId ? `/projects/${f.projectId}` : null);
+  // Working.
   const client = clients?.find((c) => c.id === f.clientId);
+  // The chosen project.
   const projects = (useApi<any[]>('/projects').data ?? []).filter((p) => p.clientId === f.clientId);
+  // The chosen client.
   const currency = f.currency || project?.currency || client?.currency || 'NGN';
+  // That client's projects.
   const vatRate =
+    // Currency.
     f.vatRate === ''
-      ? client && !client.vatApplicable
+      ? // VAT rate: zero for exempt clients.
+        client && !client.vatApplicable
         ? 0
         : (settings?.policy?.vatRate ?? 7.5)
       : Number(f.vatRate);
   const t = useMemo(
     () => totals(lines, Number(f.discountPercent), vatRate),
+    // Work out the totals.
     [lines, f.discountPercent, vatRate],
   );
   const due =
     f.dueDate || isoDate(addDays(new Date(f.issueDate || isoDate()), client?.paymentTermsDays ?? 14));
+  // Due date from the client's terms.
 
   // Prefill a milestone line.
   useEffect(() => {
     if (!project || !f.milestoneId) return;
     const m = project.milestones?.find((x: any) => x.id === f.milestoneId);
+    // Prefill a milestone line.
     if (m)
       setLines([
         {
@@ -72,6 +89,7 @@ function NewInvoice() {
 
   const save = async (issue: boolean) => {
     setBusy(true);
+    // save: create the invoice, as a draft or issued.
     setError(null);
     try {
       const inv = await post<any>('/invoices', {
@@ -103,6 +121,7 @@ function NewInvoice() {
     <Page title="New invoice" crumbs={[{ label: 'Invoices', href: '/invoices' }, { label: 'New' }]}>
       <div className="grid g-2-1" style={{ alignItems: 'start' }}>
         <div className="stack">
+          {/* Left: the form. */}
           {error && (
             <div className="alert bad" role="alert">
               {error}
@@ -110,6 +129,7 @@ function NewInvoice() {
           )}
           <section className="card card-body">
             <div className="seg" role="group" aria-label="Invoice type" style={{ marginBottom: 16 }}>
+              {/* Type, client, dates. */}
               {(
                 [
                   ['ONE_OFF', 'One-off'],
@@ -231,6 +251,7 @@ function NewInvoice() {
           </section>
           <section className="card">
             <div className="card-head">
+              {/* Items. */}
               <h2>Line items</h2>
               <span className="sub">Revenue is posted to the account on each line</span>
             </div>
@@ -246,6 +267,7 @@ function NewInvoice() {
           </section>
           <section className="card card-body">
             <div className="form-grid">
+              {/* Part payments, reminders and notes. */}
               <label className="check">
                 <input
                   type="checkbox"
@@ -293,6 +315,7 @@ function NewInvoice() {
         </div>
         <aside className="card" style={{ position: 'sticky', top: 72 }}>
           <div className="card-head">
+            {/* Right: the totals and save buttons. */}
             <h2>Summary</h2>
             <span className="mono muted">{currency}</span>
           </div>
@@ -372,6 +395,7 @@ function NewInvoice() {
 
 export default function NewInvoicePage() {
   return (
+    // The page, waiting for the address bar.
     <Suspense fallback={null}>
       <NewInvoice />
     </Suspense>

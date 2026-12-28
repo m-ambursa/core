@@ -10,6 +10,7 @@ import { Page } from '@/components/Page';
 import { Card, Empty, ErrorBox, InvoiceChip, Money, Skeleton, Tabs } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// The status tabs.
 const TABS = [
   ['ALL', 'All'],
   ['DRAFT', 'Drafts'],
@@ -21,20 +22,28 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
+// The invoices list.
 function Invoices() {
   const router = useRouter();
   const params = useSearchParams();
+  // Chosen tab, taken from the address.
   const [tab, setTab] = useState<Tab>((params.get('status') as Tab) ?? 'ALL');
+  // Search text.
   const [search, setSearch] = useState(params.get('search') ?? '');
+  // The search after a pause.
   const [term, setTerm] = useState(search);
+  // Wait until typing stops.
   useEffect(() => {
     const t = setTimeout(() => setTerm(search), 250);
     return () => clearTimeout(t);
   }, [search]);
+  // The invoices.
   const { data, error, loading, reload } = useApi<any>(
     `/invoices${qs({ status: tab === 'ALL' ? undefined : tab, search: term })}`,
   );
+  // Counts per tab.
   const counts = data?.counts ?? {};
+  // Total for All (overdue is already counted).
   const all = Object.entries(counts)
     .filter(([k]) => k !== 'OVERDUE')
     .reduce((a, [, v]) => a + Number(v), 0);
@@ -44,6 +53,7 @@ function Invoices() {
       title="Invoices"
       sub="Issue, collect and track every receivable"
       eyebrow="01 — Business"
+      // Start a new invoice.
       actions={
         <Link className="btn primary" href="/invoices/new">
           <Icon name="plus" />
@@ -51,6 +61,7 @@ function Invoices() {
         </Link>
       }
     >
+      {/* Tabs. */}
       <Tabs
         value={tab}
         onChange={setTab}
@@ -59,6 +70,7 @@ function Invoices() {
       <Card
         pad={false}
         title={
+          // Search box.
           <input
             className="input"
             style={{ width: 300, maxWidth: '100%' }}
@@ -69,6 +81,7 @@ function Invoices() {
           />
         }
       >
+        {/* Error, loading, empty, or the list. */}
         {error ? (
           <div className="card-body">
             <ErrorBox message={error} onRetry={reload} />
@@ -86,6 +99,7 @@ function Invoices() {
           />
         ) : (
           <>
+            {/* Table for wide screens. */}
             <div className="table-wrap wide-table">
               <table className="t">
                 <thead>
@@ -129,6 +143,7 @@ function Invoices() {
                 </tbody>
               </table>
             </div>
+            {/* List for phones. */}
             <div className="mobile-list">
               {rows.map((i) => (
                 <Link key={i.id} href={`/invoices/${i.id}`} className="mobile-item">
@@ -148,6 +163,7 @@ function Invoices() {
   );
 }
 
+// The Invoices page.
 export default function InvoicesPage() {
   return (
     <Suspense fallback={null}>

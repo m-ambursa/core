@@ -7,7 +7,9 @@ import { Page } from '@/components/Page';
 import { Card, ErrorBox, Kpi } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// The Hardware overview page.
 export default function HardwareOverview() {
+  // This month's figures.
   const { data: d, error, loading, reload } = useApi<any>('/hardware/overview');
   return (
     <Page
@@ -16,6 +18,7 @@ export default function HardwareOverview() {
       sub={d ? `Sales since ${date(d.from)}, and what needs attention now` : 'This month at a glance'}
     >
       {error && <ErrorBox message={error} onRetry={reload} />}
+      {/* Headline numbers. */}
       <div className="grid g4">
         <Kpi
           loading={loading}
@@ -43,6 +46,7 @@ export default function HardwareOverview() {
         />
       </div>
       <div className="grid g2 mt16">
+        {/* Things waiting for someone. */}
         <Card title="Needs attention">
           <dl className="kv">
             <dt>New enquiries</dt>
@@ -59,6 +63,7 @@ export default function HardwareOverview() {
             </dd>
           </dl>
         </Card>
+        {/* Orders counted by stage. */}
         <Card title="Orders by stage">
           <dl className="kv">
             {Object.entries(d?.byStage ?? {}).map(([k, v]) => (

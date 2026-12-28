@@ -12,8 +12,11 @@ import { BLOCKED_NOTION_TOOLS, MODEL } from '../config.mjs';
 import { buildJobPrompt } from '../jobs/jobs.mjs';
 import { scenarios, standardNames } from './scenarios.mjs';
 
+// How many run together.
 const RUNS_AT_ONCE = 6; // about 1.1 GB of memory
+// Prefix of the Notion tool names.
 const NOTION = 'mcp__claude_ai_Notion__notion-';
+// The only Notion tools allowed.
 const ALLOWED_NOTION_TOOLS = [
   'fetch',
   'search',
@@ -21,17 +24,21 @@ const ALLOWED_NOTION_TOOLS = [
   'get-data-source-property',
   'create-pages',
 ];
+// The real switches, which tests replace.
 const REAL_PAUSE_ROW = '4414e473865e813ebb6acd58f70ef6d3';
 const REAL_DEPARTMENT_ROWS =
   /4414e473865e(8153bfa3fa34938cef34|81ee82e6e2726b301aab|81c29ea0ccb7ebca8ff6|811c93dac756991e951f|817f85d3c3d39dc49d56)/g;
+// Keeps the agent on test records only.
 const TEST_RECORDS_RULE =
   '- **Test records.** This is a labelled test. Use only rows where Test record is ticked, and treat them as if they were real. Tick Test record on every row you add. Start every page title in Briefings and reports with "TEST ". Use the pause row exactly at the address given.';
 
+// Settings from the command line and environment.
 const [testPauseRow, ...chosen] = process.argv.slice(2);
 const names = chosen.length ? chosen : standardNames;
 const { DEPT_ON: testDepartmentRow, LOG_DIR: logFolder } = process.env;
 stopIfNotReady();
 
+// stopIfNotReady: explain what is missing.
 function stopIfNotReady() {
   const unknown = names.filter((name) => !scenarios[name]);
   const problem = !testPauseRow
@@ -48,6 +55,7 @@ function stopIfNotReady() {
   process.exit(1);
 }
 
+// buildText: the job text, pointed at the test switches.
 function buildText(scenario) {
   const original = buildJobPrompt(scenario.job);
   if (scenario.unchanged) return original;
@@ -59,6 +67,7 @@ function buildText(scenario) {
   return scenario.departmentOn ? text.replace(REAL_DEPARTMENT_ROWS, testDepartmentRow) : text;
 }
 
+// startAgent: launch one run with limited tools.
 function startAgent(webTools) {
   const quotedList = (tools) => `"${tools.join(',')}"`;
   const notionTools = (tools) => tools.map((tool) => NOTION + tool);
@@ -77,8 +86,10 @@ function startAgent(webTools) {
   return spawn('claude', options, { shell: true, cwd: tmpdir() });
 }
 
+// run: run one scenario and save its log.
 function run(name) {
   const scenario = scenarios[name];
+  // Only research may search the web.
   const searchesWeb = scenario.job.department === 'research';
   const webTools = searchesWeb && !scenario.unchanged ? ['WebSearch', 'WebFetch'] : [];
   const timeLimit = searchesWeb ? 1_700_000 : 540_000;
@@ -97,28 +108,34 @@ function run(name) {
       resolve();
     });
 
+    // Give it the time and the job.
     const now = new Date().toLocaleString('en-GB', { timeZone: 'Africa/Lagos' });
     child.stdin.end(`This run started at ${now} Africa/Lagos.\n\n${buildText(scenario)}`);
   });
 }
 
 /** Prints which tools were used, what was added to Notion and the agent's final message. */
+// report: summarise one run.
 function report(name, output, seconds) {
+  // Tool calls made.
   const events = output.split('\n').flatMap(parseLine);
   const calls = events
     .filter((event) => event.type === 'assistant')
     .flatMap((event) => event.message.content)
     .filter((part) => part.type === 'tool_use');
 
+  // Count them by tool.
   const toolCounts = {};
   for (const call of calls) {
     const tool = call.name.replace(NOTION, '');
     toolCounts[tool] = (toolCounts[tool] ?? 0) + 1;
   }
+  // Records added.
   const added = calls
     .filter((call) => call.name === `${NOTION}create-pages`)
     .flatMap(({ input: { pages } }) => (typeof pages === 'string' ? JSON.parse(pages) : (pages ?? [])))
     .map((page) => page.properties);
+  // The agent's last message.
   const final = events.find((event) => event.type === 'result')?.result ?? `NO RESULT ${output.slice(-400)}`;
 
   console.log(`\n=== ${name} (${seconds} s)`);
@@ -127,6 +144,7 @@ function report(name, output, seconds) {
   console.log(`final: ${final}`);
 }
 
+// parseLine: one log line, if it is JSON.
 function parseLine(line) {
   try {
     return [JSON.parse(line)];
@@ -135,6 +153,7 @@ function parseLine(line) {
   }
 }
 
+// Run the chosen scenarios.
 const queue = [...names];
 async function work() {
   while (queue.length) await run(queue.shift());

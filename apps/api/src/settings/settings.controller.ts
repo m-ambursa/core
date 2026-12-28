@@ -11,10 +11,12 @@ import { AuthUser, CurrentUser, FINANCE, MANAGEMENT, Roles } from '../common/dec
 import { parseDate } from '../common/dates';
 import { r2 } from '../common/money';
 
+// A settings change.
 class SettingDto {
   @IsIn(['org', 'policy']) key: 'org' | 'policy';
   @IsObject() value: Record<string, unknown>;
 }
+// An exchange rate.
 class FxDto {
   @IsIn(['USD', 'GBP', 'EUR']) currency: Currency;
   @IsNumber() @Min(0.0001) rate: number;
@@ -25,6 +27,7 @@ class FxDto {
 @Controller('settings')
 export class SettingsController {
   constructor(
+    // The services this one uses.
     private settings: SettingsService,
     private counters: CounterService,
     private fx: FxService,
@@ -34,7 +37,9 @@ export class SettingsController {
 
   @Get()
   @Roles(...MANAGEMENT)
+  // get: everything the settings screen shows.
   async get() {
+    // Test or live payments.
     const mode = bachsMode();
     return {
       ...(await this.settings.all()),
@@ -43,6 +48,7 @@ export class SettingsController {
         configured: !!mode,
         mode,
         webhookSecretSet: !!config.bachs.webhookSecret,
+        // Only the start of the key.
         keyPrefix: mode ? `${config.bachs.secretKey.slice(0, 14)}…` : null,
       },
       flutterwave: { configured: false, status: 'Coming soon' },
@@ -54,7 +60,9 @@ export class SettingsController {
 
   @Put()
   @Roles('FOUNDER')
+  // put: save company details or rules.
   async put(@Body() dto: SettingDto, @CurrentUser() me: AuthUser) {
+    // Rules must be numbers,
     if (dto.key === 'policy') {
       const v = dto.value as Record<string, unknown>;
       for (const k of [
@@ -63,11 +71,14 @@ export class SettingsController {
         'discountApprovalPercent',
         'defaultPaymentTermsDays',
       ]) {
+        // zero or more.
         if (v[k] !== undefined && (typeof v[k] !== 'number' || (v[k] as number) < 0))
           throw new BadRequestException(`${k} must be a positive number.`);
       }
     }
+    // Save.
     const value = await this.settings.set(dto.key, dto.value);
+    // Record it.
     await this.audit.log({
       userId: me.id,
       action: 'settings.update',
@@ -81,20 +92,26 @@ export class SettingsController {
 
   @Get('fx-rates')
   @Roles(...MANAGEMENT)
+  // rates: list exchange rates.
   rates() {
     return this.fx.list();
   }
 
   @Post('fx-rates')
   @Roles(...FINANCE)
+  // addRate: set a rate for a date.
   async addRate(@Body() dto: FxDto, @CurrentUser() me: AuthUser) {
+    // The day.
     const date = parseDate(dto.date);
+    // To 2 decimals.
     const rate = r2(dto.rate);
+    // Add it, or replace that day's.
     const row = await this.prisma.fxRate.upsert({
       where: { currency_date: { currency: dto.currency, date } },
       create: { currency: dto.currency, date, rate, source: 'manual' },
       update: { rate, source: 'manual' },
     });
+    // Record it.
     await this.audit.log({
       userId: me.id,
       action: 'fx.set',

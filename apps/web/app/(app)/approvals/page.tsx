@@ -15,27 +15,41 @@ import { useToast } from '@/components/Toast';
 import { ApprovalChip, Card, Empty, ErrorBox, Skeleton, Tabs } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Which list is shown.
 type Tab = 'PENDING' | 'APPROVED' | 'REJECTED';
 
+// The approvals page.
 export default function ApprovalsPage() {
   const { refreshBadges } = useUser();
   const toast = useToast();
+  // Are amounts hidden?
   const hidden = useAmountsHidden();
+  // Chosen tab.
   const [tab, setTab] = useState<Tab>('PENDING');
+  // The requests.
   const { data, error, loading, reload } = useApi<any[]>(`/approvals${qs({ status: tab })}`);
+  // Selected request.
   const [selId, setSelId] = useState<string | null>(null);
+  // Approving or rejecting?
   const [decide, setDecide] = useState<null | 'APPROVE' | 'REJECT'>(null);
+  // Comment.
   const [comment, setComment] = useState('');
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Error.
   const [err, setErr] = useState<string | null>(null);
   const rows = data ?? [];
+  // Default to the first one.
   const sel = rows.find((r) => r.id === selId) ?? rows[0];
+  // Clear the selection when the tab changes.
   useEffect(() => {
     setSelId(null);
   }, [tab]);
 
+  // submit: record the decision.
   const submit = async () => {
     if (!sel || !decide) return;
+    // Rejecting needs a reason.
     if (decide === 'REJECT' && !comment.trim())
       return setErr('Add a comment explaining why you are rejecting this request.');
     setBusy(true);
@@ -53,6 +67,7 @@ export default function ApprovalsPage() {
     }
     setBusy(false);
   };
+  // title: a short name for a request.
   const title = (r: any) =>
     r.expense
       ? `${r.expense.number} · ${r.expense.payee}`
@@ -66,6 +81,7 @@ export default function ApprovalsPage() {
       sub="Expenses, discounts, prices and refunds waiting for a decision. Every decision is logged."
       eyebrow="03 — Control"
     >
+      {/* Tabs. */}
       <Tabs
         value={tab}
         onChange={setTab}
@@ -75,6 +91,7 @@ export default function ApprovalsPage() {
           { value: 'REJECTED', label: 'Rejected' },
         ]}
       />
+      {/* Error, loading, empty, or list and details. */}
       {error ? (
         <ErrorBox message={error} onRetry={reload} />
       ) : loading && !data ? (
@@ -91,6 +108,7 @@ export default function ApprovalsPage() {
         </div>
       ) : (
         <div className="grid g-1-2" style={{ alignItems: 'start' }}>
+          {/* The list. */}
           <Card pad={false}>
             {rows.map((r) => (
               <button
@@ -116,6 +134,7 @@ export default function ApprovalsPage() {
               </button>
             ))}
           </Card>
+          {/* The selected request. */}
           {sel && (
             <Card
               title={title(sel)}
@@ -131,6 +150,7 @@ export default function ApprovalsPage() {
               actions={<ApprovalChip status={sel.status} />}
             >
               <div className="stack">
+                {/* Amount. */}
                 <div className="amount-xl">
                   {sel.expense
                     ? money(sel.expense.amount, sel.expense.currency)
@@ -138,6 +158,7 @@ export default function ApprovalsPage() {
                       ? money(sel.quotation.discountAmount, sel.quotation.currency)
                       : money(sel.amountNgn)}
                 </div>
+                {/* Link to the quotation or order. */}
                 {(sel.type === 'PRICE_OVERRIDE' || sel.type === 'REFUND') && (
                   <Link
                     className="link"
@@ -148,6 +169,7 @@ export default function ApprovalsPage() {
                     {sel.type === 'PRICE_OVERRIDE' ? 'Open the quotation' : 'Open hardware orders'}
                   </Link>
                 )}
+                {/* Expense details. */}
                 {sel.expense && (
                   <dl className="kv">
                     <dt>Description</dt>
@@ -189,6 +211,7 @@ export default function ApprovalsPage() {
                     </dd>
                   </dl>
                 )}
+                {/* Discount details. */}
                 {sel.quotation && (
                   <dl className="kv">
                     <dt>Client</dt>
@@ -209,6 +232,7 @@ export default function ApprovalsPage() {
                     <dd>{money(sel.quotation.total, sel.quotation.currency)}</dd>
                   </dl>
                 )}
+                {/* Policy checks. */}
                 {sel.checks?.length > 0 && (
                   <div>
                     <div className="label">Policy checks</div>
@@ -227,10 +251,12 @@ export default function ApprovalsPage() {
                     </ul>
                   </div>
                 )}
+                {/* Who has to approve. */}
                 <div className="small">
                   <span className="label">Approval chain</span>
                   {veil(sel.chain?.join(' '))}
                 </div>
+                {/* The outcome, the buttons, or why they can't decide. */}
                 {sel.status !== 'PENDING' ? (
                   <div className={`alert ${sel.status === 'APPROVED' ? 'ok' : 'bad'}`}>
                     <div>
@@ -275,6 +301,7 @@ export default function ApprovalsPage() {
           )}
         </div>
       )}
+      {/* Confirm box with a comment. */}
       {decide && sel && (
         <Confirm
           needsAmounts={decide === 'APPROVE'}

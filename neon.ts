@@ -1,3 +1,4 @@
+// Neon branch settings.
 import { defineConfig } from '@neon/config/v1';
 
 export default defineConfig({

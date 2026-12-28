@@ -1,6 +1,6 @@
-# CLAUDE.md
+# Development
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+How to work on this code: commands, how the parts fit, and the rules that are easy to break.
 
 ## What this is
 
@@ -15,7 +15,7 @@ NexCove's internal system: **Ledger** (quotes, invoices, payments, expenses, acc
 
 ## Commands
 
-Run from the repository root. Setup is in `docs/GETTING-STARTED.md`.
+Run from the repository root. Setup is in [Getting started](GETTING-STARTED.md).
 
 **Which database a local run uses** (`apps/api/src/env.ts`): `DATABASE_URL` if set, else `apps/api/.env`, else `.env.local` from `neon deploy`, which points at the `main` branch of the Neon project `nexcove-ledger`. Tests never read `.env.local`. Migrations use `DATABASE_URL_UNPOOLED` when it is set.
 
@@ -52,7 +52,7 @@ npm run db:migrate && npm run db:seed
 
 Only the finance and command suites refuse a non-local database. Never point any test at the live one.
 
-The test file is the unit to run. Steps inside a suite build on each other, so `--test-name-pattern` on a single later step fails. `scripts/acceptance.mjs` holds the acceptance steps, shared with `npm run smoke` (against an already running API). `npm run agents:test` uses the `claude` command, takes about 6 minutes and spends plan usage.
+The test file is the unit to run. Steps inside a suite build on each other, so `--test-name-pattern` on a single later step fails. `scripts/acceptance.mjs` holds the acceptance steps, shared with `npm run smoke` (against an already running API). `npm run agents:test` runs the agents for real ([Agents](../agents/README.md)), takes about 6 minutes and spends plan usage.
 
 ## Architecture
 

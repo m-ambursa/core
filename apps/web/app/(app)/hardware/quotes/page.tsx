@@ -12,15 +12,19 @@ import { Page } from '@/components/Page';
 import { Card, Empty, ErrorBox, QuoteChip, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// The list of hardware quotations.
 export default function HardwareQuotesPage() {
   const router = useRouter();
   const { user } = useUser();
+  // Status filter.
   const [status, setStatus] = useState('');
+  // The quotations.
   const { data, error, loading, reload } = useApi<any[]>(`/hardware/quotes${qs({ status })}`);
   return (
     <Page
       title="Hardware quotations"
       eyebrow="Hardware"
+      // Only sales roles can add one.
       actions={
         hwSell(user.role) && (
           <Link className="btn primary" href="/hardware/quotes/new">
@@ -30,14 +34,20 @@ export default function HardwareQuotesPage() {
         )
       }
     >
+      {/* Status buttons. */}
       <div className="seg" role="group" aria-label="Status">
-        {[['', 'All'], ['DRAFT', 'Draft'], ['SENT', 'Sent'], ['ACCEPTED', 'Accepted'], ['CONVERTED', 'Converted'], ['REJECTED', 'Rejected']].map(
-          ([v, l]) => (
-            <button key={v} aria-pressed={status === v} onClick={() => setStatus(v)}>
-              {l}
-            </button>
-          ),
-        )}
+        {[
+          ['', 'All'],
+          ['DRAFT', 'Draft'],
+          ['SENT', 'Sent'],
+          ['ACCEPTED', 'Accepted'],
+          ['CONVERTED', 'Converted'],
+          ['REJECTED', 'Rejected'],
+        ].map(([v, l]) => (
+          <button key={v} aria-pressed={status === v} onClick={() => setStatus(v)}>
+            {l}
+          </button>
+        ))}
       </div>
       {error && <ErrorBox message={error} onRetry={reload} />}
       <Card pad={false} className="mt16">
@@ -48,12 +58,14 @@ export default function HardwareQuotesPage() {
         ) : (
           <>
             <div className="table-wrap wide-table">
+              {/* Loading, empty, or the list. */}
               <table className="t">
                 <thead>
                   <tr>
                     <th>Quotation</th>
                     <th>Customer</th>
                     <th>Issued</th>
+                    {/* Table for wide screens. */}
                     <th>Valid until</th>
                     <th className="num">Total</th>
                     <th>Status</th>
@@ -79,6 +91,7 @@ export default function HardwareQuotesPage() {
                 </tbody>
               </table>
             </div>
+            {/* List for phones. */}
             <div className="mobile-list">
               {data.map((q) => (
                 <Link key={q.id} href={`/hardware/quotes/${q.id}`} className="mobile-item">

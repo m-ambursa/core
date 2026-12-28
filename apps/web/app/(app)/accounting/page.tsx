@@ -15,7 +15,9 @@ import { useToast } from '@/components/Toast';
 import { Bar, Card, Chip, Empty, ErrorBox, Kpi, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Month names.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// Ageing groups.
 const BUCKETS = [
   ['current', 'Current'],
   ['1-30', '1–30 days'],
@@ -24,25 +26,42 @@ const BUCKETS = [
   ['90+', 'Over 90 days'],
 ] as const;
 
+// The accounting page.
 export default function AccountingPage() {
+  // Who is signed in, and menu counts.
   const { user, badges } = useUser();
   const toast = useToast();
+  // This year.
   const year = new Date().getUTCFullYear();
+  // Trial balance.
   const { data: tb, error, reload: reloadTb } = useApi<any>('/ledger/trial-balance');
+  // Balance sheet.
   const { data: bs } = useApi<any>('/reports/balance-sheet');
+  // Money owed to us, by age.
   const { data: ar } = useApi<any>('/reports/ar-aging');
+  // Latest journals.
   const { data: journals, loading: jLoading, reload: reloadJ } = useApi<any[]>('/ledger/journals?take=12');
+  // The months and their locks.
   const { data: periods, reload: reloadP } = useApi<any[]>(`/ledger/periods?year=${year}`);
+  // Bank matching progress.
   const { data: recon } = useApi<any>('/transactions/reconciliation');
+  // Is the manual journal popup open?
   const [manual, setManual] = useState(false);
+  // Journal being viewed.
   const [view, setView] = useState<any>(null);
+  // Month being locked.
   const [lock, setLock] = useState<any>(null);
+  // Journal being reversed.
   const [reverse, setReverse] = useState<any>(null);
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Total debits and credits.
   const totalDr = tb ? tb.rows.reduce((a: number, r: any) => a + n(r.debit), 0) : 0;
   const totalCr = tb ? tb.rows.reduce((a: number, r: any) => a + n(r.credit), 0) : 0;
   const thisMonth = new Date().getUTCMonth();
+  // Last month.
   const prev = periods?.[thisMonth === 0 ? 0 : thisMonth - 1];
+  // Month-end checklist.
   const checklist = [
     {
       label: 'Bank lines reconciled',
@@ -80,6 +99,7 @@ export default function AccountingPage() {
       detail: prev?.status === 'LOCKED' ? `Locked ${date(prev.lockedAt)}` : 'Lock once reviewed',
     },
   ];
+  // How many are done.
   const doneCount = checklist.filter((c) => c.ok).length;
 
   return (
@@ -87,6 +107,7 @@ export default function AccountingPage() {
       title="Accounting"
       sub="Double-entry ledger, month-end close and period locks"
       eyebrow="03 — Control"
+      // Ledger link and manual journal.
       actions={
         <>
           <Link className="btn" href="/accounting/ledger">
@@ -103,6 +124,7 @@ export default function AccountingPage() {
       }
     >
       {error && <ErrorBox message={error} onRetry={reloadTb} />}
+      {/* Headline figures. */}
       <div className="grid g4">
         <Kpi
           loading={!bs}
@@ -130,6 +152,7 @@ export default function AccountingPage() {
         />
       </div>
       <div className="grid g2 mt16" style={{ alignItems: 'start' }}>
+        {/* Ageing. */}
         <Card
           title="Receivables ageing"
           sub={ar ? `As of ${date(ar.asOf)}` : undefined}
@@ -160,6 +183,7 @@ export default function AccountingPage() {
             </div>
           )}
         </Card>
+        {/* Checklist. */}
         <Card title="Month-end close" sub={`${doneCount} of ${checklist.length} done`}>
           <ul className="check-list">
             {checklist.map((c) => (
@@ -181,6 +205,7 @@ export default function AccountingPage() {
           </ul>
         </Card>
       </div>
+      {/* Months, lockable by the Founder. */}
       <Card
         className="mt16"
         title={`Periods ${year}`}
@@ -220,6 +245,7 @@ export default function AccountingPage() {
           </div>
         )}
       </Card>
+      {/* Recent journals. */}
       <Card
         className="mt16"
         title="Recent journals"
@@ -266,6 +292,7 @@ export default function AccountingPage() {
           </div>
         )}
       </Card>
+      {/* One journal, with a reverse button. */}
       {view && (
         <Drawer
           title={view.number}
@@ -287,6 +314,7 @@ export default function AccountingPage() {
           </div>
         </Drawer>
       )}
+      {/* Manual journal popup. */}
       {manual && (
         <JournalModal
           onClose={() => setManual(false)}
@@ -298,6 +326,7 @@ export default function AccountingPage() {
           }}
         />
       )}
+      {/* Confirm lock or unlock. */}
       {lock && (
         <Confirm
           title={`${lock.status === 'LOCKED' ? 'Unlock' : 'Lock'} ${MONTHS[lock.month - 1]} ${lock.year}`}
@@ -326,6 +355,7 @@ export default function AccountingPage() {
           }}
         />
       )}
+      {/* Confirm reversal. */}
       {reverse && (
         <Confirm
           title={`Reverse ${reverse.number}`}

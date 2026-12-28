@@ -13,8 +13,10 @@ import { useToast } from '@/components/Toast';
 import { Card, Chip, Empty, ErrorBox, Skeleton, Tabs } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Every role.
 const ROLES: Role[] = ['FOUNDER', 'PARTNER', 'FINANCE_ADMIN', 'STAFF', 'SALES', 'PROCUREMENT', 'VIEWER'];
 // Columns: Founder, Partner, Finance Admin, Staff, Hardware Sales, Hardware Procurement, Hardware Viewer.
+// What each role can do, for the permissions table.
 const MATRIX: [string, boolean[]][] = [
   ['See dashboard, clients, invoices and reports', [true, true, true, false, false, false, false]],
   ['Create quotations, invoices and payment links', [true, true, true, false, false, false, false]],
@@ -40,20 +42,33 @@ const MATRIX: [string, boolean[]][] = [
   ['Hardware: set selling prices', [true, false, true, false, false, false, false]],
 ];
 
+// The team page.
 export default function TeamPage() {
+  // Who is signed in.
   const { user } = useUser();
   const toast = useToast();
+  // Open tab.
   const [tab, setTab] = useState<'members' | 'permissions' | 'audit'>('members');
+  // The team.
   const { data: users, error, loading, reload } = useApi<any[]>('/users');
+  // The audit log, only when that tab is open.
   const { data: audit, loading: aLoading } = useApi<any[]>(tab === 'audit' ? '/audit' : null);
+  // Is the invite popup open?
   const [invite, setInvite] = useState(false);
+  // Invite form.
   const [form, setForm] = useState({ name: '', email: '', role: 'STAFF' as Role });
+  // One-time password to show once.
   const [secret, setSecret] = useState<null | { name: string; email: string; password: string }>(null);
+  // Action awaiting confirmation.
   const [confirm, setConfirm] = useState<null | { kind: 'reset' | 'deactivate' | 'activate'; u: any }>(null);
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Error.
   const [err, setErr] = useState<string | null>(null);
+  // Only the Founder can manage people.
   const founder = isFounder(user.role);
 
+  // doInvite: create the account.
   const doInvite = async () => {
     setBusy(true);
     setErr(null);
@@ -68,6 +83,7 @@ export default function TeamPage() {
     }
     setBusy(false);
   };
+  // changeRole: give someone a different role.
   const changeRole = async (u: any, role: Role) => {
     try {
       await api(`/users/${u.id}`, { method: 'PATCH', body: { role } });
@@ -78,6 +94,7 @@ export default function TeamPage() {
       reload();
     }
   };
+  // doConfirm: reset, deactivate or reactivate.
   const doConfirm = async () => {
     if (!confirm) return;
     setBusy(true);
@@ -100,6 +117,7 @@ export default function TeamPage() {
     setBusy(false);
   };
 
+  // Invite button.
   return (
     <Page
       title="Team"
@@ -120,6 +138,7 @@ export default function TeamPage() {
         )
       }
     >
+      {/* Tabs. */}
       <Tabs
         value={tab}
         onChange={setTab}
@@ -129,6 +148,7 @@ export default function TeamPage() {
           { value: 'audit', label: 'Audit log' },
         ]}
       />
+      {/* Members. */}
       {tab === 'members' && (
         <Card pad={false}>
           {error ? (
@@ -227,6 +247,7 @@ export default function TeamPage() {
           )}
         </Card>
       )}
+      {/* What each role can do. */}
       {tab === 'permissions' && (
         <Card pad={false} sub="Enforced by the API on every request, not just hidden in the interface.">
           <div className="table-wrap">
@@ -255,6 +276,7 @@ export default function TeamPage() {
           </div>
         </Card>
       )}
+      {/* Audit log. */}
       {tab === 'audit' && (
         <Card pad={false} sub="The latest 200 changes. Every state change is recorded with who made it.">
           {aLoading && !audit ? (
@@ -287,6 +309,7 @@ export default function TeamPage() {
           )}
         </Card>
       )}
+      {/* Invite popup. */}
       {invite && (
         <Modal
           title="Invite a person"
@@ -345,6 +368,7 @@ export default function TeamPage() {
           </div>
         </Modal>
       )}
+      {/* Show the one-time password. */}
       {secret && (
         <Modal
           title="One-time password"
@@ -381,6 +405,7 @@ export default function TeamPage() {
           </div>
         </Modal>
       )}
+      {/* Confirm reset or deactivate. */}
       {confirm && (
         <Confirm
           title={

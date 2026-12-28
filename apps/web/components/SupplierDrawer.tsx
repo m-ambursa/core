@@ -7,6 +7,7 @@ import { Drawer } from './Modal';
 import { useToast } from './Toast';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// The add or edit supplier panel.
 export function SupplierDrawer({
   supplier,
   onClose,
@@ -17,7 +18,9 @@ export function SupplierDrawer({
   onSaved: (s: any) => void;
 }) {
   const toast = useToast();
+  // Categories.
   const { data: tree } = useApi<CatNode[]>('/hardware/categories');
+  // Form values.
   const [f, setF] = useState({
     name: supplier?.name ?? '',
     contactPerson: supplier?.contactPerson ?? '',
@@ -30,23 +33,32 @@ export function SupplierDrawer({
     reliabilityNotes: supplier?.reliabilityNotes ?? '',
     remarks: supplier?.remarks ?? '',
   });
+  // Chosen categories.
   const [cats, setCats] = useState<string[]>(supplier?.categories?.map((c: any) => c.id) ?? []);
+  // Error.
   const [error, setError] = useState<string | null>(null);
+  // Saving.
   const [busy, setBusy] = useState(false);
+  // set: change one field.
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setF({ ...f, [k]: e.target.value });
+  // save: check and send.
   const save = async (e?: FormEvent) => {
     e?.preventDefault();
+    // A name is required.
     if (f.name.trim().length < 2) return setError('Enter the supplier’s business name.');
     setBusy(true);
     setError(null);
+    // Trim each value.
     const body: Record<string, unknown> = Object.fromEntries(
       Object.entries(f).map(([k, v]) => [k, v.trim() || (supplier ? '' : undefined)]),
     );
+    // Leave out empty email and website.
     if (!f.email.trim()) delete body.email;
     if (!f.website.trim()) delete body.website;
     body.categoryIds = cats;
     try {
+      // Update or create.
       const saved = supplier
         ? await patch<any>(`/hardware/suppliers/${supplier.id}`, body)
         : await post<any>('/hardware/suppliers', body);
@@ -58,6 +70,7 @@ export function SupplierDrawer({
       setBusy(false);
     }
   };
+  // field: one labelled input.
   const field = (
     k: keyof typeof f,
     label: string,
@@ -73,6 +86,7 @@ export function SupplierDrawer({
     </div>
   );
   return (
+    // The panel.
     <Drawer
       title={supplier ? `Edit ${supplier.name}` : 'New supplier'}
       onClose={onClose}
@@ -93,6 +107,7 @@ export function SupplierDrawer({
             {error}
           </div>
         )}
+        {/* Contact details. */}
         <div className="form-grid">
           {field('name', 'Business name *', { full: true })}
           {field('contactPerson', 'Contact person')}
@@ -101,6 +116,7 @@ export function SupplierDrawer({
           {field('website', 'Website')}
           {field('location', 'Location', { full: true })}
         </div>
+        {/* Terms. */}
         <div className="eyebrow mt8">Terms</div>
         <div className="form-grid">
           {field('paymentTerms', 'Payment terms', { full: true })}
@@ -108,6 +124,7 @@ export function SupplierDrawer({
           {field('reliabilityNotes', 'Reliability notes', { full: true, area: true })}
           {field('remarks', 'Remarks', { full: true, area: true })}
         </div>
+        {/* What they supply. */}
         <div className="eyebrow mt8">Supplies</div>
         <div className="check-grid">
           {tree?.map((c) => (

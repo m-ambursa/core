@@ -7,6 +7,7 @@ import { useToast } from './Toast';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /** Side panel to add or edit a client. */
+// The client panel.
 export function ClientDrawer({
   onClose,
   onSaved,
@@ -16,9 +17,13 @@ export function ClientDrawer({
   onSaved?: (c: any) => void;
   client?: any;
 }) {
+  // For moving to another page.
   const router = useRouter();
+  // Messages.
   const toast = useToast();
+  // The billing contact.
   const billing = client?.contacts?.find((c: any) => c.isBilling) ?? client?.contacts?.[0];
+  // Form values.
   const [f, setF] = useState({
     kind: (client?.kind ?? 'COMPANY') as 'COMPANY' | 'INDIVIDUAL',
     name: client?.name ?? '',
@@ -42,20 +47,27 @@ export function ClientDrawer({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    // Error.
     setF({
+      // Saving.
       ...f,
+      // set: change one field.
       [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value,
     });
 
   const company = f.kind === 'COMPANY';
   const save = async (then: 'close' | 'quote', e?: FormEvent) => {
     e?.preventDefault();
+    // Business or person.
     setBusy(true);
+    // save: send the client.
     setError(null);
     const clean = (v: string) => (v.trim() ? v.trim() : undefined);
     const body = {
       kind: f.kind,
+      // clean: trim, or leave out.
       name: f.name.trim(),
+      // What to send.
       legalName: clean(f.legalName),
       rcNumber: clean(f.rcNumber),
       tin: clean(f.tin),
@@ -71,7 +83,9 @@ export function ClientDrawer({
       ...(company ? {} : { legalName: undefined, rcNumber: undefined, tin: undefined, industry: undefined }),
       contact:
         company && f.contactName.trim()
-          ? {
+          ? // People have no company details.
+            {
+              // Contact, for businesses.
               name: f.contactName.trim(),
               title: clean(f.contactTitle),
               email: clean(f.contactEmail),
@@ -83,11 +97,13 @@ export function ClientDrawer({
       const saved = client
         ? await patch<any>(`/clients/${client.id}`, body)
         : await post<any>('/clients', body);
+      // Update or create.
       toast(client ? `${saved.name} updated.` : `${saved.name} added as ${saved.code}.`);
       onSaved?.(saved);
       if (then === 'quote') router.push(`/quotations/new?clientId=${saved.id}`);
       else onClose();
     } catch (err) {
+      // Carry on to a quotation, or close.
       setError((err as Error).message);
       setBusy(false);
     }
@@ -96,12 +112,14 @@ export function ClientDrawer({
   return (
     <Drawer
       title={client ? `Edit ${client.name}` : 'New client'}
+      // The panel.
       onClose={onClose}
       footer={
         <>
           <button className="btn" onClick={onClose}>
             Cancel
           </button>
+          {/* Buttons. */}
           {!client && (
             <button className="btn" disabled={busy || !f.name.trim()} onClick={() => save('quote')}>
               Save &amp; create quotation
@@ -122,6 +140,7 @@ export function ClientDrawer({
         <div className="seg kind-seg" role="group" aria-label="Customer type">
           <button type="button" aria-pressed={company} onClick={() => setF({ ...f, kind: 'COMPANY' })}>
             Business (B2B)
+            {/* Business or individual. */}
           </button>
           <button type="button" aria-pressed={!company} onClick={() => setF({ ...f, kind: 'INDIVIDUAL' })}>
             Individual (B2C)
@@ -135,12 +154,14 @@ export function ClientDrawer({
         <div className="eyebrow">{company ? 'Company' : 'Customer'}</div>
         <div className="form-grid">
           <div className="field full">
+            {/* Who they are. */}
             <label htmlFor="c-name">{company ? 'Company name' : 'Full name'} *</label>
             <input id="c-name" className="input" required value={f.name} onChange={set('name')} />
           </div>
           {company && (
             <>
               <div className="field full">
+                {/* Registered details, for businesses. */}
                 <label htmlFor="c-legal">Registered name *</label>
                 <input
                   id="c-legal"
@@ -173,6 +194,7 @@ export function ClientDrawer({
           <div className="field">
             <label htmlFor="c-phone">Phone{company ? ' *' : ''}</label>
             <input
+              // Phone.
               id="c-phone"
               className="input"
               type="tel"
@@ -184,12 +206,14 @@ export function ClientDrawer({
           {!company && (
             <div className="field">
               <label htmlFor="c-email-i">Email</label>
+              {/* Email, for individuals. */}
               <input id="c-email-i" type="email" className="input" value={f.email} onChange={set('email')} />
             </div>
           )}
           <div className="field full">
             <label htmlFor="c-addr">Address{company ? ' *' : ''}</label>
             <input
+              // Address.
               id="c-addr"
               className="input"
               required={company}
@@ -209,6 +233,7 @@ export function ClientDrawer({
         {company && (
           <>
             <div className="eyebrow mt8">Billing contact</div>
+            {/* Billing contact, for businesses. */}
             <div className="form-grid">
               <div className="field">
                 <label htmlFor="c-cn">Name</label>
@@ -249,6 +274,7 @@ export function ClientDrawer({
         <div className="eyebrow mt8">Terms</div>
         <div className="form-grid">
           <div className="field">
+            {/* Currency, terms and VAT. */}
             <label htmlFor="c-cur">Billing currency</label>
             <select id="c-cur" className="input" value={f.currency} onChange={set('currency')}>
               {['NGN', 'USD', 'GBP', 'EUR'].map((c) => (

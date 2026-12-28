@@ -9,15 +9,21 @@ import { Page } from '@/components/Page';
 import { Card, Empty, ErrorBox, Money, QuoteChip, Skeleton, Tabs } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// The status tabs.
 const TABS = ['ALL', 'DRAFT', 'SENT', 'ACCEPTED', 'CONVERTED', 'REJECTED', 'EXPIRED'] as const;
 type Tab = (typeof TABS)[number];
 
+// The quotations list.
 function Quotations() {
   const router = useRouter();
   const params = useSearchParams();
+  // Chosen tab.
   const [tab, setTab] = useState<Tab>('ALL');
+  // Search text.
   const [search, setSearch] = useState(params.get('search') ?? '');
+  // The quotations.
   const { data, error, loading, reload } = useApi<any[]>('/quotations');
+  // How many in each tab.
   const counts = useMemo(
     () =>
       Object.fromEntries(
@@ -25,6 +31,7 @@ function Quotations() {
       ),
     [data],
   );
+  // Filter by tab and search.
   const rows = (data ?? []).filter(
     (q) =>
       (tab === 'ALL' || q.status === tab) &&
@@ -35,6 +42,7 @@ function Quotations() {
       title="Quotations"
       sub="Proposals, discounts and conversion to projects"
       eyebrow="01 — Business"
+      // Start a new quotation.
       actions={
         <Link className="btn primary" href="/quotations/new">
           <Icon name="plus" />
@@ -42,6 +50,7 @@ function Quotations() {
         </Link>
       }
     >
+      {/* Tabs. */}
       <Tabs
         value={tab}
         onChange={setTab}
@@ -54,6 +63,7 @@ function Quotations() {
       <Card
         pad={false}
         title={
+          // Search box.
           <input
             className="input"
             style={{ width: 300, maxWidth: '100%' }}
@@ -64,6 +74,7 @@ function Quotations() {
           />
         }
       >
+        {/* Error, loading, empty, or the list. */}
         {error ? (
           <div className="card-body">
             <ErrorBox message={error} onRetry={reload} />
@@ -81,6 +92,7 @@ function Quotations() {
           />
         ) : (
           <>
+            {/* Table for wide screens. */}
             <div className="table-wrap wide-table">
               <table className="t">
                 <thead>
@@ -124,6 +136,7 @@ function Quotations() {
                 </tbody>
               </table>
             </div>
+            {/* List for phones. */}
             <div className="mobile-list">
               {rows.map((q) => (
                 <Link key={q.id} href={`/quotations/${q.id}`} className="mobile-item">
@@ -141,6 +154,7 @@ function Quotations() {
   );
 }
 
+// The Quotations page.
 export default function QuotationsPage() {
   return (
     <Suspense fallback={null}>

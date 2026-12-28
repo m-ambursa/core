@@ -12,20 +12,31 @@ import { Page } from '@/components/Page';
 import { useToast } from '@/components/Toast';
 import { Card, Empty, ErrorBox, Skeleton } from '@/components/ui';
 
+// Adding a category, or editing one.
 type Edit = { mode: 'new'; parent: CatNode | null } | { mode: 'edit'; node: CatNode };
 
+// The categories page.
 export default function CategoriesPage() {
   const { user } = useUser();
   const toast = useToast();
+  // May they edit?
   const editable = hwEdit(user.role);
+  // The category tree.
   const { data: tree, error, loading, reload } = useApi<CatNode[]>('/hardware/categories');
+  // Which branches are open.
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  // Being added or edited.
   const [edit, setEdit] = useState<Edit | null>(null);
+  // Being deleted.
   const [del, setDel] = useState<CatNode | null>(null);
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Total products.
   const total = tree?.reduce((s, c) => s + c.productCount, 0) ?? 0;
+  // Is every branch open?
   const allOpen = tree ? flatCategories(tree).every((c) => !c.node.children.length || open[c.id]) : false;
 
+  // remove: delete the category.
   const remove = async () => {
     if (!del) return;
     setBusy(true);
@@ -40,12 +51,14 @@ export default function CategoriesPage() {
     setBusy(false);
   };
 
+  // Row: one category and its subcategories.
   const Row = ({ c, depth }: { c: CatNode; depth: number }) => {
     const hasKids = c.children.length > 0;
     const isOpen = !!open[c.id];
     return (
       <li>
         <div className="tree-row">
+          {/* Open or close button. */}
           {hasKids ? (
             <button
               className="icon-btn"
@@ -66,6 +79,7 @@ export default function CategoriesPage() {
           ) : (
             <span style={{ width: 32 }} aria-hidden />
           )}
+          {/* Name and counts. */}
           <span className="name">
             <Link className="link" href={`/hardware/products?categoryId=${c.id}`}>
               {depth === 0 ? <strong>{c.name}</strong> : c.name}
@@ -76,6 +90,7 @@ export default function CategoriesPage() {
               {hasKids && ` · ${c.children.length} subcategor${c.children.length === 1 ? 'y' : 'ies'}`}
             </span>
           </span>
+          {/* Add, rename and delete. */}
           {editable && (
             <span className="tools">
               {depth < 2 && (
@@ -101,6 +116,7 @@ export default function CategoriesPage() {
             </span>
           )}
         </div>
+        {/* Subcategories. */}
         {hasKids && isOpen && (
           <ul className="tree">
             {c.children.map((k) => (
@@ -128,6 +144,7 @@ export default function CategoriesPage() {
     >
       <Card
         title={tree ? `${tree.length} categories · ${total} products` : 'Categories'}
+        // Expand or collapse all.
         actions={
           tree &&
           tree.length > 0 && (
@@ -142,6 +159,7 @@ export default function CategoriesPage() {
           )
         }
       >
+        {/* Error, loading, empty, or the tree. */}
         {error ? (
           <ErrorBox message={error} onRetry={reload} />
         ) : loading && !tree ? (
@@ -165,6 +183,7 @@ export default function CategoriesPage() {
           </ul>
         )}
       </Card>
+      {/* Add or edit popup. */}
       {edit && (
         <CategoryModal
           edit={edit}
@@ -176,6 +195,7 @@ export default function CategoriesPage() {
           }}
         />
       )}
+      {/* Delete: only empty categories can go. */}
       {del &&
         (del.productCount > 0 || del.children.length > 0 ? (
           <Modal
@@ -212,6 +232,7 @@ export default function CategoriesPage() {
   );
 }
 
+// The add or edit popup.
 function CategoryModal({
   edit,
   tree,
@@ -224,13 +245,19 @@ function CategoryModal({
   onDone: (parentId: string | null) => void;
 }) {
   const toast = useToast();
+  // The category being edited, if any.
   const node = edit.mode === 'edit' ? edit.node : null;
+  // Name.
   const [name, setName] = useState(node?.name ?? '');
+  // Parent.
   const [parentId, setParentId] = useState<string>(
     edit.mode === 'new' ? (edit.parent?.id ?? '') : (node?.parentId ?? ''),
   );
+  // Saving.
   const [busy, setBusy] = useState(false);
+  // Error.
   const [err, setErr] = useState<string | null>(null);
+  // A category cannot move inside itself.
   // A category cannot move under itself or its own subcategories.
   const banned = new Set<string>();
   if (node) {
@@ -240,7 +267,9 @@ function CategoryModal({
     };
     walk(node);
   }
+  // Allowed parents, at most three levels deep.
   const parents = flatCategories(tree).filter((c) => c.depth < 2 && !banned.has(c.id));
+  // save: create or update.
   const save = async () => {
     if (name.trim().length < 2) return setErr('Enter a name of at least two characters.');
     setBusy(true);
@@ -258,6 +287,7 @@ function CategoryModal({
     }
   };
   return (
+    // The popup.
     <Modal
       title={
         node

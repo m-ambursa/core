@@ -8,6 +8,7 @@ import { Icon } from './Icon';
 import { useToast } from './Toast';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Categories, with the account each posts to.
 export const CATEGORIES: [string, string, string][] = [
   ['OFFICE', 'Office', '5400'],
   ['SOFTWARE', 'Software subscriptions', '5310'],
@@ -21,10 +22,13 @@ export const CATEGORIES: [string, string, string][] = [
   ['PROFESSIONAL', 'Professional services', '5800'],
   ['MISC', 'Miscellaneous', '5990'],
 ];
+// catLabel: a category's name.
 export const catLabel = (c: string) => CATEGORIES.find((x) => x[0] === c)?.[1] ?? c;
+// Receipt types accepted.
 const ALLOWED = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
 /** Side panel to add or edit an expense and attach its receipt. */
+// The expense panel.
 export function ExpenseDrawer({
   expense,
   onClose,
@@ -35,7 +39,9 @@ export function ExpenseDrawer({
   onSaved: () => void;
 }) {
   const toast = useToast();
+  // Projects to tag.
   const { data: projects } = useApi<any[]>('/projects');
+  // Form values.
   const [f, setF] = useState({
     payee: expense?.payee ?? '',
     description: expense?.description ?? '',
@@ -45,11 +51,16 @@ export function ExpenseDrawer({
     expenseDate: expense ? expense.expenseDate.slice(0, 10) : isoDate(),
     projectId: expense?.projectId ?? '',
   });
+  // Chosen receipt.
   const [file, setFile] = useState<File | null>(null);
+  // Saving.
   const [busy, setBusy] = useState(false);
+  // Error.
   const [err, setErr] = useState<string | null>(null);
+  // set: change one field.
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
     setF({ ...f, [k]: e.target.value });
+  // pick: check the receipt file.
   const pick = (x?: File | null) => {
     setErr(null);
     if (!x) return;
@@ -57,13 +68,16 @@ export function ExpenseDrawer({
     if (x.size > 4 * 1024 * 1024) return setErr('Receipts must be 4 MB or smaller.');
     setFile(x);
   };
+  // save: save, and maybe submit.
   const save = async (submit: boolean) => {
+    // Check the fields.
     if (f.payee.trim().length < 2) return setErr('Enter who was paid.');
     if (f.description.trim().length < 2) return setErr('Describe what the expense was for.');
     if (!(n(f.amount) > 0)) return setErr('Enter an amount greater than zero.');
     setBusy(true);
     setErr(null);
     try {
+      // What to send.
       const body = {
         payee: f.payee.trim(),
         description: f.description.trim(),
@@ -73,14 +87,17 @@ export function ExpenseDrawer({
         expenseDate: f.expenseDate,
         projectId: f.projectId || undefined,
       };
+      // Update or create.
       const saved = expense
         ? await api<any>(`/expenses/${expense.id}`, { method: 'PATCH', body })
         : await post<any>('/expenses', body);
+      // Upload the receipt.
       if (file) {
         const fd = new FormData();
         fd.append('file', file);
         await api(`/expenses/${saved.id}/receipt`, { method: 'POST', body: fd });
       }
+      // Send for approval.
       if (submit) await post(`/expenses/${saved.id}/submit`);
       toast(submit ? `${saved.number} sent for approval.` : `${saved.number} saved as a draft.`);
       onSaved();
@@ -89,11 +106,14 @@ export function ExpenseDrawer({
     }
     setBusy(false);
   };
+  // The chosen category.
   const cat = CATEGORIES.find((c) => c[0] === f.category);
+  // The panel.
   return (
     <Drawer
       title={expense ? `Edit ${expense.number}` : 'New expense'}
       onClose={onClose}
+      // Buttons.
       footer={
         <>
           <button className="btn" onClick={onClose}>
@@ -110,14 +130,17 @@ export function ExpenseDrawer({
     >
       <div className="form-grid">
         {err && <div className="alert bad full">{err}</div>}
+        {/* Payee. */}
         <div className="field full">
           <label htmlFor="x-p">Payee</label>
           <input id="x-p" className="input" value={f.payee} onChange={set('payee')} />
         </div>
+        {/* Purpose. */}
         <div className="field full">
           <label htmlFor="x-d">What was it for?</label>
           <input id="x-d" className="input" value={f.description} onChange={set('description')} />
         </div>
+        {/* Category. */}
         <div className="field">
           <label htmlFor="x-c">Category</label>
           <select id="x-c" className="input" value={f.category} onChange={set('category')}>
@@ -131,6 +154,7 @@ export function ExpenseDrawer({
             Posts to {cat?.[2]} {cat?.[1]}
           </span>
         </div>
+        {/* Date. */}
         <div className="field">
           <label htmlFor="x-dt">Date</label>
           <input
@@ -141,6 +165,7 @@ export function ExpenseDrawer({
             onChange={set('expenseDate')}
           />
         </div>
+        {/* Amount. */}
         <div className="field">
           <label htmlFor="x-a">Amount</label>
           <input
@@ -151,6 +176,7 @@ export function ExpenseDrawer({
             onChange={set('amount')}
           />
         </div>
+        {/* Currency. */}
         <div className="field">
           <label htmlFor="x-cur">Currency</label>
           <select id="x-cur" className="input" value={f.currency} onChange={set('currency')}>
@@ -159,6 +185,7 @@ export function ExpenseDrawer({
             ))}
           </select>
         </div>
+        {/* Project. */}
         <div className="field full">
           <label htmlFor="x-pr">Project (optional)</label>
           <select id="x-pr" className="input" value={f.projectId} onChange={set('projectId')}>
@@ -172,6 +199,7 @@ export function ExpenseDrawer({
               ))}
           </select>
         </div>
+        {/* Receipt upload. */}
         <label
           className="dropzone full"
           onDragOver={(e) => e.preventDefault()}
@@ -202,6 +230,7 @@ export function ExpenseDrawer({
           </span>
           <span className="small muted">PDF, JPG, PNG or WebP, up to 4 MB. Required before approval.</span>
         </label>
+        {/* Note about exchange rates. */}
         {f.amount && f.currency !== 'NGN' && (
           <p className="full small muted">
             Converted at the latest {f.currency} rate when submitted. {money(f.amount, f.currency)}

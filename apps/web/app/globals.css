@@ -40,14 +40,17 @@
   --shadow-pop: 0 12px 32px rgba(23, 23, 23, 0.16), 0 2px 6px rgba(23, 23, 23, 0.08);
 }
 
+/* Sizes include padding and borders. */
 * {
   box-sizing: border-box;
 }
+/* Page reset. */
 html,
 body {
   margin: 0;
   padding: 0;
 }
+/* Page text and background. */
 body {
   font-family: var(--font-sans);
   font-size: 13px;
@@ -58,19 +61,23 @@ body {
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
+/* Links. */
 a {
   color: inherit;
   text-decoration: none;
 }
+/* Underlined text link. */
 a.link,
 .link {
   text-decoration: underline;
   text-underline-offset: 2px;
   text-decoration-color: var(--field);
 }
+/* Link under the pointer. */
 a.link:hover {
   text-decoration-color: var(--obsidian);
 }
+/* Smallest headings. */
 h1,
 h2,
 h3,
@@ -79,37 +86,46 @@ h4 {
   font-weight: 600;
   letter-spacing: -0.01em;
 }
+/* Page heading. */
 h1 {
   font-size: 24px;
   line-height: 32px;
 }
+/* Section heading. */
 h2 {
   font-size: 14px;
   line-height: 20px;
 }
+/* Sub-heading. */
 h3 {
   font-size: 13px;
 }
+/* Paragraphs. */
 p {
   margin: 0;
 }
+/* Keyboard focus outline. */
 :focus-visible {
   outline: 2px solid var(--obsidian);
   outline-offset: 2px;
 }
+/* Selected text. */
 ::selection {
   background: var(--obsidian);
   color: var(--white);
 }
 
+/* Fixed-width text. */
 .mono {
   font-family: var(--font-mono);
   font-size: 12px;
   letter-spacing: 0;
 }
+/* Quiet grey text. */
 .muted {
   color: var(--muted);
 }
+/* Small field label. */
 .label {
   font-size: 11px;
   text-transform: uppercase;
@@ -117,6 +133,7 @@ p {
   color: var(--muted);
   font-weight: 500;
 }
+/* Small text above a heading. */
 .eyebrow {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -124,20 +141,25 @@ p {
   letter-spacing: 0.08em;
   color: var(--muted);
 }
+/* Figures that line up. */
 .num {
   text-align: right;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+/* Negative amounts. */
 .neg {
   color: var(--bad-fg);
 }
+/* Small text. */
 .small {
   font-size: 12px;
 }
+/* Never wrap. */
 .nowrap {
   white-space: nowrap;
 }
+/* Hidden from view, read by screen readers. */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -153,6 +175,7 @@ p {
   min-height: 100vh;
   transition: grid-template-columns 0.2s ease;
 }
+/* The sidebar. */
 .sidebar {
   background: var(--obsidian);
   color: var(--white);
@@ -163,6 +186,7 @@ p {
   flex-direction: column;
   overflow-y: auto;
 }
+/* Logo area. */
 .sidebar-brand {
   padding: 20px 20px 16px;
   display: flex;
@@ -170,6 +194,7 @@ p {
   gap: 10px;
   border-bottom: 1px solid var(--graphite);
 }
+/* Logo wording. */
 .sidebar-brand .word {
   font-family: var(--font-mono);
   font-size: 10px;
@@ -178,19 +203,23 @@ p {
   border-left: 1px solid var(--shade-3);
   padding-left: 10px;
 }
+/* Menu list. */
 .nav {
   padding: 8px 10px 16px;
   flex: 1;
 }
+/* A group of menu items. */
 .nav-group {
   margin-top: 14px;
 }
+/* Group heading. */
 .nav-group > .eyebrow {
   color: var(--titanium);
   padding: 0 10px 6px;
   display: block;
   font-size: 10px;
 }
+/* Menu item. */
 .nav a {
   display: flex;
   align-items: center;
@@ -201,19 +230,23 @@ p {
   color: var(--light-grey);
   font-size: 13px;
 }
+/* Menu item under the pointer. */
 .nav a:hover {
   background: var(--graphite);
   color: var(--white);
 }
+/* Current page. */
 .nav a[aria-current='page'] {
   background: var(--graphite);
   color: var(--white);
   box-shadow: inset 2px 0 0 var(--white);
 }
+/* Menu icon. */
 .nav a svg {
   flex: none;
   opacity: 0.85;
 }
+/* Count bubble. */
 .nav .badge {
   margin-left: auto;
   background: var(--white);
@@ -228,27 +261,32 @@ p {
   align-items: center;
   justify-content: center;
 }
+/* Bottom of the sidebar. */
 .sidebar-foot {
   padding: 14px 20px;
   border-top: 1px solid var(--graphite);
   color: var(--titanium);
   font-size: 11px;
 }
+/* Menu button, hidden on wide screens. */
 .brand-mark,
 .sidebar-close,
 .icon-btn.nav-toggle {
   display: none;
 }
+/* Menu item text. */
 .nav a .nav-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Collapse button. */
 .rail-toggle-top {
   margin-left: -6px;
   flex: none;
 }
+/* Close button, hidden on wide screens. */
 .sidebar-close {
   margin-left: auto;
   width: 36px;
@@ -261,10 +299,12 @@ p {
   justify-content: center;
   cursor: pointer;
 }
+/* Close button under the pointer. */
 .sidebar-close:hover {
   background: var(--graphite);
   color: var(--white);
 }
+/* Dim layer behind the open menu. */
 .nav-scrim {
   position: fixed;
   inset: 0;
@@ -274,9 +314,11 @@ p {
 
 /* Desktop: the sidebar collapses to an icon rail. */
 @media (min-width: 901px) {
+  /* Narrow sidebar when collapsed. */
   .shell.collapsed {
     grid-template-columns: var(--sidebar-rail) 1fr;
   }
+  /* Collapsed: sidebar bottom. */
   .shell.collapsed .brand-full,
   .shell.collapsed .sidebar-brand .word,
   .shell.collapsed .nav-group > .eyebrow,
@@ -284,31 +326,38 @@ p {
   .shell.collapsed .sidebar-foot {
     display: none;
   }
+  /* Collapsed: logo mark. */
   .shell.collapsed .brand-mark {
     display: flex;
   }
+  /* Collapsed: logo area. */
   .shell.collapsed .sidebar-brand {
     justify-content: center;
     padding: 20px 0 16px;
   }
+  /* Collapsed: menu. */
   .shell.collapsed .nav {
     padding: 8px 10px 16px;
   }
+  /* Collapsed: menu groups. */
   .shell.collapsed .nav-group {
     margin-top: 10px;
     padding-top: 10px;
     border-top: 1px solid var(--graphite);
   }
+  /* Collapsed: first group. */
   .shell.collapsed .nav-group:first-child {
     border-top: 0;
     padding-top: 0;
   }
+  /* Collapsed: menu items. */
   .shell.collapsed .nav a {
     justify-content: center;
     padding: 0;
     position: relative;
     height: 40px;
   }
+  /* Collapsed: count bubbles. */
   .shell.collapsed .nav .badge {
     position: absolute;
     top: 2px;
@@ -321,11 +370,13 @@ p {
   }
 }
 
+/* Area right of the sidebar. */
 .main {
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
+/* Bar across the top. */
 .topbar {
   position: sticky;
   top: 0;
@@ -338,6 +389,7 @@ p {
   gap: 16px;
   padding: 0 24px;
 }
+/* Trail showing where you are. */
 .crumbs {
   display: flex;
   gap: 6px;
@@ -349,21 +401,26 @@ p {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Trail link under the pointer. */
 .crumbs a:hover {
   color: var(--obsidian);
 }
+/* Separator in the trail. */
 .crumbs .sep {
   color: var(--field);
 }
+/* Current place. */
 .crumbs .here {
   color: var(--obsidian);
   font-weight: 500;
 }
+/* Search box. */
 .search {
   margin-left: auto;
   position: relative;
   width: min(360px, 40vw);
 }
+/* Search text field. */
 .search input {
   width: 100%;
   height: 36px;
@@ -373,12 +430,14 @@ p {
   background: var(--head);
   font: inherit;
 }
+/* Search icon. */
 .search svg {
   position: absolute;
   left: 11px;
   top: 11px;
   color: var(--muted);
 }
+/* Round icon button. */
 .icon-btn {
   width: 36px;
   height: 36px;
@@ -392,9 +451,11 @@ p {
   position: relative;
   color: var(--obsidian);
 }
+/* Icon button under the pointer. */
 .icon-btn:hover {
   background: var(--porcelain);
 }
+/* New-item dot. */
 .icon-btn .dot {
   position: absolute;
   top: 6px;
@@ -411,6 +472,7 @@ p {
   justify-content: center;
   padding: 0 4px;
 }
+/* Initials circle. */
 .avatar {
   width: 32px;
   height: 32px;
@@ -424,12 +486,14 @@ p {
   font-weight: 600;
   flex: none;
 }
+/* Larger initials circle. */
 .avatar.lg {
   width: 48px;
   height: 48px;
   font-size: 16px;
   border-radius: var(--r-card);
 }
+/* Drop-down menu. */
 .menu {
   position: absolute;
   right: 0;
@@ -442,6 +506,7 @@ p {
   padding: 6px;
   z-index: 40;
 }
+/* Menu choice. */
 .menu a,
 .menu button {
   display: flex;
@@ -457,21 +522,25 @@ p {
   min-height: 36px;
   align-items: center;
 }
+/* Choice under the pointer. */
 .menu a:hover,
 .menu button:hover {
   background: var(--porcelain);
 }
+/* Who is signed in. */
 .menu .who {
   padding: 8px 10px 10px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 4px;
 }
 
+/* Page body. */
 .content {
   padding: 24px;
   max-width: 1440px;
   width: 100%;
 }
+/* Page title row. */
 .page-head {
   display: flex;
   align-items: flex-end;
@@ -480,10 +549,12 @@ p {
   margin-bottom: 20px;
   flex-wrap: wrap;
 }
+/* Text under the title. */
 .page-head .sub {
   color: var(--muted);
   margin-top: 4px;
 }
+/* Buttons beside the title. */
 .actions {
   display: flex;
   gap: 8px;
@@ -497,6 +568,7 @@ p {
   border: 1px solid var(--line);
   border-radius: var(--r-card);
 }
+/* Card title row. */
 .card-head {
   display: flex;
   align-items: center;
@@ -506,81 +578,102 @@ p {
   border-bottom: 1px solid var(--line);
   min-height: 52px;
 }
+/* Card subtitle. */
 .card-head .sub {
   color: var(--muted);
   font-size: 12px;
 }
+/* Card contents. */
 .card-body {
   padding: 16px;
 }
+/* Padded card. */
 .card.pad {
   padding: 16px;
 }
+/* Grid layout. */
 .grid {
   display: grid;
   gap: 16px;
 }
+/* Two columns. */
 .g2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* Three columns. */
 .g3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+/* Four columns. */
 .g4 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+/* Five columns. */
 .g5 {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
+/* Wide then narrow column. */
 .g-2-1 {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 }
+/* Narrow then wide column. */
 .g-1-2 {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
 }
+/* Items stacked with gaps. */
 .stack {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
+/* Items in a line. */
 .row {
   display: flex;
   gap: 8px;
   align-items: center;
 }
+/* Items pushed to both ends. */
 .between {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
 }
+/* Space above, 8px. */
 .mt8 {
   margin-top: 8px;
 }
+/* Space above, 12px. */
 .mt12 {
   margin-top: 12px;
 }
+/* Space above, 16px. */
 .mt16 {
   margin-top: 16px;
 }
+/* Space above, 24px. */
 .mt24 {
   margin-top: 24px;
 }
+/* Dividing line. */
 .hr {
   height: 1px;
   background: var(--line);
   margin: 12px 0;
   border: 0;
 }
+/* Label and value list. */
 .kv {
   display: grid;
   grid-template-columns: 140px 1fr;
   gap: 8px 12px;
   font-size: 13px;
 }
+/* Labels. */
 .kv dt {
   color: var(--muted);
 }
+/* Values. */
 .kv dd {
   margin: 0;
 }
@@ -596,32 +689,39 @@ p {
   gap: 6px;
   min-height: 112px;
 }
+/* The number. */
 .kpi .value {
   font-size: 25px;
   line-height: 32px;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
+/* Note under the number. */
 .kpi .foot {
   font-size: 12px;
   color: var(--muted);
   margin-top: auto;
 }
+/* Dark version. */
 .kpi.dark {
   background: var(--obsidian);
   color: var(--white);
   border-color: var(--obsidian);
 }
+/* Dark version note. */
 .kpi.dark .label,
 .kpi.dark .foot {
   color: var(--light-grey);
 }
+/* Change upwards. */
 .delta-up {
   color: var(--ok-fg);
 }
+/* Change downwards. */
 .delta-down {
   color: var(--bad-fg);
 }
+/* Downward change on dark. */
 .kpi.dark .delta-up,
 .kpi.dark .delta-down {
   color: var(--white);
@@ -644,64 +744,80 @@ p {
   cursor: pointer;
   white-space: nowrap;
 }
+/* Button under the pointer. */
 .btn:hover {
   background: var(--porcelain);
 }
+/* Main button. */
 .btn.primary {
   background: var(--obsidian);
   border-color: var(--obsidian);
   color: var(--white);
 }
+/* Main button under the pointer. */
 .btn.primary:hover {
   background: var(--graphite);
 }
+/* Delete or reject button. */
 .btn.danger {
   background: var(--bad-fg);
   border-color: var(--bad-fg);
   color: var(--white);
 }
+/* Delete button under the pointer. */
 .btn.danger:hover {
   filter: brightness(1.08);
 }
+/* Plain button. */
 .btn.ghost {
   border-color: transparent;
   background: transparent;
 }
+/* Plain button under the pointer. */
 .btn.ghost:hover {
   background: var(--porcelain);
 }
+/* Small button. */
 .btn.sm {
   height: 30px;
   padding: 0 10px;
   font-size: 12px;
 }
+/* Large button. */
 .btn.lg {
   height: 48px;
   padding: 0 20px;
   font-size: 15px;
 }
+/* Full-width button. */
 .btn.block {
   width: 100%;
 }
+/* Disabled button. */
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* Touch screens. */
 @media (pointer: coarse) {
+  /* Taller buttons for fingers. */
   .btn {
     min-height: 44px;
   }
+  /* Taller small buttons. */
   .btn.sm {
     min-height: 40px;
   }
 }
 
+/* Form field. */
 .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
 }
+/* Field label. */
 .field > label,
 .field > .label-text {
   font-size: 11px;
@@ -710,14 +826,17 @@ p {
   color: var(--muted);
   font-weight: 500;
 }
+/* Helper text. */
 .field .hint {
   font-size: 12px;
   color: var(--muted);
 }
+/* Error text. */
 .field .err {
   font-size: 12px;
   color: var(--bad-fg);
 }
+/* Text boxes and drop-downs. */
 .input,
 select.input,
 textarea.input {
@@ -731,23 +850,28 @@ textarea.input {
   width: 100%;
   min-width: 0;
 }
+/* Multi-line text box. */
 textarea.input {
   height: auto;
   min-height: 72px;
   padding: 8px 10px;
   resize: vertical;
 }
+/* Focused box. */
 .input:focus {
   outline: 2px solid var(--obsidian);
   outline-offset: -1px;
   border-color: var(--obsidian);
 }
+/* Number box. */
 .input.num {
   text-align: right;
 }
+/* Invalid value. */
 .input[aria-invalid='true'] {
   border-color: var(--bad-fg);
 }
+/* Tick box with label. */
 .check {
   display: flex;
   align-items: center;
@@ -755,20 +879,24 @@ textarea.input {
   min-height: 36px;
   cursor: pointer;
 }
+/* The tick box. */
 .check input {
   width: 16px;
   height: 16px;
   accent-color: var(--obsidian);
 }
+/* Two-column form. */
 .form-grid {
   display: grid;
   gap: 14px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* Field across both columns. */
 .form-grid .full {
   grid-column: 1 / -1;
 }
 
+/* Tab row. */
 .tabs {
   display: flex;
   gap: 2px;
@@ -776,6 +904,7 @@ textarea.input {
   margin-bottom: 16px;
   overflow-x: auto;
 }
+/* A tab. */
 .tabs button,
 .tabs a {
   height: 40px;
@@ -792,15 +921,18 @@ textarea.input {
   gap: 6px;
   margin-bottom: -1px;
 }
+/* Tab under the pointer. */
 .tabs button:hover,
 .tabs a:hover {
   color: var(--obsidian);
 }
+/* Chosen tab. */
 .tabs [aria-selected='true'] {
   color: var(--obsidian);
   border-bottom-color: var(--obsidian);
   font-weight: 500;
 }
+/* Count on a tab. */
 .tabs .count {
   font-size: 11px;
   color: var(--muted);
@@ -808,6 +940,7 @@ textarea.input {
   border-radius: 8px;
   padding: 0 6px;
 }
+/* Joined button switch. */
 .seg {
   display: inline-flex;
   border: 1px solid var(--field);
@@ -817,6 +950,7 @@ textarea.input {
   overflow-x: auto;
   background: var(--white);
 }
+/* One choice. */
 .seg button {
   flex: none;
   height: 34px;
@@ -827,9 +961,11 @@ textarea.input {
   cursor: pointer;
   color: var(--muted);
 }
+/* Line between choices. */
 .seg button + button {
   border-left: 1px solid var(--field);
 }
+/* Chosen one. */
 .seg button[aria-pressed='true'] {
   background: var(--obsidian);
   color: var(--white);
@@ -839,11 +975,13 @@ textarea.input {
 .table-wrap {
   overflow-x: auto;
 }
+/* Data table. */
 table.t {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
 }
+/* Column headings. */
 .t th {
   background: var(--head);
   font-size: 11px;
@@ -856,33 +994,41 @@ table.t {
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
 }
+/* Cells. */
 .t td {
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
+/* Last row. */
 .t tr:last-child td {
   border-bottom: 0;
 }
+/* Clickable row. */
 .t tbody tr.click {
   cursor: pointer;
 }
+/* Clickable row under the pointer. */
 .t tbody tr.click:hover td {
   background: var(--head);
 }
+/* Number cells. */
 .t th.num,
 .t td.num {
   text-align: right;
 }
+/* Totals row. */
 .t tfoot td {
   font-weight: 600;
   border-top: 1px solid var(--obsidian);
   border-bottom: 0;
 }
+/* Second line in a cell. */
 .t .sub {
   font-size: 12px;
   color: var(--muted);
 }
+/* Tighter table. */
 .t.compact td {
   padding: 7px 12px;
 }
@@ -891,14 +1037,18 @@ table.t {
 .mobile-list {
   display: none;
 }
+/* Phone screens. */
 @media (max-width: 600px) {
+  /* Hide wide tables. */
   .wide-table {
     display: none;
   }
+  /* Show the card list. */
   .mobile-list {
     display: flex;
     flex-direction: column;
   }
+  /* One card in the list. */
   .mobile-item {
     padding: 12px 16px;
     border-bottom: 1px solid var(--line);
@@ -906,6 +1056,7 @@ table.t {
     grid-template-columns: 1fr auto;
     gap: 4px 12px;
   }
+  /* Last card. */
   .mobile-item:last-child {
     border-bottom: 0;
   }
@@ -924,6 +1075,7 @@ table.t {
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
+/* Its dot. */
 .chip::before {
   content: '';
   width: 6px;
@@ -932,26 +1084,32 @@ table.t {
   background: currentColor;
   opacity: 0.85;
 }
+/* Good status. */
 .chip.ok {
   color: var(--ok-fg);
   background: var(--ok-bg);
 }
+/* Information status. */
 .chip.info {
   color: var(--info-fg);
   background: var(--info-bg);
 }
+/* Warning status. */
 .chip.warn {
   color: var(--warn-fg);
   background: var(--warn-bg);
 }
+/* Bad status. */
 .chip.bad {
   color: var(--bad-fg);
   background: var(--bad-bg);
 }
+/* Neutral status. */
 .chip.neutral {
   color: var(--neutral-fg);
   background: var(--neutral-bg);
 }
+/* No dot. */
 .chip.plain::before {
   display: none;
 }
@@ -964,14 +1122,17 @@ table.t {
   overflow: hidden;
   display: flex;
 }
+/* Filled part. */
 .bar > span {
   display: block;
   height: 100%;
   background: var(--obsidian);
 }
+/* Thin bar. */
 .bar.thin {
   height: 4px;
 }
+/* Two parts side by side. */
 .split {
   display: flex;
   height: 10px;
@@ -979,6 +1140,7 @@ table.t {
   overflow: hidden;
   background: var(--porcelain);
 }
+/* Chart key. */
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -986,6 +1148,7 @@ table.t {
   font-size: 12px;
   color: var(--muted);
 }
+/* Value shown when pointing at a chart. */
 .chart-read {
   display: flex;
   flex-wrap: wrap;
@@ -995,10 +1158,12 @@ table.t {
   color: var(--muted);
   min-height: 18px;
 }
+/* Its date. */
 .chart-read strong {
   color: var(--obsidian);
   font-weight: 600;
 }
+/* Its colour marks. */
 .chart-read i {
   display: inline-block;
   width: 10px;
@@ -1007,6 +1172,7 @@ table.t {
   margin-right: 6px;
   vertical-align: -1px;
 }
+/* Its figures. */
 .chart-read .num {
   color: var(--obsidian);
   margin-left: 4px;
@@ -1015,9 +1181,11 @@ table.t {
 .attention {
   display: none;
 }
+/* Keep linked cards clear of the top bar. */
 .card[id] {
   scroll-margin-top: 72px;
 }
+/* One item. */
 .attention a {
   display: flex;
   align-items: center;
@@ -1030,6 +1198,7 @@ table.t {
   text-decoration: none;
   font-size: 14px;
 }
+/* Its count. */
 .attention a .count {
   min-width: 24px;
   height: 24px;
@@ -1043,23 +1212,28 @@ table.t {
   justify-content: center;
   padding: 0 7px;
 }
+/* Its text. */
 .attention a .grow {
   flex: 1;
   min-width: 0;
 }
+/* Its amount. */
 .attention a .amt {
   color: var(--muted);
   font-size: 12px;
 }
+/* Its arrow. */
 .attention a svg {
   color: var(--muted);
 }
+/* Shorten long text on phones. */
 .mobile-item .clip {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Colour square in the key. */
 .legend i {
   display: inline-block;
   width: 10px;
@@ -1068,6 +1242,7 @@ table.t {
   margin-right: 6px;
   vertical-align: -1px;
 }
+/* Horizontal bar. */
 .hbar {
   display: grid;
   grid-template-columns: minmax(100px, 160px) 1fr auto;
@@ -1076,10 +1251,12 @@ table.t {
   padding: 6px 0;
   font-size: 12px;
 }
+/* Step indicator. */
 .steps {
   display: flex;
   gap: 0;
 }
+/* A step. */
 .steps .s {
   flex: 1;
   padding: 10px 12px;
@@ -1087,10 +1264,12 @@ table.t {
   color: var(--muted);
   font-size: 12px;
 }
+/* Finished step. */
 .steps .s.done {
   border-color: var(--obsidian);
   color: var(--obsidian);
 }
+/* Current step. */
 .steps .s.now {
   border-color: var(--obsidian);
   color: var(--obsidian);
@@ -1105,6 +1284,7 @@ table.t {
   border-radius: 3px;
   height: 12px;
 }
+/* Loading pulse animation. */
 @keyframes sk {
   from {
     background-position: 200% 0;
@@ -1113,11 +1293,14 @@ table.t {
     background-position: -200% 0;
   }
 }
+/* For people who prefer less motion. */
 @media (prefers-reduced-motion: reduce) {
+  /* No pulsing. */
   .skeleton {
     animation: none;
   }
 }
+/* Nothing-to-show message. */
 .empty {
   padding: 40px 16px;
   text-align: center;
@@ -1127,9 +1310,11 @@ table.t {
   gap: 12px;
   color: var(--muted);
 }
+/* Its icon. */
 .empty svg {
   color: var(--obsidian);
 }
+/* Message box. */
 .alert {
   border: 1px solid;
   border-radius: var(--r-card);
@@ -1138,26 +1323,31 @@ table.t {
   gap: 12px;
   align-items: flex-start;
 }
+/* Error message. */
 .alert.bad {
   border-color: #e7c4c0;
   background: var(--bad-bg);
   color: var(--bad-fg);
 }
+/* Warning message. */
 .alert.warn {
   border-color: #e9d6b3;
   background: var(--warn-bg);
   color: var(--warn-fg);
 }
+/* Information message. */
 .alert.info {
   border-color: #c7d4e3;
   background: var(--info-bg);
   color: var(--info-fg);
 }
+/* Success message. */
 .alert.ok {
   border-color: #c4d8cb;
   background: var(--ok-bg);
   color: var(--ok-fg);
 }
+/* Message text takes the space. */
 .alert .grow {
   flex: 1;
 }
@@ -1173,6 +1363,7 @@ table.t {
   justify-content: center;
   padding: 16px;
 }
+/* Dialog window. */
 .dialog {
   background: var(--white);
   border-radius: var(--r-card);
@@ -1182,9 +1373,11 @@ table.t {
   display: flex;
   flex-direction: column;
 }
+/* Wider dialog. */
 .dialog.wide {
   width: min(820px, 100%);
 }
+/* Dialog title row. */
 .dialog-head {
   padding: 16px 20px;
   border-bottom: 1px solid var(--line);
@@ -1192,13 +1385,16 @@ table.t {
   justify-content: space-between;
   align-items: center;
 }
+/* Dialog title. */
 .dialog-head h2 {
   margin-right: auto;
 }
+/* Dialog contents. */
 .dialog-body {
   padding: 20px;
   overflow-y: auto;
 }
+/* Dialog buttons. */
 .dialog-foot {
   padding: 14px 20px;
   border-top: 1px solid var(--line);
@@ -1206,12 +1402,14 @@ table.t {
   justify-content: flex-end;
   gap: 8px;
 }
+/* Dim layer behind a side panel. */
 .drawer-scrim {
   position: fixed;
   inset: 0;
   background: rgba(14, 14, 14, 0.36);
   z-index: 60;
 }
+/* Side panel. */
 .drawer {
   position: fixed;
   top: 0;
@@ -1224,6 +1422,7 @@ table.t {
   display: flex;
   flex-direction: column;
 }
+/* Where pop-up notices appear. */
 .toasts {
   position: fixed;
   bottom: 20px;
@@ -1233,6 +1432,7 @@ table.t {
   flex-direction: column;
   gap: 8px;
 }
+/* One notice. */
 .toast {
   background: var(--obsidian);
   color: var(--white);
@@ -1245,6 +1445,7 @@ table.t {
   gap: 10px;
   align-items: flex-start;
 }
+/* Error notice. */
 .toast.bad {
   background: var(--bad-fg);
 }
@@ -1256,6 +1457,7 @@ table.t {
   border-radius: var(--r-card);
   padding: 40px;
 }
+/* Document heading. */
 .paper .doc-head {
   display: flex;
   justify-content: space-between;
@@ -1264,18 +1466,21 @@ table.t {
   border-bottom: 1px solid var(--line);
   margin-bottom: 20px;
 }
+/* Totals on the payment page. */
 .paper .totals,
 .portal .totals {
   margin-left: auto;
   width: min(320px, 100%);
   margin-top: 12px;
 }
+/* A totals line. */
 .paper .totals .r,
 .portal .totals .r {
   display: flex;
   justify-content: space-between;
   padding: 4px 0;
 }
+/* The final total. */
 .paper .totals .r.strong,
 .portal .totals .r.strong {
   font-weight: 600;
@@ -1284,6 +1489,7 @@ table.t {
   margin-top: 6px;
   padding-top: 8px;
 }
+/* File drop area. */
 .dropzone {
   border: 1px dashed var(--field);
   border-radius: var(--r-card);
@@ -1293,6 +1499,7 @@ table.t {
   cursor: pointer;
   background: var(--head);
 }
+/* File being dragged over it. */
 .dropzone.over {
   border-color: var(--obsidian);
   color: var(--obsidian);
@@ -1312,10 +1519,12 @@ table.t {
   padding: 24px 16px;
   overflow: hidden;
 }
+/* Text above the sign-in form. */
 .signin-stage > .eyebrow {
   color: var(--titanium);
   position: relative;
 }
+/* Background artwork. */
 .signin-art {
   position: absolute;
   inset: auto 0 0 0;
@@ -1324,9 +1533,11 @@ table.t {
   opacity: 0.7;
   pointer-events: none;
 }
+/* Artwork drawing. */
 .signin-art svg {
   max-width: 1100px !important;
 }
+/* Content above the artwork. */
 .signin-over {
   position: fixed;
   inset: 0;
@@ -1338,6 +1549,7 @@ table.t {
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
 }
+/* Sign-in box. */
 .signin {
   position: relative;
   width: min(400px, 100%);
@@ -1347,35 +1559,44 @@ table.t {
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
   animation: signin 0.18s ease-out;
 }
+/* Sign-in box on the stage. */
 .signin-stage .signin {
   margin: 0;
 }
+/* Sign-in form. */
 .signin form {
   display: flex;
   flex-direction: column;
   gap: 18px;
   padding: 28px;
 }
+/* Sign-in heading. */
 .signin h1 {
   margin: 20px 0 4px;
 }
+/* Sign-in fields. */
 .signin .input {
   height: 46px;
   padding: 0 14px;
   font-size: 16px;
 }
+/* Sign-in box entrance animation. */
 @keyframes signin {
   from {
     opacity: 0;
     transform: translateY(8px) scale(0.98);
   }
 }
+/* For people who prefer less motion. */
 @media (prefers-reduced-motion: reduce) {
+  /* No animation. */
   .signin {
     animation: none;
   }
 }
+/* Small phones. */
 @media (max-width: 420px) {
+  /* Tighter form. */
   .signin form {
     padding: 24px 20px;
   }
@@ -1385,9 +1606,11 @@ table.t {
   position: relative;
   display: flex;
 }
+/* Room for the show button. */
 .pw .input {
   padding-right: 46px;
 }
+/* Show password button. */
 .pw-toggle {
   position: absolute;
   right: 4px;
@@ -1404,14 +1627,17 @@ table.t {
   justify-content: center;
   cursor: pointer;
 }
+/* Show button under the pointer. */
 .pw-toggle:hover {
   color: var(--obsidian);
   background: var(--porcelain);
 }
+/* Show button with keyboard focus. */
 .pw-toggle:focus-visible {
   outline: 2px solid var(--obsidian);
   outline-offset: -2px;
 }
+/* Caps Lock warning. */
 .caps {
   font-size: 12px;
   color: var(--warn-fg, var(--muted));
@@ -1427,10 +1653,12 @@ table.t {
   display: flex;
   flex-direction: column;
 }
+/* Its header. */
 .portal-head {
   background: var(--white);
   border-bottom: 1px solid var(--line);
 }
+/* Header contents. */
 .portal-head .in {
   max-width: 1040px;
   margin: 0 auto;
@@ -1440,6 +1668,7 @@ table.t {
   align-items: center;
   gap: 12px;
 }
+/* Its main area. */
 .portal-main {
   max-width: 1040px;
   width: 100%;
@@ -1447,16 +1676,19 @@ table.t {
   padding: 24px 20px;
   flex: 1;
 }
+/* Invoice and payment side by side. */
 .portal-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
+/* Larger buttons there. */
 .portal .btn {
   height: 48px;
   font-size: 15px;
 }
+/* Choice of payment method. */
 .radio-card {
   display: flex;
   gap: 12px;
@@ -1467,31 +1699,37 @@ table.t {
   cursor: pointer;
   background: var(--white);
 }
+/* Space between choices. */
 .radio-card + .radio-card {
   margin-top: 8px;
 }
+/* Chosen method. */
 .radio-card[data-on='true'] {
   border-color: var(--obsidian);
   box-shadow: inset 0 0 0 1px var(--obsidian);
 }
+/* Its radio button. */
 .radio-card input {
   margin-top: 3px;
   accent-color: var(--obsidian);
   width: 18px;
   height: 18px;
 }
+/* Large amount to pay. */
 .amount-xl {
   font-size: 36px;
   line-height: 44px;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
+/* Payment page footer. */
 .portal-foot {
   text-align: center;
   color: var(--muted);
   font-size: 12px;
   padding: 24px 20px 32px;
 }
+/* Success tick. */
 .tick {
   width: 64px;
   height: 64px;
@@ -1502,6 +1740,7 @@ table.t {
   align-items: center;
   justify-content: center;
 }
+/* Line with a copy button. */
 .copy-row {
   display: flex;
   justify-content: space-between;
@@ -1510,39 +1749,48 @@ table.t {
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
 }
+/* Last copy line. */
 .copy-row:last-child {
   border-bottom: 0;
 }
 
 /* ---------- responsive ---------- */
 @media (prefers-reduced-motion: reduce) {
+  /* No sliding menu. */
   .shell,
   .sidebar,
   .shell.nav-open .sidebar {
     transition: none;
   }
 }
+/* Medium-wide screens. */
 @media (max-width: 1200px) {
+  /* Fewer number columns. */
   .g5 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+/* Tablets. */
 @media (max-width: 1024px) {
+  /* Five becomes fewer. */
   .g4,
   .g5 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* Three becomes fewer. */
   .g-2-1,
   .g-1-2,
   .g3 {
     grid-template-columns: 1fr;
   }
 }
+/* Small tablets and phones. */
 @media (max-width: 900px) {
   /* Small screens: the sidebar is a drawer behind the menu button. */
   .shell {
     grid-template-columns: 1fr;
   }
+  /* Sidebar slides over the page. */
   .sidebar {
     position: fixed;
     top: 0;
@@ -1557,109 +1805,138 @@ table.t {
       transform 0.22s ease,
       visibility 0s linear 0.22s;
   }
+  /* Opened sidebar. */
   .shell.nav-open .sidebar {
     transform: none;
     visibility: visible;
     transition: transform 0.22s ease;
     box-shadow: 0 0 48px rgba(0, 0, 0, 0.35);
   }
+  /* Logo area. */
   .sidebar-brand {
     padding: 12px 12px 12px 20px;
   }
+  /* Show the close button. */
   .sidebar-close {
     display: inline-flex;
   }
+  /* Larger menu items. */
   .nav a {
     height: 44px;
     font-size: 14px;
   }
+  /* Show the menu button. */
   .icon-btn.nav-toggle {
     display: inline-flex;
     margin-left: -6px;
     flex: none;
   }
+  /* Hide the collapse button. */
   .icon-btn.rail-toggle-top {
     display: none;
   }
+  /* Top bar spacing. */
   .topbar {
     padding: 0 12px;
     gap: 8px;
   }
+  /* Page spacing. */
   .content {
     padding: 16px;
   }
+  /* Payment page in one column. */
   .portal-grid {
     grid-template-columns: 1fr;
   }
+  /* Form in one column. */
   .form-grid {
     grid-template-columns: 1fr;
   }
 }
+/* Phone screens. */
 @media (max-width: 600px) {
+  /* Dashboard numbers in two columns. */
   .dash-kpis.g5 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
+  /* Dashboard number box. */
   .dash-kpis .kpi {
     min-height: 0;
     padding: 12px;
     gap: 4px;
   }
+  /* Dashboard number size. */
   .dash-kpis .kpi .value {
     font-size: 20px;
     line-height: 26px;
   }
+  /* Dashboard label. */
   .dash-kpis .kpi .label {
     font-size: 10px;
   }
+  /* Dashboard note. */
   .dash-kpis .kpi .foot {
     font-size: 11px;
     line-height: 15px;
   }
+  /* Dark box spans the row. */
   .dash-kpis .kpi.dark {
     grid-column: 1 / -1;
   }
+  /* Attention list. */
   .attention {
     display: flex;
     flex-direction: column;
     gap: 8px;
     margin-top: 12px;
   }
+  /* Title row with a switch. */
   .page-head .actions:has(> .seg) {
     width: 100%;
   }
+  /* Switch takes the width. */
   .page-head .seg {
     display: flex;
     width: 100%;
   }
+  /* Switch buttons share it. */
   .page-head .seg button {
     flex: 1;
     height: 40px;
   }
+  /* Show only five rows. */
   .cap5 > :nth-child(n + 6) {
     display: none;
   }
+  /* Dashboard bars. */
   .dash .hbar {
     grid-template-columns: minmax(0, 1fr) 72px auto;
     font-size: 13px;
     padding: 8px 0;
   }
 }
+/* Phone screens. */
 @media (max-width: 600px) {
+  /* Number columns. */
   .g2,
   .g4,
   .g5 {
     grid-template-columns: 1fr;
   }
+  /* Search box. */
   .search {
     display: none;
   }
+  /* Trail. */
   .topbar .crumbs {
     flex: 1;
   }
+  /* Document page. */
   .paper {
     padding: 20px;
   }
+  /* Label and value list. */
   .kv {
     grid-template-columns: 110px 1fr;
   }
@@ -1667,6 +1944,7 @@ table.t {
 
 /* ---------- print (PDF export via the browser) ---------- */
 @media print {
+  /* Hide menus and buttons. */
   .sidebar,
   .topbar,
   .actions,
@@ -1675,29 +1953,36 @@ table.t {
   .toasts {
     display: none !important;
   }
+  /* Report page. */
   .paper.report {
     break-after: page;
     box-shadow: none;
     border: 0;
   }
+  /* No frame. */
   .shell {
     display: block;
   }
+  /* White page. */
   body {
     background: var(--white);
   }
+  /* No padding. */
   .content {
     padding: 0;
     max-width: none;
   }
+  /* Plain cards. */
   .card {
     border-color: #ccc;
     break-inside: avoid;
   }
+  /* Show print-only parts. */
   .print-only {
     display: block !important;
   }
 }
+/* Hidden on screen. */
 .print-only {
   display: none;
 }
@@ -1706,6 +1991,7 @@ table.t {
 .pos {
   color: var(--obsidian);
 }
+/* A card that is also a button. */
 button.mobile-item {
   width: 100%;
   text-align: left;
@@ -1716,11 +2002,13 @@ button.mobile-item {
   color: inherit;
   cursor: pointer;
 }
+/* Checklist. */
 .check-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
+/* Checklist line. */
 .check-list li {
   display: flex;
   gap: 10px;
@@ -1728,45 +2016,58 @@ button.mobile-item {
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
 }
+/* Last line. */
 .check-list li:last-child {
   border-bottom: 0;
 }
+/* Permission table headings. */
 .matrix td,
 .matrix th {
   text-align: center;
 }
+/* First heading. */
 .matrix td:first-child,
 .matrix th:first-child {
   text-align: left;
 }
+/* Checklist text. */
 .check-list .grow {
   flex: 1;
 }
+/* Field in a card header. */
 .card-head .input {
   font-size: 14px;
   font-weight: 400;
   letter-spacing: 0;
 }
+/* Bold text. */
 .strong {
   font-weight: 600;
 }
+/* Labels. */
 .label {
   display: block;
   margin-bottom: 6px;
 }
+/* Statement first column. */
 .statement td:first-child {
   width: 72px;
 }
+/* Statement second column. */
 .statement td:nth-child(2) {
   width: auto;
 }
+/* Payment page totals. */
 .portal .totals {
   width: 100%;
 }
+/* Secure note in the header. */
 .portal-head .secure {
   white-space: nowrap;
 }
+/* Phone screens. */
 @media (max-width: 600px) {
+  /* Hide the invoice number. */
   .portal-head .secure .inv {
     display: none;
   }
@@ -1777,23 +2078,29 @@ button.mobile-item {
   display: block;
   border-radius: var(--r-card);
 }
+/* Headline box. */
 .cc-kpis .kpi {
   height: 100%;
 }
+/* Headline label. */
 .cc-kpis .kpi .label {
   margin-bottom: 0;
 }
+/* Command centre columns. */
 .cc-main {
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: start;
 }
+/* A panel. */
 .cc-panel {
   overflow: hidden;
   scroll-margin-top: 72px;
 }
+/* Panel heading. */
 .cc-panel h2 {
   font-size: 15px;
 }
+/* Status strip. */
 .cc-strip {
   display: flex;
   gap: 12px;
@@ -1804,11 +2111,13 @@ button.mobile-item {
   border: 1px solid var(--obsidian);
   border-radius: var(--r-card);
 }
+/* Warning icon. */
 .cc-strip svg,
 .cc-fail svg {
   flex: none;
   margin-top: 2px;
 }
+/* Dialog footer text. */
 .cc-strip .grow,
 .cc-fail .grow,
 .cc-row .grow,
@@ -1816,20 +2125,24 @@ button.mobile-item {
   flex: 1;
   min-width: 0;
 }
+/* Dialog footer text. */
 .dialog-foot .grow {
   align-self: center;
   font-weight: 500;
 }
+/* A block that could not load. */
 .cc-fail {
   display: flex;
   gap: 12px;
   align-items: flex-start;
   padding: 16px;
 }
+/* Nothing waiting. */
 .cc-none {
   padding: 18px 16px;
   color: var(--muted);
 }
+/* Missing details. */
 .cc-missing {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -1837,18 +2150,22 @@ button.mobile-item {
   letter-spacing: 0.04em;
   border-bottom: 1px dashed var(--obsidian);
 }
+/* List of items. */
 .cc-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
+/* One item. */
 .cc-list > li {
   border-bottom: 1px solid var(--line);
   min-width: 0;
 }
+/* Last item. */
 .cc-list > li:last-child {
   border-bottom: 0;
 }
+/* Item row. */
 .cc-row {
   display: flex;
   align-items: center;
@@ -1863,42 +2180,51 @@ button.mobile-item {
   color: inherit;
   text-align: left;
 }
+/* Row with a tick box. */
 button.cc-row,
 a.cc-row,
 label.cc-row {
   cursor: pointer;
 }
+/* Row that is a link. */
 a.card.cc-row {
   background: var(--white);
   border: 1px solid var(--line);
 }
+/* Tick row under the pointer. */
 button.cc-row:hover,
 a.cc-row:hover,
 label.cc-row:hover {
   background: var(--head);
 }
+/* Row with keyboard focus. */
 .cc-row:focus-visible {
   outline-offset: -2px;
 }
+/* Row title. */
 .cc-row strong {
   display: block;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+/* Row icon. */
 .cc-row > svg {
   flex: none;
   color: var(--muted);
 }
+/* Rows without side padding. */
 .cc-list.flush .cc-row {
   padding-left: 0;
   padding-right: 0;
 }
+/* Small details line. */
 .cc-meta {
   display: block;
   font-size: 12px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+/* Small tag. */
 .cc-tag {
   flex: none;
   display: inline-flex;
@@ -1912,24 +2238,29 @@ label.cc-row:hover {
   white-space: nowrap;
   background: var(--white);
 }
+/* Filled tag. */
 .cc-tag.solid {
   background: var(--obsidian);
   border-color: var(--obsidian);
   color: var(--white);
 }
+/* Missing note inside a tag. */
 .cc-tag .cc-missing {
   border: 0;
 }
+/* Task tick box. */
 .cc-task input {
   width: 22px;
   height: 22px;
   flex: none;
   accent-color: var(--obsidian);
 }
+/* Finished task. */
 .cc-task[data-done] strong {
   text-decoration: line-through;
   color: var(--muted);
 }
+/* Show more button. */
 .cc-more {
   width: 100%;
   min-height: 44px;
@@ -1940,12 +2271,15 @@ label.cc-row:hover {
   font-weight: 500;
   cursor: pointer;
 }
+/* Show more under the pointer. */
 .cc-more:hover {
   background: var(--porcelain);
 }
+/* Money figures. */
 .cc-money {
   margin: 0;
 }
+/* One figure. */
 .cc-money > div {
   display: flex;
   justify-content: space-between;
@@ -1953,23 +2287,28 @@ label.cc-row:hover {
   padding: 7px 0;
   border-bottom: 1px solid var(--line);
 }
+/* Its name. */
 .cc-money dt {
   color: var(--muted);
 }
+/* Its value. */
 .cc-money dd {
   margin: 0;
   font-weight: 600;
   white-space: nowrap;
 }
+/* Notes. */
 .cc-notes {
   margin: 12px 0 0;
   padding-left: 16px;
   font-size: 12px;
   color: var(--muted);
 }
+/* Note heading. */
 .cc-notes strong {
   color: var(--obsidian);
 }
+/* Agents state. */
 .cc-state {
   display: flex;
   gap: 12px;
@@ -1977,6 +2316,7 @@ label.cc-row:hover {
   background: var(--porcelain);
   border-bottom: 1px solid var(--line);
 }
+/* State dot. */
 .cc-state i {
   flex: none;
   width: 10px;
@@ -1985,14 +2325,17 @@ label.cc-row:hover {
   border-radius: 50%;
   background: var(--obsidian);
 }
+/* Paused state. */
 .cc-state.off {
   background: var(--obsidian);
   color: var(--white);
 }
+/* Paused dot. */
 .cc-state.off i {
   background: transparent;
   border: 2px solid var(--white);
 }
+/* On/off switch. */
 .cc-switch i {
   position: relative;
   width: 34px;
@@ -2000,6 +2343,7 @@ label.cc-row:hover {
   border: 1.5px solid currentColor;
   border-radius: 10px;
 }
+/* Switch knob. */
 .cc-switch i::after {
   content: '';
   position: absolute;
@@ -2010,24 +2354,29 @@ label.cc-row:hover {
   border-radius: 50%;
   background: currentColor;
 }
+/* Switch turned on. */
 .cc-switch[aria-checked='true'] i {
   background: var(--obsidian);
   border-color: var(--obsidian);
 }
+/* Knob when on. */
 .cc-switch[aria-checked='true'] i::after {
   left: auto;
   right: 3px;
   background: var(--white);
 }
+/* Switch wording. */
 .cc-switch-state {
   min-width: 22px;
   text-align: left;
 }
+/* Sales stages. */
 .cc-stages {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   border-bottom: 1px solid var(--line);
 }
+/* A stage. */
 .cc-stages button {
   display: flex;
   flex-direction: column;
@@ -2042,48 +2391,60 @@ label.cc-row:hover {
   cursor: pointer;
   min-width: 0;
 }
+/* Last stage. */
 .cc-stages button:last-child {
   border-right: 0;
 }
+/* Stage under the pointer. */
 .cc-stages button:hover {
   background: var(--head);
 }
+/* Stage with keyboard focus. */
 .cc-stages button:focus-visible {
   outline-offset: -2px;
 }
+/* Number in the stage. */
 .cc-stages .n {
   font-size: 20px;
   line-height: 26px;
   font-weight: 600;
 }
+/* Stage name. */
 .cc-stages .s {
   font-size: 12px;
   color: var(--muted);
 }
+/* Stage bar. */
 .cc-stages .b {
   width: 100%;
   height: 4px;
   margin-top: 6px;
   background: var(--porcelain);
 }
+/* Filled part of the bar. */
 .cc-stages .b i {
   display: block;
   height: 100%;
   background: var(--obsidian);
 }
+/* Chosen stage. */
 .cc-stages [aria-pressed='true'] {
   background: var(--obsidian);
   color: var(--white);
 }
+/* Its name. */
 .cc-stages [aria-pressed='true'] .s {
   color: var(--light-grey);
 }
+/* Its bar. */
 .cc-stages [aria-pressed='true'] .b {
   background: var(--shade-4);
 }
+/* Its filled part. */
 .cc-stages [aria-pressed='true'] .b i {
   background: var(--white);
 }
+/* Fit score. */
 .cc-fit {
   flex: none;
   width: 32px;
@@ -2095,9 +2456,11 @@ label.cc-row:hover {
   border-radius: var(--r-ctl);
   font-weight: 600;
 }
+/* Project item. */
 .cc-project {
   align-items: flex-start;
 }
+/* Side column of an item. */
 .cc-side {
   flex: none;
   display: flex;
@@ -2105,14 +2468,17 @@ label.cc-row:hover {
   align-items: flex-end;
   gap: 6px;
 }
+/* Item title. */
 .cc-title {
   font-size: 18px;
   line-height: 26px;
   overflow-wrap: anywhere;
 }
+/* Fact list. */
 .cc-facts {
   margin: 0;
 }
+/* One fact. */
 .cc-facts > div {
   display: grid;
   grid-template-columns: 120px minmax(0, 1fr);
@@ -2121,14 +2487,17 @@ label.cc-row:hover {
   border-bottom: 1px solid var(--line);
   font-size: 14px;
 }
+/* Fact name. */
 .cc-facts dt {
   color: var(--muted);
 }
+/* Fact value. */
 .cc-facts dd {
   margin: 0;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+/* Code text. */
 .cc-code {
   display: block;
   padding: 10px;
@@ -2138,50 +2507,66 @@ label.cc-row:hover {
   overflow-wrap: anywhere;
   user-select: all;
 }
+/* Wider screens. */
 @media (min-width: 701px) {
+  /* Two-column list. */
   .cc-two {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  /* Its rows. */
   .cc-two .cc-row {
     height: 100%;
   }
+  /* Left column divider. */
   .cc-two > li:nth-child(odd) {
     border-right: 1px solid var(--line);
   }
 }
+/* Tablets. */
 @media (max-width: 1024px) and (min-width: 701px) {
+  /* Headline columns. */
   .cc-kpis.g4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  /* Headline boxes. */
   .cc-kpis .kpi {
     padding: 14px;
   }
+  /* Headline numbers. */
   .cc-kpis .kpi .value {
     font-size: 22px;
   }
 }
+/* Narrower screens. */
 @media (max-width: 820px) {
+  /* One column. */
   .cc-main {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* Phones. */
 @media (max-width: 700px) {
+  /* Two headline columns. */
   .cc-kpis.g4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
+  /* Headline boxes. */
   .cc-kpis .kpi {
     min-height: 96px;
     padding: 12px;
   }
+  /* Stages wrap. */
   .cc-stages {
     display: flex;
     overflow-x: auto;
   }
+  /* Each stage. */
   .cc-stages button {
     flex: 0 0 112px;
   }
+  /* Facts stack. */
   .cc-facts > div {
     grid-template-columns: 1fr;
     gap: 2px;
@@ -2189,11 +2574,13 @@ label.cc-row:hover {
 }
 /* 16px text stops iPadOS and iOS from zooming in when a field is tapped. */
 @media (pointer: coarse) {
+  /* Easier to tap. */
   .drawer .input {
     font-size: 16px;
     min-height: 44px;
   }
 }
+/* Row that wraps. */
 .row.wrap {
   flex-wrap: wrap;
 }
@@ -2203,6 +2590,7 @@ label.cc-row:hover {
   grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
   gap: 8px;
 }
+/* One picture. */
 .img-grid figure {
   position: relative;
   margin: 0;
@@ -2212,36 +2600,44 @@ label.cc-row:hover {
   background: var(--head);
   aspect-ratio: 1;
 }
+/* The image. */
 .img-grid img {
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
 }
+/* Remove button on a picture. */
 .img-grid .icon-btn {
   position: absolute;
   top: 4px;
   right: 4px;
   background: var(--white);
 }
+/* Four-column form. */
 .form-grid.four {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+/* Smaller screens. */
 @media (max-width: 900px) {
+  /* Fewer columns. */
   .form-grid.four {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* Category tree. */
 .tree {
   list-style: none;
   margin: 0;
   padding: 0;
 }
+/* Nested levels. */
 .tree .tree {
   padding-left: 20px;
   border-left: 1px solid var(--line);
   margin-left: 10px;
 }
+/* One category. */
 .tree-row {
   display: flex;
   align-items: center;
@@ -2250,61 +2646,77 @@ label.cc-row:hover {
   border-radius: var(--r-ctl);
   min-height: 40px;
 }
+/* Under the pointer. */
 .tree-row:hover {
   background: var(--head);
 }
+/* Category name. */
 .tree-row .name {
   flex: 1;
   min-width: 0;
 }
+/* Its buttons. */
 .tree-row .tools {
   display: flex;
   gap: 4px;
   opacity: 0.55;
 }
+/* Show buttons with keyboard focus. */
 .tree-row:hover .tools,
 .tree-row:focus-within .tools {
   opacity: 1;
 }
+/* Screens without a pointer. */
 @media (hover: none) {
+  /* Always show buttons. */
   .tree-row .tools {
     opacity: 1;
   }
 }
+/* Price calculator results. */
 .calc-out {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 8px 16px;
   font-size: 14px;
 }
+/* Result names. */
 .calc-out dt {
   color: var(--muted);
 }
+/* Result values. */
 .calc-out dd {
   margin: 0;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* Total line. */
 .calc-out .total {
   font-weight: 600;
   border-top: 1px solid var(--line);
   padding-top: 8px;
 }
+/* Phone screens. */
 @media (max-width: 600px) {
+  /* Hide on phones. */
   .hide-sm {
     display: none;
   }
 }
+/* Grid of tick boxes. */
 .check-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px 12px;
 }
+/* Phone screens. */
 @media (max-width: 600px) {
+  /* One column. */
   .check-grid {
     grid-template-columns: 1fr;
   }
 }
+/* Stop grid items overflowing. */
 .grid > * {
   min-width: 0;
 }

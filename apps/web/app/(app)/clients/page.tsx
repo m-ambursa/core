@@ -13,6 +13,7 @@ import { Page } from '@/components/Page';
 import { Card, Chip, Empty, ErrorBox, Money, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// status: overdue, balance due, prospect or current.
 function status(c: any) {
   if (c.overdueCount > 0) return <Chip tone="bad">Overdue {c.maxDaysOverdue}d</Chip>;
   if (Number(c.outstanding) > 0) return <Chip tone="info">Balance due</Chip>;
@@ -20,17 +21,23 @@ function status(c: any) {
   return <Chip tone="ok">Current</Chip>;
 }
 
+// The clients list.
 function Clients() {
   const params = useSearchParams();
   const router = useRouter();
   const { user } = useUser();
+  // Search text.
   const [search, setSearch] = useState(params.get('search') ?? '');
+  // The search after a pause.
   const [term, setTerm] = useState(search);
+  // Is the new client panel open?
   const [drawer, setDrawer] = useState(params.get('new') === '1');
+  // Wait until typing stops.
   useEffect(() => {
     const t = setTimeout(() => setTerm(search), 250);
     return () => clearTimeout(t);
   }, [search]);
+  // The clients.
   const { data, error, loading, reload } = useApi<any[]>(`/clients${qs({ search: term })}`);
 
   return (
@@ -40,6 +47,7 @@ function Clients() {
       eyebrow="01 — Business"
       actions={
         canEdit(user.role) && (
+          // Only editors can add one.
           <button className="btn primary" onClick={() => setDrawer(true)}>
             <Icon name="plus" />
             New client
@@ -54,6 +62,7 @@ function Clients() {
             <label className="sr-only" htmlFor="cs">
               Search clients
             </label>
+            {/* Search box. */}
             <input
               id="cs"
               className="input"
@@ -68,7 +77,8 @@ function Clients() {
           <div className="card-body">
             <ErrorBox message={error} onRetry={reload} />
           </div>
-        ) : loading && !data ? (
+        ) : // Error, loading, empty, or the list.
+        loading && !data ? (
           <Skeleton rows={6} cols={6} />
         ) : !data?.length ? (
           <Empty
@@ -87,6 +97,7 @@ function Clients() {
               <table className="t">
                 <thead>
                   <tr>
+                    {/* Table for wide screens. */}
                     <th>Client</th>
                     <th>Primary contact</th>
                     <th className="num">Projects</th>
@@ -129,6 +140,7 @@ function Clients() {
               {data.map((c) => (
                 <Link key={c.id} href={`/clients/${c.id}`} className="mobile-item">
                   <strong>{c.name}</strong>
+                  {/* List for phones. */}
                   <span>{status(c)}</span>
                   <span className="muted small">
                     {c.code} · {c.city}
@@ -144,11 +156,13 @@ function Clients() {
     </Page>
   );
 }
+// New client panel.
 
 export default function ClientsPage() {
   return (
     <Suspense fallback={null}>
       <Clients />
+      {/* The Clients page. */}
     </Suspense>
   );
 }

@@ -12,22 +12,30 @@ import { Card, Field } from '@/components/ui';
  * A sale agreed on the spot. It goes through the same steps as any other: a quotation, accepted,
  * turned into an order. So prices below the minimum margin still wait for the Founder.
  */
+// NewOrder: make an order straight away.
 function NewOrder() {
   const router = useRouter();
   const params = useSearchParams();
   const toast = useToast();
+  // Also make a proforma?
   const [proforma, setProforma] = useState(true);
+  // Also make a payment link?
   const [link, setLink] = useState(true);
+  // Amount on the link.
   const [amount, setAmount] = useState('');
 
+  // create: turn the saved quotation into an order.
   const create = async (quote: any) => {
     const quotePage = `/hardware/quotes/${quote.id}`;
+    // A low price waits for the Founder.
     if (quote.approval?.status === 'PENDING') {
       toast('Saved as a quotation. The price needs the Founder’s approval before it can be an order.', 'bad');
       return router.push(quotePage);
     }
+    // The new order.
     let order: any;
     try {
+      // Mark it sent and accepted, then convert it.
       await post(`/hardware/quotes/${quote.id}/status`, { status: 'SENT' });
       await post(`/hardware/quotes/${quote.id}/status`, { status: 'ACCEPTED' });
       order = await post(`/hardware/quotes/${quote.id}/convert`);
@@ -36,6 +44,7 @@ function NewOrder() {
       return router.push(quotePage);
     }
     try {
+      // Make the proforma and payment link.
       if (proforma) await post(`/hardware/orders/${order.id}/proforma`);
       if (link)
         await post(`/hardware/orders/${order.id}/links`, {
@@ -46,15 +55,18 @@ function NewOrder() {
     } catch (e) {
       toast(`Order ${order.number} was created, but not everything with it. ${(e as Error).message}`, 'bad');
     }
+    // Open the order.
     router.push(`/hardware/orders/${order.id}`);
   };
 
+  // The form.
   return (
     <HardwareQuoteEditor
       clientId={params.get('clientId') ?? undefined}
       saveLabel="Create order"
       onSaved={create}
       onCancel={() => router.push('/hardware/orders')}
+      // Extra choices for this order.
       extra={
         <Card title="With this order">
           <label className="check">
@@ -88,6 +100,7 @@ function NewOrder() {
   );
 }
 
+// The New order page.
 export default function NewOrderPage() {
   return (
     <Page

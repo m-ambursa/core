@@ -14,6 +14,7 @@ import { useToast } from '@/components/Toast';
 import { Bar, Card, Chip, Empty, ErrorBox, Skeleton, Tone } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Project status colours.
 const STATUS: Record<string, Tone> = {
   ACTIVE: 'info',
   ON_HOLD: 'warn',
@@ -21,10 +22,13 @@ const STATUS: Record<string, Tone> = {
   CANCELLED: 'neutral',
 };
 
+// NewProject: the create popup.
 function NewProject({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const toast = useToast();
+  // Clients to choose from.
   const { data: clients } = useApi<any[]>('/clients');
+  // Form values.
   const [f, setF] = useState({
     clientId: '',
     name: '',
@@ -33,8 +37,11 @@ function NewProject({ onClose }: { onClose: () => void }) {
     startDate: '',
     description: '',
   });
+  // Error.
   const [error, setError] = useState<string | null>(null);
+  // Saving.
   const [busy, setBusy] = useState(false);
+  // save: create and open the project.
   const save = async () => {
     setBusy(true);
     try {
@@ -53,6 +60,7 @@ function NewProject({ onClose }: { onClose: () => void }) {
       setBusy(false);
     }
   };
+  // The popup.
   return (
     <Modal
       title="New project"
@@ -69,6 +77,7 @@ function NewProject({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="form-grid">
+        {/* The boxes. */}
         {error && <div className="alert bad full">{error}</div>}
         <div className="field full">
           <label htmlFor="p-c">Client</label>
@@ -139,11 +148,14 @@ function NewProject({ onClose }: { onClose: () => void }) {
   );
 }
 
+// The projects list.
 export default function Projects() {
   const router = useRouter();
   const { user } = useUser();
   const { data, error, loading, reload } = useApi<any[]>('/projects');
+  // Is the popup open?
   const [creating, setCreating] = useState(false);
+  // Staff don't see money.
   const showMoney = user.role !== 'STAFF';
   return (
     <Page
@@ -151,6 +163,7 @@ export default function Projects() {
       sub="Contract value, billing progress, costs and margin"
       eyebrow="01 — Business"
       actions={
+        // Only editors can add one.
         canEdit(user.role) && (
           <button className="btn primary" onClick={() => setCreating(true)}>
             <Icon name="plus" />
@@ -169,6 +182,7 @@ export default function Projects() {
         ) : !data?.length ? (
           <Empty title="No projects yet. Convert an accepted quotation or create one." />
         ) : (
+          // Loading, empty, or the table.
           <div className="table-wrap">
             <table className="t">
               <thead>
@@ -188,6 +202,7 @@ export default function Projects() {
               </thead>
               <tbody>
                 {data.map((p) => {
+                  // Money figures for this project.
                   const f = p.financials;
                   return (
                     <tr key={p.id} className="click" onClick={() => router.push(`/projects/${p.id}`)}>
@@ -207,6 +222,7 @@ export default function Projects() {
                             .replace(/^\w/, (c: string) => c.toUpperCase())}
                         </Chip>
                       </td>
+                      {/* Contract, billing, costs and margin. */}
                       {showMoney && f && (
                         <>
                           <td className="num">{money(f.contractValue, p.currency)}</td>
@@ -244,6 +260,7 @@ export default function Projects() {
           </div>
         )}
       </Card>
+      {/* New project popup. */}
       {creating && <NewProject onClose={() => setCreating(false)} />}
     </Page>
   );

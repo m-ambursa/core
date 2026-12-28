@@ -9,10 +9,13 @@ import { orMissing, when, EmptyNote, Tag } from './shared';
 import type { AgentsData } from './types';
 
 /** Shows whether the AI agents may run, and their latest runs. */
+// The agents panel.
 export function Agents({ d }: { d: AgentsData }) {
+  // Departments switched on.
   const on = d.departments.filter((x) => x.on).map((x) => x.name);
   return (
     <>
+      {/* On or off state. */}
       <div className={`cc-state${d.paused ? ' off' : ''}`}>
         <i aria-hidden />
         <div>
@@ -26,6 +29,7 @@ export function Agents({ d }: { d: AgentsData }) {
           </div>
         </div>
       </div>
+      {/* Latest five runs. */}
       {!d.runs.length ? (
         <EmptyNote>No agent has run yet.</EmptyNote>
       ) : (
@@ -53,6 +57,7 @@ const SCHEDULE_URL = 'https://claude.ai/code/routines';
 const NOTION_SWITCH_URL = 'https://app.notion.com/p/4414e473865e813ebb6acd58f70ef6d3';
 
 /** The On/Off switch for every agent. `paused` is null when the switch in Notion cannot be read. */
+// The switch button.
 export function AgentSwitch({ paused, open }: { paused: boolean | null; open: () => void }) {
   return (
     <button
@@ -70,6 +75,7 @@ export function AgentSwitch({ paused, open }: { paused: boolean | null; open: ()
 }
 
 /** Asks before switching every agent on or off. If the switch cannot be read, it says how to change it in Notion. */
+// The confirm popup.
 export function AgentSwitchDialog({
   paused,
   connected,
@@ -81,9 +87,12 @@ export function AgentSwitchDialog({
   close: () => void;
   done: () => void;
 }) {
+  // Saving.
   const toast = useToast();
+  // Error.
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // State unknown: explain.
   if (paused === null)
     return (
       <Modal
@@ -109,6 +118,7 @@ export function AgentSwitchDialog({
         </p>
       </Modal>
     );
+  // go: flip the switch.
   const go = async () => {
     setBusy(true);
     setErr(null);
@@ -121,6 +131,7 @@ export function AgentSwitchDialog({
       setBusy(false);
     }
   };
+  // Ask to confirm.
   return (
     <Confirm
       title={paused ? 'Switch the agents on?' : 'Switch all agents off?'}

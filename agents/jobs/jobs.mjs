@@ -1,6 +1,7 @@
 // The scheduled jobs. Each one gives a department's prompt a single instruction. Times are Africa/Lagos.
 import { readPrompt } from '../config.mjs';
 
+// File name, department, display name, schedule and instruction for each job.
 export const jobs = [
   {
     file: '1-daily-briefing',
@@ -100,13 +101,16 @@ export const jobs = [
 ];
 
 /** The full text a scheduled job runs with: its instruction, then the department's prompt without the parts for people. */
+// buildJobPrompt: assemble one job's text.
 export function buildJobPrompt(job) {
+  // Remove the state line, comments and test cases.
   const prompt = readPrompt(job.department)
     .replace(/^\*\*State:\*\*.*\n\n/m, '')
     .replace(/<!--.*?-->\n/g, '')
     .replace(/\n## Test cases\n[\s\S]*$/, '\n')
     .trim();
 
+  // Opening line, then the task, then the prompt.
   return [
     'You are the NexCove agent described below. This is an unattended scheduled run, so do not ask questions: follow the instructions, then stop.',
     `**Your job now:** ${job.instruction}`,

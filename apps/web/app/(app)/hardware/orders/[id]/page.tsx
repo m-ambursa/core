@@ -14,6 +14,7 @@ import { useToast } from '@/components/Toast';
 import { Card, Chip, ErrorBox, PaymentChip, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// A popup form that changes the order.
 type Action = {
   title: string;
   submit: string;
@@ -23,29 +24,40 @@ type Action = {
   send: (body: Record<string, any>) => Promise<unknown>;
 };
 
+// Accounts money can move through.
 const ACCOUNTS: [string, string][] = [
   ['1100', 'Bank (1100)'],
   ['1110', 'Petty cash (1110)'],
 ];
 
+// One hardware order.
 export default function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  // Success messages.
   const toast = useToast();
+  // Who is signed in.
   const { user } = useUser();
+  // What this role may do.
   const [sell, buy, collect, costs, links] = [hwSell, hwBuy, hwCollect, hwCosts, hwLinks].map((f) =>
     f(user.role),
   );
+  // Load the order.
   const { data: o, error, loading, reload } = useApi<any>(`/hardware/orders/${id}`);
   // Only those who record purchases need the supplier list.
+  // Suppliers.
   const { data: suppliers } = useApi<any[]>(buy ? '/hardware/suppliers' : null);
+  // The open popup.
   const [action, setAction] = useState<Action | null>(null);
+  // Path back to the list.
   const crumbs = [{ label: 'Hardware orders', href: '/hardware/orders' }, { label: o?.number ?? 'Order' }];
+  // Error.
   if (error)
     return (
       <Page title="Order" crumbs={crumbs}>
         <ErrorBox message={error} onRetry={reload} />
       </Page>
     );
+  // Loading.
   if (!o || (loading && o.id !== id))
     return (
       <Page title="Loading…" crumbs={crumbs}>
@@ -55,16 +67,22 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
       </Page>
     );
 
+  // Can the order still change?
   const open = o.stage !== 'CANCELLED' && !o.invoice;
+  // act: open a popup.
   const act = (a: Action) => setAction(a);
+  // done: wait for the action, then reload.
   const done = async (p: Promise<unknown>, message: string) => {
     await p;
     toast(message);
     reload();
   };
+  // The payment link that still works.
   const activeLink = o.links.find((l: any) => l.usable);
+  // Customer phone.
   const phone = o.client.phone;
 
+  // buyLine: record what was bought for one item.
   const buyLine = (l: any) =>
     act({
       title: `Record purchase: ${l.description}`,
@@ -97,6 +115,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
         done(post(`/hardware/orders/${id}/procurement`, { ...b, lineId: l.id }), 'Purchase recorded.'),
     });
 
+  // deliver: record a delivery; the last one raises the invoice.
   const deliver = () =>
     act({
       title: 'Record delivery',
@@ -119,6 +138,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
       crumbs={crumbs}
       title={o.number}
       sub={o.client.name}
+      // Status, documents and delivery.
       actions={
         <>
           <Status of={stageLabel(o.stage)} />
@@ -150,6 +170,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
     >
       <div className="grid g-2-1" style={{ alignItems: 'start' }}>
         <div className="stack">
+          {/* Items. */}
           <Card pad={false} title="Items" sub={o.quote ? `From quotation ${o.quote.number}` : undefined}>
             <div className="table-wrap">
               <table className="t">
@@ -185,6 +206,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
             </div>
           </Card>
 
+          {/* Purchases, with pay and reverse. */}
           {costs && !!o.procurements?.length && (
             <Card pad={false} title="Purchases">
               <div className="table-wrap">
@@ -266,6 +288,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
             </Card>
           )}
 
+          {/* Deliveries. */}
           {!!o.deliveries.length && (
             <Card title="Deliveries">
               {o.deliveries.map((d: any) => (
@@ -278,6 +301,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
             </Card>
           )}
 
+          {/* Payments and receipts. */}
           <Card pad={false} title="Money received">
             {!o.payments.length ? (
               <div className="card-body muted">Nothing received yet.</div>
@@ -315,6 +339,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
             )}
           </Card>
 
+          {/* Credit notes and refunds. */}
           {(!!o.invoice?.creditNotes.length || !!o.refunds.length) && costs && (
             <Card title="Credit notes and refunds">
               {o.invoice?.creditNotes.map((c: any) => (
@@ -363,12 +388,14 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
             </Card>
           )}
 
+          {/* History. */}
           <Card title="History">
             <Activity items={o.activity} />
           </Card>
         </div>
 
         <div className="stack">
+          {/* Money summary. */}
           <Card title="Money">
             <dl className="kv">
               <dt>Order total</dt>
@@ -390,6 +417,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                 </>
               )}
             </dl>
+            {/* New payment link. */}
             {o.stage !== 'CANCELLED' && n(o.payment.balance) > 0 && (
               <div className="row wrap mt12">
                 {links && (
@@ -413,6 +441,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                 )}
               </div>
             )}
+            {/* Copy or send the link. */}
             {activeLink && (
               <div className="row wrap mt8">
                 <button
@@ -441,6 +470,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
             )}
           </Card>
 
+          {/* Profit: quoted, ordered and actual. */}
           {o.profit && (
             <Card title="Profit" sub="Before VAT. Each figure uses the costs recorded at that time.">
               <dl className="kv">
@@ -462,6 +492,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
             </Card>
           )}
 
+          {/* Dates, notes and other actions. */}
           <Card title="Details">
             <dl className="kv">
               <dt>Expected</dt>
@@ -476,6 +507,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
               )}
             </dl>
             <div className="row wrap mt12">
+              {/* Edit details. */}
               {sell && o.stage !== 'CANCELLED' && (
                 <button
                   className="btn sm"
@@ -499,6 +531,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                   Edit details
                 </button>
               )}
+              {/* Credit note. */}
               {collect && o.invoice && (
                 <button
                   className="btn sm"
@@ -519,6 +552,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                   Credit note
                 </button>
               )}
+              {/* Ask for a refund. */}
               {collect && n(o.payment.paid) > 0 && (
                 <button
                   className="btn sm"
@@ -539,6 +573,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
                   Refund
                 </button>
               )}
+              {/* Cancel, Founder only. */}
               {isFounder(user.role) && open && (
                 <button
                   className="btn sm danger"
@@ -567,6 +602,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
           </Card>
         </div>
       </div>
+      {/* The popup. */}
       {action && (
         <ActionModal
           title={action.title}

@@ -15,6 +15,7 @@ import { ProductImportModal } from '@/components/ProductImportModal';
 import { Card, Chip, Empty, ErrorBox, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Price: with and without VAT, or on request.
 function Price({ p }: { p: any }) {
   if (p.sellingPrice === null || p.sellingPrice === undefined)
     return <span className="muted">Price on request</span>;
@@ -26,19 +27,30 @@ function Price({ p }: { p: any }) {
   );
 }
 
+// The catalogue list.
 function Products() {
   const params = useSearchParams();
   const router = useRouter();
   const { user } = useUser();
+  // May they see costs?
   const costs = hwCosts(user.role);
+  // Search text.
   const [search, setSearch] = useState(params.get('search') ?? '');
+  // The search after a pause.
   const [term, setTerm] = useState(search);
+  // Category filter.
   const [categoryId, setCategoryId] = useState(params.get('categoryId') ?? '');
+  // Availability filter.
   const [availability, setAvailability] = useState('');
+  // Active, archived or all.
   const [status, setStatus] = useState('ACTIVE');
+  // Page number.
   const [page, setPage] = useState(1);
+  // Is the new product panel open?
   const [drawer, setDrawer] = useState(false);
+  // Is the import popup open?
   const [importing, setImporting] = useState(false);
+  // Wait until typing stops, then go to page 1.
   useEffect(() => {
     const t = setTimeout(() => {
       setTerm(search);
@@ -46,13 +58,18 @@ function Products() {
     }, 250);
     return () => clearTimeout(t);
   }, [search]);
+  // Current filters.
   const filters = { search: term, categoryId, availability, status };
+  // The products.
   const { data, error, loading, reload } = useApi<any>(
     `/hardware/products${qs({ ...filters, page, pageSize: 50 })}`,
   );
+  // Categories for the filter.
   const { data: tree } = useApi<CatNode[]>('/hardware/categories');
   const cats = flatCategories(tree);
+  // Number of pages.
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  // Is any filter on?
   const filtered = !!(term || categoryId || availability || status !== 'ACTIVE');
 
   return (
@@ -69,6 +86,7 @@ function Products() {
           <a className="btn" href={`/api/hardware/products/export.csv${qs(filters)}`}>
             <Icon name="download" />
             Export CSV
+            {/* Export, import and add. */}
           </a>
           {hwEdit(user.role) && (
             <button className="btn" onClick={() => setImporting(true)}>
@@ -93,6 +111,7 @@ function Products() {
               <label className="sr-only" htmlFor="ps">
                 Search products
               </label>
+              {/* Search box. */}
               <input
                 id="ps"
                 className="input"
@@ -101,6 +120,7 @@ function Products() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
+            {/* Category filter. */}
             <div className="field" style={{ width: 220, maxWidth: '100%' }}>
               <label className="sr-only" htmlFor="pc">
                 Category
@@ -122,6 +142,7 @@ function Products() {
                 ))}
               </select>
             </div>
+            {/* Availability filter. */}
             <div className="field" style={{ width: 220, maxWidth: '100%' }}>
               <label className="sr-only" htmlFor="pa">
                 Availability
@@ -148,6 +169,7 @@ function Products() {
                 Status
               </label>
               <select
+                // Status filter.
                 id="pst"
                 className="input"
                 value={status}
@@ -169,6 +191,7 @@ function Products() {
             <ErrorBox message={error} onRetry={reload} />
           </div>
         ) : loading && !data ? (
+          // Error, loading, empty, or the list.
           <Skeleton rows={8} cols={5} />
         ) : !data?.rows.length ? (
           <Empty
@@ -207,6 +230,7 @@ function Products() {
                 <thead>
                   <tr>
                     <th>Product</th>
+                    {/* Table for wide screens. */}
                     <th>Category</th>
                     <th>Availability</th>
                     {costs && <th className="num">Suppliers</th>}
@@ -252,6 +276,7 @@ function Products() {
                 <Link key={p.id} href={`/hardware/products/${p.id}`} className="mobile-item">
                   <strong className="clip">{p.name}</strong>
                   <span className="num small">
+                    {/* List for phones. */}
                     {p.sellingPrice ? (
                       money(p.priceIncVat, p.currency)
                     ) : (
@@ -275,6 +300,7 @@ function Products() {
                 {data.total} product{data.total === 1 ? '' : 's'}
                 {pages > 1 && ` · page ${page} of ${pages}`}
               </span>
+              {/* Page controls. */}
               {pages > 1 && (
                 <span className="row">
                   <button className="btn sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
@@ -294,6 +320,7 @@ function Products() {
           role={user.role}
           onClose={() => setDrawer(false)}
           onSaved={(p) => router.push(`/hardware/products/${p.id}`)}
+          // New product and import popups.
         />
       )}
       {importing && <ProductImportModal onClose={() => setImporting(false)} onDone={reload} />}
@@ -306,5 +333,6 @@ export default function ProductsPage() {
     <Suspense fallback={null}>
       <Products />
     </Suspense>
+    // The Products page.
   );
 }

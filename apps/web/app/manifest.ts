@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 
 /** Lets the app be added to a home screen. "/" sends each role to its own first page. */
 export default function manifest(): MetadataRoute.Manifest {
+  // App details.
   return {
     id: '/',
     name: 'NexCove Ledger',

@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from 'next';
 import { IBM_Plex_Mono, Inter } from 'next/font/google';
 import './globals.css';
 
+// Main font.
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
+// Number font.
 const plex = IBM_Plex_Mono({
   subsets: ['latin'],
   weight: ['400', '500'],
@@ -10,6 +12,7 @@ const plex = IBM_Plex_Mono({
   display: 'swap',
 });
 
+// Page titles and icons.
 export const metadata: Metadata = {
   title: { default: 'NexCove Ledger', template: '%s · NexCove Ledger' },
   description: 'Internal financial operations for NexCove Technologies.',
@@ -20,8 +23,10 @@ export const metadata: Metadata = {
   other: { 'apple-mobile-web-app-capable': 'yes' },
 };
 
+// Screen size and colour.
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#171717' };
 
+// RootLayout: the frame around every page.
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-GB" className={`${inter.variable} ${plex.variable}`}>

@@ -13,20 +13,28 @@ import { SupplierDrawer } from '@/components/SupplierDrawer';
 import { Card, Chip, Empty, ErrorBox, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// The suppliers list.
 export default function SuppliersPage() {
   const router = useRouter();
   const { user } = useUser();
+  // Search text.
   const [search, setSearch] = useState('');
+  // The search after a pause.
   const [term, setTerm] = useState('');
+  // Active, inactive or all.
   const [status, setStatus] = useState('active');
+  // Is the new supplier panel open?
   const [drawer, setDrawer] = useState(false);
+  // Wait until typing stops.
   useEffect(() => {
     const t = setTimeout(() => setTerm(search), 250);
     return () => clearTimeout(t);
   }, [search]);
+  // The suppliers.
   const { data, error, loading, reload } = useApi<any[]>(
     `/hardware/suppliers${qs({ search: term, status })}`,
   );
+  // cats: their categories as one line.
   const cats = (s: any) => s.categories.map((c: any) => c.name).join(', ') || '—';
   return (
     <Page
@@ -34,6 +42,7 @@ export default function SuppliersPage() {
       eyebrow="Hardware"
       sub="Who we buy from, their terms and how reliable they have been. Visible to Procurement and management only."
       actions={
+        // Only procurement can add one.
         hwEdit(user.role) && (
           <button className="btn primary" onClick={() => setDrawer(true)}>
             <Icon name="plus" />
@@ -46,6 +55,7 @@ export default function SuppliersPage() {
         pad={false}
         title={
           <div className="row wrap">
+            {/* Search box. */}
             <div className="field" style={{ width: 280, maxWidth: '100%' }}>
               <label className="sr-only" htmlFor="ss">
                 Search suppliers
@@ -58,6 +68,7 @@ export default function SuppliersPage() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
+            {/* Status buttons. */}
             <div className="seg" role="group" aria-label="Status">
               {[
                 ['active', 'Active'],
@@ -72,6 +83,7 @@ export default function SuppliersPage() {
           </div>
         }
       >
+        {/* Error, loading, empty, or the list. */}
         {error ? (
           <div className="card-body">
             <ErrorBox message={error} onRetry={reload} />
@@ -99,6 +111,7 @@ export default function SuppliersPage() {
           />
         ) : (
           <>
+            {/* Table for wide screens. */}
             <div className="table-wrap wide-table">
               <table className="t">
                 <thead>
@@ -147,6 +160,7 @@ export default function SuppliersPage() {
                 </tbody>
               </table>
             </div>
+            {/* List for phones. */}
             <div className="mobile-list">
               {data.map((s) => (
                 <Link key={s.id} href={`/hardware/suppliers/${s.id}`} className="mobile-item">
@@ -162,6 +176,7 @@ export default function SuppliersPage() {
           </>
         )}
       </Card>
+      {/* New supplier panel. */}
       {drawer && (
         <SupplierDrawer
           onClose={() => setDrawer(false)}

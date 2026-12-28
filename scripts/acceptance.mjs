@@ -5,8 +5,10 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
+// Folder of this file.
 const here = dirname(fileURLToPath(import.meta.url));
 
+// envFile: read the API's local .env, if there is one.
 function envFile() {
   const p = join(here, '..', 'apps', 'api', '.env');
   if (!existsSync(p)) return {};
@@ -18,12 +20,14 @@ function envFile() {
   );
 }
 
+// assert, eq and money: small checking helpers.
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
 }
 const eq = (a, b, msg) => assert(String(a) === String(b), `${msg}: expected ${b}, got ${a}`);
 const money = (v) => Number(v).toFixed(2);
 
+// makeContext: what every step shares, such as cookies and saved records.
 export function makeContext(base) {
   const env = { ...envFile(), ...process.env };
   const ctx = {
@@ -33,6 +37,7 @@ export function makeContext(base) {
     cookies: {},
     state: {},
   };
+  // req: send a request as a person.
   ctx.req = async (who, method, path, body, extra = {}) => {
     const headers = { ...(extra.headers ?? {}) };
     if (body !== undefined && !extra.raw) headers['content-type'] = 'application/json';
@@ -46,6 +51,7 @@ export function makeContext(base) {
     const data = type.includes('json') ? await res.json() : Buffer.from(await res.arrayBuffer());
     return { status: res.status, data, headers: res.headers };
   };
+  // ok: a request that must succeed.
   ctx.ok = async (who, method, path, body) => {
     const r = await ctx.req(who, method, path, body);
     assert(
@@ -57,6 +63,7 @@ export function makeContext(base) {
   return ctx;
 }
 
+// login: sign in and check the cookie is protected.
 async function login(ctx, who, email, password) {
   const r = await ctx.req(null, 'POST', '/auth/login', { email, password });
   eq(r.status, 200, `login for ${email}`);
@@ -65,15 +72,18 @@ async function login(ctx, who, email, password) {
   ctx.cookies[who] = cookie.split(';')[0];
 }
 
+// balance: an account's current balance.
 async function balance(ctx, code) {
   const accounts = await ctx.ok('F', 'GET', '/ledger/accounts');
   return Number(accounts.find((a) => a.code === code).balance);
 }
 
+// The checks, in order. Later ones build on earlier ones.
 export const steps = [
   [
     'Wrong password → 401; correct → cookie; Staff on /dashboard → 403',
     async (ctx) => {
+      // Wrong then right password, and what Staff may not see.
       assert(ctx.founder.password, 'SEED_FOUNDER_PASSWORD must be set (apps/api/.env)');
       const bad = await ctx.req(null, 'POST', '/auth/login', {
         email: ctx.founder.email,
@@ -96,6 +106,7 @@ export const steps = [
   [
     'Quotation total ₦20,139,050 (5% discount, 7.5% VAT)',
     async (ctx) => {
+      // Work out a quotation's total.
       const client = await ctx.ok('F', 'POST', '/clients', {
         name: `Acceptance Client ${Date.now().toString(36)}`,
         legalName: 'Acceptance Client Ltd (sample)',
@@ -134,6 +145,7 @@ export const steps = [
   [
     'A 12% discount quotation cannot be sent until the Founder approves it',
     async (ctx) => {
+      // A large discount needs approval.
       const q = await ctx.ok('F', 'POST', '/quotations', {
         clientId: ctx.state.client.id,
         title: 'Discount check',
@@ -156,6 +168,7 @@ export const steps = [
   [
     'Convert (40/30/30) → contract ₦18,734,000, draft invoice ₦8,055,620',
     async (ctx) => {
+      // Quotation to project and first invoice.
       const id = ctx.state.quote.id;
       await ctx.ok('F', 'POST', `/quotations/${id}/send`);
       await ctx.ok('F', 'POST', `/quotations/${id}/accept`);
@@ -173,6 +186,7 @@ export const steps = [
   [
     'Issuing posts Dr 1200 ₦8,055,620 / Cr 4010 ₦7,493,600 / Cr 2310 ₦562,020',
     async (ctx) => {
+      // Issue the invoice and check the ledger entry.
       await ctx.ok('F', 'POST', `/invoices/${ctx.state.invoice.id}/issue`);
       const inv = await ctx.ok('F', 'GET', `/invoices/${ctx.state.invoice.id}`);
       const line = (code) => inv.journal.lines.find((l) => l.account.code === code);
@@ -186,6 +200,7 @@ export const steps = [
   [
     'Portal shows payable with card and virtual account only',
     async (ctx) => {
+      // The public payment page.
       const link = await ctx.ok('F', 'POST', `/invoices/${ctx.state.invoice.id}/payment-links`, {});
       ctx.state.token = link.token;
       const view = await ctx.ok(null, 'GET', `/public/pay/${link.token}`);
@@ -199,6 +214,7 @@ export const steps = [
   [
     'Webhook: bad or stale signature → 400; signed collection.succeeded → PAID; replay → duplicate',
     async (ctx) => {
+      // A signed Bachs payment, and its safety checks.
       assert(ctx.secret, 'BACHS_WEBHOOK_SECRET must be set to sign test webhooks');
       const inv = ctx.state.invoice;
       const reference = `NCL-${inv.number.replace(/\D/g, '')}-acc${Date.now().toString(16).slice(-5)}`;
@@ -225,11 +241,13 @@ export const steps = [
           metadata: { invoiceId: inv.id, invoiceNumber: inv.number },
         },
       });
+      // post: send the webhook with chosen headers.
       const post = (headers) =>
         ctx.req(null, 'POST', '/webhooks/bachs', undefined, {
           raw: body,
           headers: { 'content-type': 'application/json', ...headers },
         });
+      // sign: a correct signature for a time.
       const now = Math.floor(Date.now() / 1000);
       const sign = (t) => createHmac('sha256', ctx.secret).update(`${t}.${body}`).digest('hex');
       eq(
@@ -243,6 +261,7 @@ export const steps = [
         'stale timestamp',
       );
       eq((await post({})).status, 400, 'missing signature');
+      // A correct signature is accepted.
       // During a secret rotation Bachs sends two v1 values; any match is enough.
       const good = await post({ 'x-bachs-signature-v2': `t=${now},v1=${'0'.repeat(64)},v1=${sign(now)}` });
       eq(good.status, 200, `signed webhook (${JSON.stringify(good.data)})`);
@@ -257,6 +276,7 @@ export const steps = [
       const view = await ctx.ok(null, 'GET', `/public/pay/${ctx.state.token}`);
       eq(view.state, 'paid', 'portal shows paid');
       const txnsBefore = (await ctx.ok('F', 'GET', `/transactions?search=${reference}`)).length;
+      // Sending it again must not book twice.
       // A redelivery of the same event id, signed with the older single-signature headers.
       const replay = await post({ 'x-bachs-timestamp': String(now), 'x-bachs-signature': sign(now) });
       eq(replay.status, 200, 'replay status');
@@ -275,6 +295,7 @@ export const steps = [
   [
     'Invoice and receipt PDFs start with %PDF',
     async (ctx) => {
+      // The PDFs.
       const inv = await ctx.req('F', 'GET', `/invoices/${ctx.state.invoice.id}/pdf`);
       eq(inv.status, 200, 'invoice pdf status');
       eq(inv.data.subarray(0, 4).toString(), '%PDF', 'invoice pdf header');
@@ -288,6 +309,7 @@ export const steps = [
   [
     'Reconciliation: Arewa exact match (high), Meridian part payment, bank charge → 5900',
     async (ctx) => {
+      // Match bank lines and post a bank charge.
       const rec = await ctx.ok('F', 'GET', '/transactions/reconciliation');
       const arewa = rec.lines.find((l) => /AREWA/i.test(l.narration ?? ''));
       assert(arewa, 'Arewa bank line present');
@@ -325,6 +347,7 @@ export const steps = [
   [
     'Virtual account deposit naming an invoice in the narration is applied to it',
     async (ctx) => {
+      // A transfer that names an invoice finds it.
       const open = await ctx.ok('F', 'GET', '/invoices?status=OPEN');
       const target = (Array.isArray(open) ? open : (open.rows ?? [])).find(
         (i) => i.currency === 'NGN' && Number(i.balance) > 1000,
@@ -375,6 +398,7 @@ export const steps = [
   [
     'Bachs payout settlement moves the net amount from 1150 to 1100',
     async (ctx) => {
+      // Money moving from Bachs to the bank.
       const awaiting = await ctx.ok('F', 'GET', '/transactions?view=settlement');
       assert(awaiting.length > 0, 'transactions awaiting settlement');
       const net = awaiting.reduce((s, t) => s + Number(t.amount) - Number(t.fee), 0);
@@ -392,6 +416,7 @@ export const steps = [
   [
     'Reject without comment refused; approving the laptops expense accrues Dr 5700 / Cr 2100',
     async (ctx) => {
+      // Approving an expense.
       const pending = await ctx.ok('F', 'GET', '/approvals?status=PENDING');
       const laptops = pending.find((a) => /laptop/i.test(a.title));
       assert(laptops, 'laptops approval pending');
@@ -414,6 +439,7 @@ export const steps = [
   [
     'Trial balance, balance sheet, P&L, AR ageing and CSV exports',
     async (ctx) => {
+      // The reports and their exports.
       const tb = await ctx.ok('F', 'GET', '/ledger/trial-balance');
       assert(
         tb.balanced && tb.totalDebit === tb.totalCredit,
@@ -450,6 +476,7 @@ export const steps = [
   [
     'Clients: B2B needs company details, B2C needs only a name and contact',
     async (ctx) => {
+      // Client details by type.
       const bad = await ctx.req('F', 'POST', '/clients', {
         name: 'Half Company (sample)',
         kind: 'COMPANY',
@@ -480,6 +507,7 @@ export const steps = [
   [
     'Hardware roles: Sales sees selling prices only; new roles get nothing else',
     async (ctx) => {
+      // What each hardware role can do.
       for (const [who, email] of [
         ['SA', 'sales@example.com'],
         ['PR', 'procurement@example.com'],
@@ -535,6 +563,7 @@ export const steps = [
   [
     'Pricing engine: ₦40,000 + ₦2,000 → landed ₦42,000; ₦50,000 → profit ₦8,000, 16% margin',
     async (ctx) => {
+      // The price calculator.
       const r = await ctx.ok('PR', 'POST', '/hardware/pricing/calculate', {
         supplierPrice: 40000,
         transport: 2000,
@@ -565,6 +594,7 @@ export const steps = [
   [
     'Supplier comparison suggests the lowest landed cost; unavailable suppliers are skipped',
     async (ctx) => {
+      // Comparing suppliers.
       const c = await ctx.ok(
         'PR',
         'GET',
@@ -587,6 +617,7 @@ export const steps = [
   [
     'Supplier prices are append-only: a new price adds a row and the old one is kept',
     async (ctx) => {
+      // Supplier prices keep their history.
       const c = await ctx.ok('PR', 'GET', `/hardware/products/${ctx.state.router.id}/comparison`);
       const link = c.options.find((o) => o.suggested);
       const before = await ctx.ok('PR', 'GET', `/hardware/supplier-products/${link.linkId}/quotes`);
@@ -623,6 +654,7 @@ export const steps = [
     'Selling below the 10% minimum margin needs a reason; price changes are kept in history',
     async (ctx) => {
       const id = ctx.state.router.id;
+      // Minimum margin.
       const low = await ctx.req('FA', 'PATCH', `/hardware/products/${id}`, { sellingPrice: 42000 });
       eq(low.status, 400, 'price below minimum margin without a reason');
       assert(/below the 10% minimum/.test(low.data.message), `message: ${low.data.message}`);
@@ -646,6 +678,7 @@ export const steps = [
   [
     'Catalogue import: dry run changes nothing; errors block the import; re-import is idempotent',
     async (ctx) => {
+      // Importing a catalogue from CSV.
       const stamp = Date.now().toString(36).toUpperCase();
       const csv = [
         'sku,name,category,subcategory,brand,model,specs,availability,public_visible,selling_price',
@@ -693,6 +726,7 @@ export const steps = [
   ],
 ];
 
+// runAll: run every step and report, stopping at the first failure.
 export async function runAll(base, log = console.log) {
   const ctx = makeContext(base);
   let failed = 0;

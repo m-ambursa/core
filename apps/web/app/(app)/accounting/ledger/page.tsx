@@ -8,7 +8,9 @@ import { Page } from '@/components/Page';
 import { Card, Empty, ErrorBox, Skeleton, Tabs } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Account types, in order.
 const TYPES = ['ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE'];
+// Their headings.
 const TYPE_LABEL: Record<string, string> = {
   ASSET: 'Assets',
   LIABILITY: 'Liabilities',
@@ -17,14 +19,21 @@ const TYPE_LABEL: Record<string, string> = {
   EXPENSE: 'Expenses',
 };
 
+// Ledger: accounts and trial balance.
 function Ledger() {
   const params = useSearchParams();
+  // Which tab.
   const [tab, setTab] = useState<'accounts' | 'trial'>('accounts');
+  // Chosen account.
   const [code, setCode] = useState<string>(params.get('account') ?? '1100');
+  // Date range.
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  // All accounts.
   const { data: accounts, error, reload } = useApi<any[]>('/ledger/accounts');
+  // Trial balance, only when shown.
   const { data: tb } = useApi<any>(tab === 'trial' ? '/ledger/trial-balance' : null);
+  // Activity on the chosen account.
   const {
     data: led,
     loading,
@@ -33,7 +42,9 @@ function Ledger() {
     code ? `/ledger/accounts/${code}${qs({ from: from || undefined, to: to || undefined })}` : null,
   );
   const crumbs = [{ label: 'Accounting', href: '/accounting' }, { label: 'Ledger' }];
+  // Total debits.
   const dr = tb ? tb.rows.reduce((a: number, r: any) => a + n(r.debit), 0) : 0;
+  // Total credits.
   const cr = tb ? tb.rows.reduce((a: number, r: any) => a + n(r.credit), 0) : 0;
   return (
     <Page
@@ -42,6 +53,7 @@ function Ledger() {
       sub="Chart of accounts, account activity and the trial balance"
       eyebrow="03 — Control"
     >
+      {/* Tabs. */}
       <Tabs
         value={tab}
         onChange={setTab}
@@ -53,6 +65,7 @@ function Ledger() {
       {error && <ErrorBox message={error} onRetry={reload} />}
       {tab === 'accounts' ? (
         <div className="grid g-1-2" style={{ alignItems: 'start' }}>
+          {/* Accounts grouped by type. */}
           <Card pad={false} title="Chart of accounts">
             {!accounts ? (
               <Skeleton rows={10} cols={2} />
@@ -88,6 +101,7 @@ function Ledger() {
               ))
             )}
           </Card>
+          {/* The chosen account's postings. */}
           <Card
             pad={false}
             title={
@@ -141,6 +155,7 @@ function Ledger() {
                     </tr>
                   </thead>
                   <tbody>
+                    {/* Balance carried in. */}
                     {from && (
                       <tr>
                         <td colSpan={5} className="muted">
@@ -149,6 +164,7 @@ function Ledger() {
                         <td className="num">{money(led.opening)}</td>
                       </tr>
                     )}
+                    {/* Each posting. */}
                     {led.rows.map((r: any) => (
                       <tr key={r.id}>
                         <td className="nowrap">{date(r.date)}</td>
@@ -173,6 +189,7 @@ function Ledger() {
           </Card>
         </div>
       ) : (
+        // Trial balance.
         <Card
           pad={false}
           title={tb ? `Trial balance as of ${date(tb.asOf)}` : 'Trial balance'}
@@ -200,6 +217,7 @@ function Ledger() {
                     <tr
                       key={r.code}
                       className="click"
+                      // Clicking a row opens that account.
                       onClick={() => {
                         setCode(r.code);
                         setTab('accounts');
@@ -212,6 +230,7 @@ function Ledger() {
                     </tr>
                   ))}
                 </tbody>
+                {/* Debits must equal credits. */}
                 <tfoot>
                   <tr>
                     <td colSpan={2}>Total {Math.abs(dr - cr) < 0.005 ? '· balanced' : '· OUT OF BALANCE'}</td>
@@ -228,6 +247,7 @@ function Ledger() {
   );
 }
 
+// The Ledger page.
 export default function LedgerPage() {
   return (
     <Suspense fallback={null}>

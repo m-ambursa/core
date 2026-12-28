@@ -5,11 +5,15 @@ import { test, before, after } from 'node:test';
 import { createRequire } from 'node:module';
 import { makeContext, steps } from '../../../scripts/acceptance.mjs';
 
+// Load the built app from an ES module.
 const require = createRequire(import.meta.url);
+// The running app and the request helpers.
 let app;
 let ctx;
 
+// Start the app on a free port.
 before(async () => {
+  // A made-up webhook secret for the tests.
   process.env.BACHS_WEBHOOK_SECRET ||= 'whsec_acceptance_only_not_a_real_secret';
   const { createApp } = require('../dist/main.js');
   app = await createApp();
@@ -18,11 +22,14 @@ before(async () => {
   ctx = makeContext(`http://127.0.0.1:${port}`);
 });
 
+// Stop it afterwards.
 after(async () => {
   await app?.close();
 });
 
+// Once a step fails, the rest are skipped.
 let broken = false;
+// One test per acceptance step.
 for (const [name, fn] of steps) {
   test(name, async (t) => {
     if (broken) return t.skip('an earlier step failed');

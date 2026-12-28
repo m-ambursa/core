@@ -29,20 +29,30 @@ import type {
 } from '@/components/command-centre/types';
 
 /** The founder's home screen. Each panel loads and fails on its own, so one broken source never hides the rest. */
+// The command centre page.
 export default function CommandCentre() {
+  // Who is signed in, and menu counts.
   const { user, mustEnrolTotp, badges } = useUser();
   const router = useRouter();
+  // Founder only.
   const founder = isFounder(user.role);
+  // Send others to the dashboard.
   useEffect(() => {
     if (!founder) router.replace('/dashboard');
   }, [founder, router]);
+  // Everything on the screen, in one call.
   const { data, error, loading, reload } = useApi<Overview>(founder ? '/command-centre' : null);
+  // Open decision.
   const [decision, setDecision] = useState<Decision | null>(null);
+  // Open lead.
   const [lead, setLead] = useState<Lead | null>(null);
+  // Is the agent switch popup open?
   const [switching, setSwitching] = useState(false);
+  // Is the Telegram popup open?
   const [telegram, setTelegram] = useState(false);
 
   // Coming back to the iPad tab shows current records, not this morning's.
+  // Reload when the tab is shown again.
   useEffect(() => {
     const h = () => {
       if (document.visibilityState === 'visible') reload();
@@ -52,16 +62,25 @@ export default function CommandCentre() {
   }, [reload]);
 
   if (!founder) return null;
+  // Today's date from the server.
   const today = data?.today ?? '';
+  // Decisions still open.
   const open = data?.decisions.ok ? data.decisions.data.rows.filter((d) => !d.expired) : null;
+  // Tasks due or late.
   const due = data?.tasks.ok ? data.tasks.data.rows.filter((t) => t.due && t.due <= today) : null;
+  // Money figures.
   const m = data?.money.ok ? data.money.data : null;
+  // Are the agents paused?
   const paused = data?.agents.ok ? data.agents.data.paused : null;
+  // First load.
   const first = loading && !data;
+  // Props shared by every panel.
   const p = { loading: first, retry: reload };
+  // count: a number, or a dash when unavailable.
   const count = (v: unknown[] | null) => (v ? v.length : '—');
 
   return (
+    // Agent switch, notifications, refresh.
     <Page
       title="Command centre"
       eyebrow="NexCove Studio"
@@ -88,6 +107,7 @@ export default function CommandCentre() {
         </>
       }
     >
+      {/* Reminder to turn on two-step sign-in. */}
       {mustEnrolTotp && (
         <div className="cc-strip">
           <Icon name="lock" />
@@ -99,6 +119,7 @@ export default function CommandCentre() {
           </div>
         </div>
       )}
+      {/* Load error. */}
       {error && (
         <div style={{ marginBottom: 16 }}>
           <ErrorBox
@@ -107,6 +128,7 @@ export default function CommandCentre() {
           />
         </div>
       )}
+      {/* Notion not connected yet. */}
       {data && !data.notionConnected && (
         <div className="cc-strip">
           <Icon name="alert" />
@@ -116,6 +138,7 @@ export default function CommandCentre() {
           </div>
         </div>
       )}
+      {/* Sample data warning. */}
       {m?.sampleData && (
         <div className="cc-strip">
           <Icon name="alert" />
@@ -125,6 +148,7 @@ export default function CommandCentre() {
         </div>
       )}
 
+      {/* Headline numbers. */}
       <div className="grid g4 cc-kpis">
         <a href="#decisions">
           <Kpi
@@ -169,11 +193,14 @@ export default function CommandCentre() {
         </a>
       </div>
 
+      {/* Main columns. */}
       <div className="grid cc-main mt16">
         <div className="stack">
+          {/* Decisions. */}
           <Panel<Rows<Decision>> title="Decisions" id="decisions" block={data?.decisions} {...p}>
             {(d) => <Decisions rows={d.rows} today={today} open={setDecision} />}
           </Panel>
+          {/* Approvals waiting in Ledger. */}
           {badges.pendingApprovals > 0 && (
             <Link className="card cc-row" href="/approvals">
               <span className="grow">
@@ -184,17 +211,21 @@ export default function CommandCentre() {
               <Icon name="chevron" size={14} />
             </Link>
           )}
+          {/* Today's tasks. */}
           <Panel<Rows<Task>> title="Today" id="today" block={data?.tasks} {...p}>
             {(d) => <Tasks rows={d.rows} today={today} reload={reload} />}
           </Panel>
+          {/* Projects. */}
           <Panel<Rows<Project>> title="Projects" block={data?.projects} {...p}>
             {(d) => <Projects rows={d.rows} today={today} ledger={m?.projects ?? null} />}
           </Panel>
         </div>
         <div className="stack">
+          {/* Agents. */}
           <Panel<AgentsData> title="Agents" block={data?.agents} {...p}>
             {(d) => <Agents d={d} />}
           </Panel>
+          {/* Money. */}
           <Panel<MoneyData>
             title="Money"
             id="money"
@@ -210,12 +241,14 @@ export default function CommandCentre() {
           </Panel>
         </div>
       </div>
+      {/* Sales pipeline. */}
       <div className="stack mt16">
         <Panel<Rows<Lead>> title="Pipeline" block={data?.leads} {...p}>
           {(d) => <Pipeline rows={d.rows} more={d.more} today={today} open={setLead} />}
         </Panel>
       </div>
 
+      {/* Decision panel. */}
       {decision && (
         <DecisionDrawer
           d={decision}
@@ -227,6 +260,7 @@ export default function CommandCentre() {
           }}
         />
       )}
+      {/* Lead panel. */}
       {lead && (
         <LeadDrawer
           l={lead}
@@ -238,6 +272,7 @@ export default function CommandCentre() {
           }}
         />
       )}
+      {/* Agent switch. */}
       {switching && data && (
         <AgentSwitchDialog
           paused={paused}
@@ -249,6 +284,7 @@ export default function CommandCentre() {
           }}
         />
       )}
+      {/* Telegram setup. */}
       {telegram && data && (
         <TelegramDialog block={data.notifications} close={() => setTelegram(false)} reload={reload} />
       )}

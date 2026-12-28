@@ -7,10 +7,13 @@ import { Page } from '@/components/Page';
 import { Card, Chip, ErrorBox } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Three ways to set the price.
 type Mode = 'MANUAL' | 'PERCENT' | 'FIXED';
 
 /** Works out landed cost, selling price, VAT, profit and margin. Nothing is saved. */
+// The pricing calculator page.
 export default function PricingPage() {
+  // Form values, with an example.
   const [f, setF] = useState({
     supplierPrice: '40000',
     transport: '2000',
@@ -20,12 +23,18 @@ export default function PricingPage() {
     markup: '20',
     sellingPrice: '50000',
   });
+  // The result.
   const [r, setR] = useState<any>(null);
+  // Error.
   const [err, setErr] = useState<string | null>(null);
+  // Working.
   const [busy, setBusy] = useState(false);
+  // num: a number, or nothing.
   const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
 
+  // Recalculate shortly after any change.
   useEffect(() => {
+    // Needs a supplier price.
     if (!(Number(f.supplierPrice) >= 0) || f.supplierPrice === '') {
       setR(null);
       return;
@@ -36,11 +45,13 @@ export default function PricingPage() {
       handling: num(f.handling),
       other: num(f.other),
     };
+    // A typed price, or a markup.
     if (f.mode === 'MANUAL') body.sellingPrice = num(f.sellingPrice) ?? 0;
     else {
       body.markupType = f.mode;
       body.markupValue = num(f.markup) ?? 0;
     }
+    // The server does the sums.
     const t = setTimeout(async () => {
       setBusy(true);
       try {
@@ -55,8 +66,10 @@ export default function PricingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f]);
 
+  // set: change one field.
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setF({ ...f, [k]: e.target.value });
+  // input: one money box.
   const input = (k: keyof typeof f, label: string, hint?: string) => (
     <div className="field">
       <label htmlFor={`c-${k}`}>{label}</label>
@@ -82,6 +95,7 @@ export default function PricingPage() {
       sub="Try a price before you set it. All amounts are per unit in naira, before VAT. Nothing here is saved."
     >
       <div className="grid g2">
+        {/* Cost boxes. */}
         <Card title="Costs">
           <div className="form-grid">
             {input('supplierPrice', 'Supplier price')}
@@ -90,6 +104,7 @@ export default function PricingPage() {
             {input('other', 'Other procurement costs')}
           </div>
           <div className="eyebrow mt16">Selling price</div>
+          {/* How to set the price. */}
           <div className="seg mt8" role="group" aria-label="How to set the price">
             {(
               [
@@ -108,6 +123,7 @@ export default function PricingPage() {
               </button>
             ))}
           </div>
+          {/* Price or markup. */}
           <div className="form-grid mt8">
             {f.mode === 'MANUAL'
               ? input('sellingPrice', 'Selling price (before VAT)')
@@ -117,6 +133,7 @@ export default function PricingPage() {
                 )}
           </div>
         </Card>
+        {/* The result and margin. */}
         <Card
           title="Result"
           actions={
@@ -133,6 +150,7 @@ export default function PricingPage() {
             <p className="muted">Enter a supplier price to start.</p>
           ) : (
             <div aria-live="polite" aria-busy={busy}>
+              {/* Breakdown. */}
               <dl className="calc-out">
                 <dt>Supplier price</dt>
                 <dd>{money(r.supplierPrice)}</dd>
@@ -153,6 +171,7 @@ export default function PricingPage() {
                 <dt>Markup (profit ÷ landed cost)</dt>
                 <dd>{pct(r.markupPercent)}</dd>
               </dl>
+              {/* Warnings about low margins. */}
               {Number(r.grossProfit) < 0 ? (
                 <div className="alert bad mt16" role="status">
                   This sells below cost.

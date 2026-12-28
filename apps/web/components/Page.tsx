@@ -18,11 +18,14 @@ export function Page({
   children: ReactNode;
   eyebrow?: string;
 }) {
+  // Breadcrumb trail.
   const trail = crumbs ?? [{ label: typeof title === 'string' ? title : 'Ledger' }];
   return (
     <>
+      {/* Top bar. */}
       <Topbar crumbs={trail} />
       <main className="content" id="main">
+        {/* Heading, with any label, subtitle and buttons. */}
         <div className="page-head">
           <div>
             {eyebrow && (
@@ -35,6 +38,7 @@ export function Page({
           </div>
           {actions && <div className="actions">{actions}</div>}
         </div>
+        {/* The page itself. */}
         {children}
       </main>
     </>

@@ -11,18 +11,24 @@ import { Page } from '@/components/Page';
 import { Card, Chip, Empty, ErrorBox, InvoiceChip, Kpi, Money, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// One client's profile.
 export default function ClientProfile({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { user } = useUser();
+  // The client.
   const { data: c, error, loading, reload } = useApi<any>(`/clients/${id}`);
+  // Editing?
   const [edit, setEdit] = useState(false);
+  // Breadcrumbs.
   const crumbs = [{ label: 'Clients', href: '/clients' }, { label: c?.name ?? 'Client' }];
+  // Load failed.
   if (error)
     return (
       <Page title="Client" crumbs={crumbs}>
         <ErrorBox message={error} onRetry={reload} />
       </Page>
     );
+  // Still loading.
   if (loading || !c)
     return (
       <Page title="Loading…" crumbs={crumbs}>
@@ -31,6 +37,7 @@ export default function ClientProfile({ params }: { params: Promise<{ id: string
         </div>
       </Page>
     );
+  // Money summary.
   const s = c.summary;
   return (
     <Page
@@ -46,6 +53,7 @@ export default function ClientProfile({ params }: { params: Promise<{ id: string
           </span>
         </span>
       }
+      // Buttons for editors.
       actions={
         canEdit(user.role) && (
           <>
@@ -65,6 +73,7 @@ export default function ClientProfile({ params }: { params: Promise<{ id: string
     >
       <div className="grid g4">
         <Kpi
+          // Headline figures.
           label="Billed"
           value={money(s.billed, c.currency)}
           foot={
@@ -101,6 +110,7 @@ export default function ClientProfile({ params }: { params: Promise<{ id: string
       </div>
       <div className="grid g-1-2 mt16">
         <div className="stack">
+          {/* Left: details, contacts and projects. */}
           <Card
             title={c.kind === 'INDIVIDUAL' ? 'Customer and billing' : 'Company and billing'}
             actions={
@@ -109,6 +119,7 @@ export default function ClientProfile({ params }: { params: Promise<{ id: string
               </Chip>
             }
           >
+            {/* Warn when company details are missing. */}
             {c.missingCompanyDetails?.length > 0 && (
               <div className="alert warn" role="status" style={{ marginBottom: 12 }}>
                 <div>
@@ -124,6 +135,7 @@ export default function ClientProfile({ params }: { params: Promise<{ id: string
                 </div>
               </div>
             )}
+            {/* Billing details. */}
             <dl className="kv">
               {c.kind !== 'INDIVIDUAL' && (
                 <>
@@ -149,6 +161,7 @@ export default function ClientProfile({ params }: { params: Promise<{ id: string
           </Card>
           <Card title="Contacts" pad={false}>
             {!c.contacts.length ? (
+              // Contacts.
               <Empty title="No contacts recorded." />
             ) : (
               <table className="t compact">
@@ -179,6 +192,7 @@ export default function ClientProfile({ params }: { params: Promise<{ id: string
           </Card>
           <Card title="Projects" pad={false}>
             {!c.projects.length ? (
+              // Projects.
               <Empty title="No projects yet." />
             ) : (
               <table className="t compact">
@@ -204,6 +218,7 @@ export default function ClientProfile({ params }: { params: Promise<{ id: string
         </div>
         <div className="stack">
           <Card title="Invoice history" pad={false}>
+            {/* Right: invoices and payments. */}
             {!c.invoices.length ? (
               <Empty
                 title="No invoices yet."
@@ -255,6 +270,7 @@ export default function ClientProfile({ params }: { params: Promise<{ id: string
           </Card>
           <Card title="Payment history" pad={false}>
             {!c.payments.length ? (
+              // Payments.
               <Empty title="No payments received yet." />
             ) : (
               <div className="table-wrap">
@@ -299,5 +315,6 @@ export default function ClientProfile({ params }: { params: Promise<{ id: string
       </div>
       {edit && <ClientDrawer client={c} onClose={() => setEdit(false)} onSaved={reload} />}
     </Page>
+    // Edit panel.
   );
 }

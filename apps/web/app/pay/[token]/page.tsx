@@ -7,10 +7,13 @@ import { PortalShell, StateCard } from '@/components/Portal';
 import { Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Ways to pay.
 type Method = 'CARD' | 'VIRTUAL_ACCOUNT';
+// pub: call the public payment API.
 const pub = <T,>(path: string, body?: unknown) =>
   api<T>(`/public/pay${path}`, { method: body === undefined ? 'GET' : 'POST', body, noRedirect: true });
 
+// Copy: a value with a copy button.
 function Copy({ label, value }: { label: string; value: string }) {
   const [done, setDone] = useState(false);
   return (
@@ -37,18 +40,29 @@ function Copy({ label, value }: { label: string; value: string }) {
   );
 }
 
+// The public page where a customer pays.
 export default function PayPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
+  // The invoice or order.
   const [v, setV] = useState<any>(null);
+  // Bad link.
   const [err, setErr] = useState<string | null>(null);
+  // Card or transfer.
   const [method, setMethod] = useState<Method>('CARD');
+  // Full or part.
   const [mode, setMode] = useState<'full' | 'part'>('full');
+  // Part amount.
   const [part, setPart] = useState('');
+  // Receipt email.
   const [email, setEmail] = useState('');
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Payment error.
   const [actionErr, setActionErr] = useState<string | null>(null);
+  // Transfer account details.
   const [va, setVa] = useState<any>(null);
 
+  // Load it and pick a method that works.
   useEffect(() => {
     pub<any>(`/${encodeURIComponent(token)}`)
       .then((d) => {
@@ -65,6 +79,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
       .catch((e) => setErr(e.message));
   }, [token]);
 
+  // Invalid link.
   if (err)
     return (
       <PortalShell>
@@ -73,6 +88,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
         </StateCard>
       </PortalShell>
     );
+  // Loading.
   if (!v)
     return (
       <PortalShell>
@@ -82,13 +98,16 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
       </PortalShell>
     );
   // A deposit is paid against an order, before there is an invoice.
+  // Wording for an order or an invoice.
   const noun = v.orderId ? 'order' : 'invoice';
   const Noun = v.orderId ? 'Order' : 'Invoice';
+  // shell: the page frame.
   const shell = (c: React.ReactNode) => (
     <PortalShell billingEmail={v.billingEmail} invoiceNumber={v.invoiceNumber}>
       {c}
     </PortalShell>
   );
+  // Cancelled.
   if (v.state === 'void')
     return shell(
       <StateCard icon="x" title={`This ${noun} has been cancelled`}>
@@ -96,6 +115,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
         {v.billingEmail}.
       </StateCard>,
     );
+  // Already paid.
   if (v.state === 'paid')
     return shell(
       <StateCard icon="check" tone="ok" title={`This ${noun} is paid`}>
@@ -115,12 +135,14 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
         )}
       </StateCard>,
     );
+  // Link expired.
   if (v.state === 'expired')
     return shell(
       <StateCard icon="alert" tone="warn" title="This payment link has expired">
         Ask NexCove for a new link to pay {v.invoiceNumber}: {v.billingEmail}.
       </StateCard>,
     );
+  // Link replaced.
   if (v.state === 'inactive')
     return shell(
       <StateCard icon="lock" title="This payment link is no longer active">
@@ -129,8 +151,11 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
     );
 
   const ccy = v.currency;
+  // Smallest part payment.
   const min = n(v.minPartAmount);
+  // Amount being paid.
   const amount = mode === 'part' ? n(part) : n(v.amountDue);
+  // Part amount out of range?
   const partErr =
     mode === 'part' && part
       ? amount > n(v.balance)
@@ -139,11 +164,13 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
           ? `The minimum part payment is ${money(min, ccy)}.`
           : null
       : null;
+  // Methods available.
   const methods: Method[] = v.methods.filter(
     (m: Method) =>
       (m !== 'CARD' || v.cardAvailable) && (m !== 'VIRTUAL_ACCOUNT' || v.virtualAccountAvailable),
   );
 
+  // payCard: check, then go to Bachs checkout.
   const payCard = async () => {
     setActionErr(null);
     if (mode === 'part' && (!amount || partErr))
@@ -162,6 +189,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
       setBusy(false);
     }
   };
+  // getVa: fetch the account to transfer to.
   const getVa = async () => {
     setActionErr(null);
     setBusy(true);
@@ -174,6 +202,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
   };
   return shell(
     <div className="portal-grid">
+      {/* Left: what is being paid for. */}
       <section className="card" style={{ padding: 24 }}>
         <div className="eyebrow">
           {Noun} {v.invoiceNumber}
@@ -201,7 +230,9 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
               </tr>
             ))}
           </tbody>
+          {/* Items. */}
         </table>
+        {/* Totals. */}
         <div className="totals">
           <div className="r">
             <span className="muted">Subtotal</span>
@@ -232,6 +263,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
             <span>{money(v.balance, ccy)}</span>
           </div>
         </div>
+        {/* Print. */}
         <a
           className="btn mt16"
           style={{ width: '100%' }}
@@ -245,6 +277,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
           Print this {noun}
         </a>
       </section>
+      {/* Right: how to pay. */}
       <section className="card" style={{ padding: 24 }}>
         {v.state === 'review' && (
           <div className="alert info" style={{ marginBottom: 16 }}>
@@ -253,6 +286,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
           </div>
         )}
         <h2 style={{ fontSize: 17, margin: '0 0 12px' }}>How would you like to pay?</h2>
+        {/* Full or part. */}
         {v.allowPartial && (
           <div style={{ marginBottom: 16 }}>
             <label className="radio-card" data-on={mode === 'full'}>
@@ -284,6 +318,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
             </label>
           </div>
         )}
+        {/* Method choice. */}
         <div role="radiogroup" aria-label="Payment method">
           {methods.map((m) => (
             <label key={m} className="radio-card" data-on={method === m}>
@@ -316,11 +351,13 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
           )}
         </div>
         <div className="mt16">
+          {/* Payment error. */}
           {actionErr && (
             <div className="alert bad" style={{ marginBottom: 12 }}>
               {actionErr}
             </div>
           )}
+          {/* Online payment. */}
           {method === 'CARD' && methods.includes('CARD') && (
             <div className="stack">
               {!v.prefillEmail && (
@@ -344,6 +381,7 @@ export default function PayPage({ params }: { params: Promise<{ token: string }>
               </p>
             </div>
           )}
+          {/* Bank transfer details. */}
           {method === 'VIRTUAL_ACCOUNT' &&
             (va || v.virtualAccount ? (
               <div>

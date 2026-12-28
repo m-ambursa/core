@@ -15,22 +15,31 @@ export async function createApp() {
     rawBody: true,
     logger: ['error', 'warn', 'log'],
   });
+  // Behind a proxy, read the real visitor address.
   app.set('trust proxy', 1);
+  // Security headers.
   app.use(helmet());
+  // Read cookies.
   app.use(cookieParser());
+  // Accept bodies up to 3 MB.
   app.useBodyParser('json', { limit: '3mb' });
+  // Check all input, and refuse unknown fields.
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  // Friendly database errors.
   app.useGlobalFilters(new PrismaExceptionFilter());
+  // Close cleanly on shutdown.
   app.enableShutdownHooks();
   return app;
 }
 
+// bootstrap: start the server.
 async function bootstrap() {
   const app = await createApp();
   await app.listen(config.port);
   new Logger('Bootstrap').log(`NexCove Ledger API listening on :${config.port}`);
 }
 
+// Only when run directly, not when imported.
 if (require.main === module) {
   bootstrap().catch((e) => {
     console.error(e instanceof Error ? e.message : e);

@@ -19,17 +19,25 @@ export const COMPANY_REQUIRED: [keyof ClientDto, string][] = [
   ['email', 'accounts email'],
   ['phone', 'phone'],
 ];
+// blank: is a value empty?
 const blank = (v: unknown) => v === undefined || v === null || String(v).trim() === '';
 
+// missingCompanyDetails: which required fields are empty.
 export function missingCompanyDetails(c: Partial<Record<keyof ClientDto, unknown>>): string[] {
   return COMPANY_REQUIRED.filter(([k]) => blank(c[k])).map(([, label]) => label);
 }
 
+// checkKind: enough details for this kind of client?
 function checkKind(dto: ClientDto, existing?: Partial<Record<keyof ClientDto, unknown>> & { kind?: string }) {
+  // Business or individual.
   const kind = dto.kind ?? existing?.kind ?? 'COMPANY';
+  // Only fields that were sent.
   const sent = Object.fromEntries(Object.entries(dto).filter(([, v]) => v !== undefined));
+  // New values over old.
   const merged = { ...(existing ?? {}), ...sent } as Partial<Record<keyof ClientDto, unknown>>;
+  // An individual needs
   if (kind === 'INDIVIDUAL') {
+    // an email or a phone.
     if (
       blank(merged.email) &&
       blank(merged.phone) &&
@@ -40,10 +48,12 @@ function checkKind(dto: ClientDto, existing?: Partial<Record<keyof ClientDto, un
   }
   // Creating a business, or turning an individual into one: every company detail is required.
   // Editing an existing business: details may still be incomplete, but none may be erased.
+  // Fields that are missing or being erased.
   const missing =
     !existing || existing.kind === 'INDIVIDUAL'
       ? missingCompanyDetails(merged)
       : COMPANY_REQUIRED.filter(([k]) => dto[k] !== undefined && blank(dto[k])).map(([, l]) => l);
+  // Refuse with a list.
   if (missing.length)
     throw new BadRequestException(
       `Business clients need their ${missing.join(', ')}. Choose “Individual” for a personal customer.`,
@@ -59,7 +69,9 @@ export class ClientsService {
     private audit: AuditService,
   ) {}
 
+  // list: clients with their totals.
   async list(search?: string) {
+    // Search name, code or city.
     const where: Prisma.ClientWhereInput = search
       ? {
           OR: [
@@ -69,6 +81,7 @@ export class ClientsService {
           ],
         }
       : {};
+    // Load with contacts and invoices.
     const clients = await this.prisma.client.findMany({
       where,
       orderBy: { name: 'asc' },
@@ -89,14 +102,20 @@ export class ClientsService {
         },
       },
     });
+    // Work out each client's figures.
     return clients.map((c) => {
+      // Billed.
       const billed = sum(c.invoices.map((i) => i.total));
       const billedNgn = sum(c.invoices.map((i) => r2(D(i.total).times(i.fxRate))));
+      // Unpaid invoices.
       const open = c.invoices.filter(isOpen);
+      // Owed.
       const outstanding = sum(open.map(balanceOf));
       const outstandingNgn = sum(open.map((i) => r2(balanceOf(i).times(i.fxRate))));
+      // Days late.
       const od = open.map((i) => overdueDays(i)).filter((d) => d > 0);
       const { invoices, contacts, _count, ...rest } = c;
+      // Return the row.
       return {
         ...rest,
         missingCompanyDetails:
@@ -116,7 +135,9 @@ export class ClientsService {
     });
   }
 
+  // get: one client in full.
   async get(id: string) {
+    // Load it.
     const c = await this.prisma.client.findUnique({
       where: { id },
       include: {
@@ -126,7 +147,13 @@ export class ClientsService {
           include: {
             invoices: {
               where: { status: { notIn: ['DRAFT', 'VOID'] } },
-              select: { subtotal: true, discountAmount: true, total: true, amountPaid: true, creditedAmount: true },
+              select: {
+                subtotal: true,
+                discountAmount: true,
+                total: true,
+                amountPaid: true,
+                creditedAmount: true,
+              },
             },
           },
         },
@@ -141,12 +168,18 @@ export class ClientsService {
         },
       },
     });
+    // Must exist.
     if (!c) throw new NotFoundException('Client not found.');
+    // Real invoices.
     const issued = c.invoices.filter((i) => i.status !== 'DRAFT' && i.status !== 'VOID');
+    // Unpaid.
     const open = issued.filter(isOpen);
+    // Late.
     const overdue = open.filter((i) => overdueDays(i) > 0);
+    // Paid.
     const paidInvoices = issued.filter((i) => i.status === 'PAID');
     // Days to pay = last payment date − issue date for fully paid invoices.
+    // Last payment date per invoice.
     const lastPay = new Map<string, Date>();
     for (const p of c.payments) {
       if (!p.paidAt) continue;
@@ -154,15 +187,19 @@ export class ClientsService {
       const prev = lastPay.get(p.invoiceId);
       if (!prev || prev < p.paidAt) lastPay.set(p.invoiceId, p.paidAt);
     }
+    // Days each took to pay.
     const dtp = paidInvoices
       .map((i) => (lastPay.get(i.id) ? daysBetween(i.issueDate, lastPay.get(i.id)!) : null))
       .filter((x): x is number => x !== null);
+    // How many were paid on time.
     const onTime = paidInvoices.filter(
       (i) => lastPay.get(i.id) && lastPay.get(i.id)! <= new Date(i.dueDate.getTime() + 86_400_000),
     ).length;
+    // Next one due.
     const nextDue = open
       .filter((i) => overdueDays(i) === 0)
       .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())[0];
+    // Return everything with a summary.
     return {
       ...c,
       missingCompanyDetails:
@@ -191,11 +228,17 @@ export class ClientsService {
     };
   }
 
+  // create: add a client.
   async create(dto: ClientDto, user: AuthUser) {
+    // Check the details.
     checkKind(dto);
+    // All or nothing.
     return this.prisma.run(async (tx) => {
+      // Next code.
       const code = await this.counters.next('CL', tx);
+      // Split off the contact.
       const { contact, ...data } = dto;
+      // Save.
       const client = await tx.client.create({
         data: {
           ...data,
@@ -206,6 +249,7 @@ export class ClientsService {
         },
         include: { contacts: true },
       });
+      // Audit line.
       await this.audit.log(
         {
           userId: user.id,
@@ -220,23 +264,33 @@ export class ClientsService {
     });
   }
 
+  // update: edit a client.
   async update(id: string, dto: ClientDto, user: AuthUser) {
+    // Find it.
     const existing = await this.prisma.client.findUnique({ where: { id }, include: { contacts: true } });
+    // Must exist.
     if (!existing) throw new NotFoundException('Client not found.');
+    // Currency is fixed
     if (dto.currency && dto.currency !== existing.currency) {
       const n = await this.prisma.invoice.count({ where: { clientId: id, status: { not: 'DRAFT' } } });
+      // once invoices are issued.
       if (n > 0)
         throw new BadRequestException('The billing currency cannot change once invoices have been issued.');
     }
+    // Check the details.
     checkKind(dto, existing as unknown as Partial<Record<keyof ClientDto, unknown>> & { kind: string });
+    // All or nothing.
     return this.prisma.run(async (tx) => {
       const { contact, ...data } = dto;
+      // Save.
       const client = await tx.client.update({ where: { id }, data });
+      // Update or add the billing contact.
       if (contact?.name) {
         const billing = existing.contacts.find((c) => c.isBilling);
         if (billing) await tx.contact.update({ where: { id: billing.id }, data: contact });
         else await tx.contact.create({ data: { ...contact, clientId: id, isBilling: true } });
       }
+      // Audit line.
       await this.audit.log(
         {
           userId: user.id,

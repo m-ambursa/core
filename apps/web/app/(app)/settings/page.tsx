@@ -13,7 +13,9 @@ import { useToast } from '@/components/Toast';
 import { Card, Chip, ErrorBox, Skeleton, Tabs } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// The tabs.
 type Tab = 'org' | 'policy' | 'payments' | 'fx' | 'hardware' | 'numbering';
+// Company details on documents.
 const ORG_FIELDS: [string, string][] = [
   ['name', 'Trading name'],
   ['legalName', 'Legal name'],
@@ -27,22 +29,33 @@ const ORG_FIELDS: [string, string][] = [
   ['tin', 'TIN'],
 ];
 
+// The settings page.
 export default function SettingsPage() {
+  // Who is signed in.
   const { user } = useUser();
   const toast = useToast();
+  // Open tab.
   const [tab, setTab] = useState<Tab>('org');
+  // The settings.
   const { data, error, loading, reload } = useApi<any>('/settings');
+  // Organisation form.
   const [org, setOrg] = useState<any>(null);
+  // Policy form.
   const [policy, setPolicy] = useState<any>(null);
+  // New exchange rate form.
   const [fx, setFx] = useState({ currency: 'USD', rate: '', date: '' });
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Only the Founder can change settings.
   const founder = isFounder(user.role);
+  // Fill the forms once loaded.
   useEffect(() => {
     if (data) {
       setOrg(data.org);
       setPolicy(data.policy);
     }
   }, [data]);
+  // save: store one group of settings.
   const save = async (key: 'org' | 'policy', value: any) => {
     setBusy(true);
     try {
@@ -54,12 +67,14 @@ export default function SettingsPage() {
     }
     setBusy(false);
   };
+  // Error.
   if (error)
     return (
       <Page title="Settings">
         <ErrorBox message={error} onRetry={reload} />
       </Page>
     );
+  // Read only for everyone else.
   const ro = !founder;
   return (
     <Page
@@ -70,6 +85,7 @@ export default function SettingsPage() {
           : 'Read only. Only the Founder can change settings.'
       }
       eyebrow="04 — Admin"
+      // Account and security link.
       actions={
         <Link className="btn" href="/settings/account">
           <Icon name="lock" />
@@ -77,6 +93,7 @@ export default function SettingsPage() {
         </Link>
       }
     >
+      {/* Tabs. */}
       <Tabs
         value={tab}
         onChange={setTab}
@@ -89,6 +106,7 @@ export default function SettingsPage() {
           { value: 'numbering', label: 'Numbering' },
         ]}
       />
+      {/* Loading, or the chosen tab. */}
       {loading || !org ? (
         <div className="card">
           <Skeleton rows={6} cols={2} />
@@ -96,6 +114,7 @@ export default function SettingsPage() {
       ) : (
         <>
           {tab === 'org' && (
+            // Company details.
             <div className="grid g2" style={{ alignItems: 'start' }}>
               <Card
                 title="Organisation"
@@ -126,6 +145,7 @@ export default function SettingsPage() {
             </div>
           )}
           {tab === 'policy' && (
+            // Policies.
             <Card
               title="Policies"
               sub="Changes apply to new documents and requests. Existing records keep the values they were created with."
@@ -198,12 +218,14 @@ export default function SettingsPage() {
             </Card>
           )}
           {tab === 'hardware' && (
+            // Hardware pricing and website keys.
             <div className="stack">
               <HardwareSettings founder={founder} />
               {founder && <ApiKeys />}
             </div>
           )}
           {tab === 'payments' && (
+            // Payment gateway status.
             <div className="grid g2" style={{ alignItems: 'start' }}>
               <Card
                 title="Bachs"
@@ -256,6 +278,7 @@ export default function SettingsPage() {
             </div>
           )}
           {tab === 'fx' && (
+            // Exchange rates.
             <div className="grid g2" style={{ alignItems: 'start' }}>
               <Card
                 title="Latest rates"
@@ -281,6 +304,7 @@ export default function SettingsPage() {
                 </table>
               </Card>
               {isFinance(user.role) && (
+                // Set today's rate.
                 <Card title="Set a rate">
                   <div className="form-grid">
                     <div className="field">
@@ -347,6 +371,7 @@ export default function SettingsPage() {
             </div>
           )}
           {tab === 'numbering' && (
+            // What the next document numbers will be.
             <Card
               title="Document numbering"
               sub="Numbers are issued in sequence inside the same database transaction as the document, so there are no gaps or duplicates."
@@ -387,11 +412,16 @@ export default function SettingsPage() {
 }
 
 function HardwareSettings({ founder }: { founder: boolean }) {
+  // HardwareSettings: minimum margin and price age.
   const toast = useToast();
   const { data, error, loading, reload } = useApi<any>('/hardware/settings');
+  // Current values.
   const [f, setF] = useState<{ minMarginPercent: string; staleQuoteDays: string } | null>(null);
+  // Edited values.
   const [busy, setBusy] = useState(false);
+  // Working.
   const v =
+    // What the form shows.
     f ??
     (data
       ? { minMarginPercent: String(data.minMarginPercent), staleQuoteDays: String(data.staleQuoteDays) }
@@ -404,6 +434,7 @@ function HardwareSettings({ founder }: { founder: boolean }) {
       </Card>
     );
   const save = async () => {
+    // save: store the hardware settings.
     setBusy(true);
     try {
       await patch('/hardware/settings', {

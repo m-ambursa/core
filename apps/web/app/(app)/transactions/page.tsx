@@ -15,6 +15,7 @@ import { useToast } from '@/components/Toast';
 import { Card, Chip, Empty, ErrorBox, Kpi, MatchChip, Skeleton, Tabs } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// Filters.
 const TABS = [
   ['all', 'All'],
   ['in', 'Incoming'],
@@ -23,7 +24,9 @@ const TABS = [
   ['refunds', 'Refunds'],
   ['settlement', 'Awaiting settlement'],
 ] as const;
+// A filter value.
 type Tab = (typeof TABS)[number][0];
+// Names of the sources.
 const SOURCE: Record<string, string> = {
   BACHS: 'Bachs',
   FLUTTERWAVE: 'Flutterwave',
@@ -31,6 +34,7 @@ const SOURCE: Record<string, string> = {
   MANUAL: 'Manual',
 };
 
+// filterFor: the search settings for each filter.
 function filterFor(tab: Tab) {
   return tab === 'in'
     ? { direction: 'IN' }
@@ -45,43 +49,64 @@ function filterFor(tab: Tab) {
             : {};
 }
 
+// Transactions: money in and out.
 function Transactions() {
+  // The page address.
   const params = useSearchParams();
+  // Who is signed in.
   const { user, refreshBadges } = useUser();
   const toast = useToast();
+  // Chosen filter.
   const [tab, setTab] = useState<Tab>((params.get('view') as Tab) ?? 'all');
+  // What is typed.
   const [search, setSearch] = useState(params.get('search') ?? '');
+  // What is searched.
   const [term, setTerm] = useState(search);
+  // Chosen source.
   const [source, setSource] = useState('');
+  // Wait a moment after typing before searching.
   useEffect(() => {
     const t = setTimeout(() => setTerm(search), 250);
     return () => clearTimeout(t);
   }, [search]);
+  // Totals.
   const { data: summary, reload: reloadSummary } = useApi<any>('/transactions/summary');
+  // The list.
   const { data, error, loading, reload } = useApi<any[]>(
     `/transactions${qs({ ...filterFor(tab), search: term, source: source || undefined })}`,
   );
+  // Line being viewed.
   const [open, setOpen] = useState<any>(null);
+  // Line being matched.
   const [matching, setMatching] = useState<any>(null);
+  // Is the import popup open?
   const [importing, setImporting] = useState(false);
+  // Payout being recorded.
   const [settle, setSettle] = useState<null | { date: string; reference: string }>(null);
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Error.
   const [err, setErr] = useState<string | null>(null);
   const rows = data ?? [];
+  // May they match and import?
   const finance = isFinance(user.role);
+  // refresh: reload after a change.
   const refresh = () => {
     reload();
     reloadSummary();
     refreshBadges();
   };
+  // Payout total after fees.
   const settleNet = rows.reduce((a, t) => a + n(t.amount) - n(t.fee), 0);
 
+  // openMatch: fetch suggestions, then open the match popup.
   const openMatch = async (t: any) => {
     const r = await fetch(`/api/transactions/reconciliation/suggestions`, { credentials: 'include' })
       .then((x) => x.json())
       .catch(() => ({}));
     setMatching({ ...t, suggestions: r[t.id] ?? [] });
   };
+  // amount: signed and coloured.
   const amount = (t: any) => (
     <span className={t.direction === 'OUT' ? '' : 'pos'}>
       {t.direction === 'OUT' ? '−' : '+'}
@@ -103,6 +128,7 @@ function Transactions() {
         )
       }
     >
+      {/* Headline figures. */}
       <div className="grid g4">
         <Kpi
           loading={!summary}
@@ -129,6 +155,7 @@ function Transactions() {
           foot={`Net ${money(summary?.awaitingSettlementNet)} in 1150`}
         />
       </div>
+      {/* Filters. */}
       <div className="mt16">
         <Tabs
           value={tab}
@@ -145,6 +172,7 @@ function Transactions() {
           }))}
         />
       </div>
+      {/* Search and list. */}
       <Card
         pad={false}
         title={
@@ -178,6 +206,7 @@ function Transactions() {
           finance &&
           rows.length > 0 && (
             <button
+              // Record a gateway payout.
               className="btn primary"
               onClick={() => {
                 setErr(null);
@@ -217,6 +246,7 @@ function Transactions() {
           />
         ) : (
           <>
+            {/* Table on wide screens. */}
             <div className="table-wrap wide-table">
               <table className="t">
                 <thead>
@@ -276,6 +306,7 @@ function Transactions() {
                 </tbody>
               </table>
             </div>
+            {/* Cards on phones. */}
             <div className="mobile-list">
               {rows.map((t) => (
                 <button key={t.id} className="mobile-item" onClick={() => setOpen(t)}>
@@ -292,6 +323,7 @@ function Transactions() {
         )}
       </Card>
 
+      {/* One transaction in detail. */}
       {open && (
         <Drawer
           title={open.ref}
@@ -390,6 +422,7 @@ function Transactions() {
           </div>
         </Drawer>
       )}
+      {/* Match popup. */}
       {matching && (
         <MatchModal
           txn={matching}
@@ -400,7 +433,9 @@ function Transactions() {
           }}
         />
       )}
+      {/* Import popup. */}
       {importing && <ImportCsvModal onClose={() => setImporting(false)} onDone={refresh} />}
+      {/* Payout popup. */}
       {settle && (
         <Modal
           title="Record Bachs payout"
@@ -471,6 +506,7 @@ function Transactions() {
   );
 }
 
+// The page, waiting for the address bar.
 export default function TransactionsPage() {
   return (
     <Suspense fallback={null}>

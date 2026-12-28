@@ -7,12 +7,18 @@ import { createHmac } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { makeContext } from '../../../scripts/acceptance.mjs';
 
+// Load the built app from an ES module.
 const require = createRequire(import.meta.url);
+// A made-up webhook secret, used only by these tests.
 const SECRET = 'whsec_acceptance_only_not_a_real_secret';
+// Keeps names unique between runs.
 const stamp = Date.now();
+// Records shared between the tests.
 const s = {};
+// The running app and the request helpers.
 let app, ctx;
 
+// Start the app on a free port.
 before(async () => {
   process.env.BACHS_WEBHOOK_SECRET = SECRET;
   const { createApp } = require('../dist/main.js');
@@ -20,20 +26,26 @@ before(async () => {
   await app.listen(0);
   ctx = makeContext(`http://127.0.0.1:${app.getHttpServer().address().port}`);
 });
+// Stop it afterwards.
 after(async () => {
   await app?.close();
 });
 
+// signIn: log in and keep that person's cookie.
 async function signIn(who, email, password) {
   const r = await ctx.req(null, 'POST', '/auth/login', { email, password });
   assert.equal(r.status, 200, `sign in ${email}`);
   ctx.cookies[who] = (r.headers.get('set-cookie') ?? '').split(';')[0];
 }
 
+// ok: a request that must succeed.
 const ok = (who, method, path, body) => ctx.ok(who, method, path, body);
+// status: a request where only the status matters.
 const status = async (who, method, path, body) => (await ctx.req(who, method, path, body)).status;
+// n: money as two decimals.
 const n = (v) => Number(v).toFixed(2);
 
+// balance: an account's balance, after checking the books balance.
 async function balance(code) {
   const tb = await ok('F', 'GET', '/ledger/trial-balance');
   assert.ok(tb.balanced, 'trial balance balances');
@@ -46,11 +58,13 @@ async function moved(code) {
   return n(Number(await balance(code)) - Number(s.opening[code] ?? 0));
 }
 
+// checksAgree: the hardware records must match the ledger.
 async function checksAgree() {
   const r = await ok('F', 'GET', '/hardware/reports/checks');
   for (const row of r.rows) assert.equal(row[3], 'Agrees', row.join(' | '));
 }
 
+// webhook: send a signed Bachs event.
 async function webhook(data) {
   const body = JSON.stringify({
     id: `evt_${data.reference}`,
@@ -66,6 +80,7 @@ async function webhook(data) {
   });
 }
 
+// payByBachs: pay towards a hardware order.
 async function payByBachs(orderId, amount, tag) {
   const r = await webhook({
     reference: `${tag}-${stamp}`,
@@ -78,6 +93,7 @@ async function payByBachs(orderId, amount, tag) {
   assert.equal(r.data?.result?.status, 'booked', JSON.stringify(r.data));
 }
 
+// The whole sales journey, in order.
 describe('hardware sales', { concurrency: false }, () => {
   test('set up people, a client, a supplier and a priced product', async () => {
     await signIn('F', process.env.SEED_FOUNDER_EMAIL, process.env.SEED_FOUNDER_PASSWORD);
@@ -89,6 +105,7 @@ describe('hardware sales', { concurrency: false }, () => {
       });
       await signIn(role, u.user.email, u.oneTimePassword);
     }
+    // Remember the starting balances.
     s.opening = {};
     for (const code of [
       '1100',
@@ -128,6 +145,7 @@ describe('hardware sales', { concurrency: false }, () => {
     });
   });
 
+  // A salesperson's quotation.
   test('a salesperson quotes without seeing or setting costs', async () => {
     const enquiry = await ok('SALES', 'POST', '/hardware/enquiries', {
       name: 'Ada Buyer',
@@ -150,6 +168,7 @@ describe('hardware sales', { concurrency: false }, () => {
     assert.equal(n(full.lines[0].landedCost), '40000.00');
   });
 
+  // Low prices need approval.
   test('a price below the minimum margin waits for the Founder', async () => {
     const low = await ok('SALES', 'POST', '/hardware/quotes', {
       clientId: s.client.id,
@@ -170,6 +189,7 @@ describe('hardware sales', { concurrency: false }, () => {
     assert.equal(edited.overrideApprovedAt, null);
   });
 
+  // Quotation to order.
   test('accepted quotation becomes an order; nothing is posted yet', async () => {
     assert.equal(await status('SALES', 'POST', `/hardware/quotes/${s.quote.id}/convert`), 400);
     await ok('SALES', 'POST', `/hardware/quotes/${s.quote.id}/status`, { status: 'SENT' });
@@ -181,6 +201,7 @@ describe('hardware sales', { concurrency: false }, () => {
     assert.equal(await moved('1200'), '0.00');
   });
 
+  // Deposit.
   test('a Bachs deposit is held as a liability with its VAT, once', async () => {
     const link = await ok('SALES', 'POST', `/hardware/orders/${s.order.id}/links`, {
       amount: 53750,
@@ -215,6 +236,7 @@ describe('hardware sales', { concurrency: false }, () => {
     await checksAgree();
   });
 
+  // No delivery before buying.
   test('delivery is refused until the goods are bought', async () => {
     assert.equal(
       await status('PROCUREMENT', 'POST', `/hardware/orders/${s.order.id}/delivery`, {
@@ -225,6 +247,7 @@ describe('hardware sales', { concurrency: false }, () => {
     );
   });
 
+  // Purchase.
   test('a purchase goes to procurement in progress', async () => {
     const order = await ok('PROCUREMENT', 'GET', `/hardware/orders/${s.order.id}`);
     const line = order.lines[0].id;
@@ -251,6 +274,7 @@ describe('hardware sales', { concurrency: false }, () => {
     await checksAgree();
   });
 
+  // Delivery.
   test('delivery completes the order: invoice, deposit applied, cost of sale', async () => {
     await ok('PROCUREMENT', 'POST', `/hardware/orders/${s.order.id}/delivery`, {
       method: 'Van',
@@ -282,6 +306,7 @@ describe('hardware sales', { concurrency: false }, () => {
     await checksAgree();
   });
 
+  // Balance payment.
   test('the same link then takes the balance through Bachs', async () => {
     const view = await ok(null, 'GET', `/public/pay/${s.token}`);
     assert.equal(n(view.balance), '54825.00', 'the old link now shows the invoice balance');
@@ -292,6 +317,7 @@ describe('hardware sales', { concurrency: false }, () => {
     assert.equal(order.payment.state, 'PAID');
   });
 
+  // Credit and refund.
   test('credit note, then a refund the Founder approves', async () => {
     assert.equal(
       await status('F', 'POST', `/hardware/orders/${s.order.id}/refunds`, {
@@ -324,6 +350,7 @@ describe('hardware sales', { concurrency: false }, () => {
     await checksAgree();
   });
 
+  // Cancellation.
   test('cancelling before delivery returns the deposit and leaves nothing behind', async () => {
     const q = await ok('F', 'POST', '/hardware/quotes', {
       clientId: s.client.id,
@@ -345,6 +372,7 @@ describe('hardware sales', { concurrency: false }, () => {
     await checksAgree();
   });
 
+  // No deposit.
   test('an order with no deposit and no delivery cost still completes', async () => {
     const q = await ok('F', 'POST', '/hardware/quotes', {
       clientId: s.client.id,
@@ -371,6 +399,7 @@ describe('hardware sales', { concurrency: false }, () => {
     await checksAgree();
   });
 
+  // PDFs and reports.
   test('documents and reports are produced', async () => {
     for (const [kind, id] of [
       ['quotation', s.quote.id],
@@ -406,6 +435,7 @@ describe('hardware sales', { concurrency: false }, () => {
     );
   });
 
+  // Permissions.
   test('each role sees and does only its part', async () => {
     for (const [who, path] of [
       ['SALES', '/hardware/suppliers'],
@@ -444,6 +474,7 @@ describe('hardware sales', { concurrency: false }, () => {
     );
   });
 
+  // Website API.
   test('public API: key required, allowed websites only, public fields only', async () => {
     const base = '/public/v1/hardware';
     assert.equal(await status(null, 'GET', `${base}/products`), 401);

@@ -13,6 +13,7 @@ import { useToast } from '@/components/Toast';
 import { Bar, Card, Chip, Empty, ErrorBox, ExpenseChip, InvoiceChip, Kpi, Skeleton } from '@/components/ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+// AllocateExpense: popup to tag an expense to this project.
 function AllocateExpense({
   project,
   onClose,
@@ -22,19 +23,31 @@ function AllocateExpense({
   onClose: () => void;
   onDone: () => void;
 }) {
+  // Success messages.
   const toast = useToast();
+  // All expenses.
   const { data } = useApi<any[]>('/expenses');
+  // Only submitted ones with no project.
   const candidates = (data ?? []).filter(
     (e) => !e.projectId && e.status !== 'REJECTED' && e.status !== 'DRAFT',
   );
+  // Chosen expense.
   const [id, setId] = useState('');
+  // Working.
   const [busy, setBusy] = useState(false);
+  // Error.
   const [error, setError] = useState<string | null>(null);
+  // Current figures.
   const f = project.financials;
+  // The chosen expense.
   const chosen = candidates.find((e) => e.id === id);
+  // Does it change the cost yet?
   const affectsCost = chosen && (chosen.status === 'APPROVED' || chosen.status === 'PAID');
+  // Cost after allocating.
   const costsAfter = n(f.costs) + (affectsCost ? n(chosen.amountNgn) : 0);
+  // Margin after allocating.
   const marginAfter = n(f.revenue) ? ((n(f.revenue) - costsAfter) / n(f.revenue)) * 100 : null;
+  // save: attach the expense to the project.
   const save = async () => {
     setBusy(true);
     try {
@@ -47,6 +60,7 @@ function AllocateExpense({
       setBusy(false);
     }
   };
+  // The popup.
   return (
     <Modal
       title="Allocate expense"
@@ -79,6 +93,7 @@ function AllocateExpense({
           )}
         </div>
         <div className="grid g2">
+          {/* Margin before and after. */}
           <div className="kpi">
             <span className="label">Margin before</span>
             <span className="value">{pct(f.marginPercent, 1)}</span>
@@ -98,10 +113,14 @@ function AllocateExpense({
   );
 }
 
+// BudgetEdit: popup to change the cost budget.
 function BudgetEdit({ project, onClose, onDone }: { project: any; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
+  // The budget being typed.
   const [v, setV] = useState(project.budget ? String(n(project.budget)) : '');
+  // Error.
   const [error, setError] = useState<string | null>(null);
+  // save: store the budget, or remove it.
   const save = async () => {
     try {
       await patch(`/projects/${project.id}`, { budget: v === '' ? null : Number(v) });
@@ -112,6 +131,7 @@ function BudgetEdit({ project, onClose, onDone }: { project: any; onClose: () =>
       setError((e as Error).message);
     }
   };
+  // The popup.
   return (
     <Modal
       title="Edit cost budget"
@@ -143,28 +163,39 @@ function BudgetEdit({ project, onClose, onDone }: { project: any; onClose: () =>
   );
 }
 
+// One project.
 export default function ProjectDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { user } = useUser();
   const toast = useToast();
+  // Who is signed in.
   const { data: p, error, loading, reload } = useApi<any>(`/projects/${id}`);
   const [allocating, setAllocating] = useState(false);
+  // Load it.
   const [budget, setBudget] = useState(false);
+  // Is the allocate popup open?
   const [msOpen, setMsOpen] = useState(false);
+  // Is the budget popup open?
   const [ms, setMs] = useState({ name: '', percent: '', dueDate: '' });
+  // Is the milestone popup open?
   const crumbs = [{ label: 'Projects', href: '/projects' }, { label: p?.name ?? 'Project' }];
+  // New milestone form.
   const maxCost = useMemo(
+    // Path back to the list.
     () => Math.max(1, ...(p?.financials?.costByAccount ?? []).map((c: any) => n(c.amount))),
+    // Biggest cost, to scale the bars.
     [p],
   );
   if (error)
     return (
+      // Error.
       <Page title="Project" crumbs={crumbs}>
         <ErrorBox message={error} onRetry={reload} />
       </Page>
     );
   if (loading || !p)
     return (
+      // Loading.
       <Page title="Loading…" crumbs={crumbs}>
         <div className="card">
           <Skeleton rows={6} />
@@ -173,7 +204,9 @@ export default function ProjectDetail({ params }: { params: Promise<{ id: string
     );
   const f = p.financials;
   const addMilestone = async () => {
+    // Money figures, sent only to management.
     try {
+      // addMilestone: add a billing stage.
       await post(`/projects/${p.id}/milestones`, {
         name: ms.name,
         percent: Number(ms.percent),
@@ -192,6 +225,7 @@ export default function ProjectDetail({ params }: { params: Promise<{ id: string
       crumbs={crumbs}
       title={p.name}
       sub={
+        // Client, code and quotation.
         <>
           <Link className="link" href={`/clients/${p.client.id}`}>
             {p.client.name}
@@ -210,6 +244,7 @@ export default function ProjectDetail({ params }: { params: Promise<{ id: string
       }
       actions={
         canEdit(user.role) &&
+        // Budget, allocate and invoice buttons.
         f && (
           <>
             <button className="btn" onClick={() => setBudget(true)}>
@@ -230,8 +265,10 @@ export default function ProjectDetail({ params }: { params: Promise<{ id: string
     >
       {f ? (
         <>
+          {/* Money sections, for management only. */}
           <div className="grid g5">
             <Kpi
+              // Headline figures.
               label="Contract value"
               value={money(f.contractValue, p.currency)}
               foot={`${pct(f.percentInvoiced, 0)} invoiced`}
@@ -261,6 +298,7 @@ export default function ProjectDetail({ params }: { params: Promise<{ id: string
           <div className="grid g2 mt16">
             <Card
               title="Budget vs actual"
+              // Budget against spend.
               sub={f.budget ? `${pct(f.budgetUsedPercent, 0)} of budget used` : 'Set a budget to track spend'}
             >
               <Bar
@@ -293,6 +331,7 @@ export default function ProjectDetail({ params }: { params: Promise<{ id: string
             </Card>
             <Card title="Profitability" sub="From journal lines tagged to this project (NGN)">
               <dl className="kv">
+                {/* Profit. */}
                 <dt>Revenue</dt>
                 <dd className="num">{money(f.revenue)}</dd>
                 <dt>Direct costs</dt>
@@ -317,6 +356,7 @@ export default function ProjectDetail({ params }: { params: Promise<{ id: string
 
       <Card
         className="mt16"
+        // Billing stages.
         title="Milestones"
         pad={false}
         actions={
@@ -386,6 +426,7 @@ export default function ProjectDetail({ params }: { params: Promise<{ id: string
 
       {f && (
         <div className="grid g2 mt16">
+          {/* Invoices and expenses. */}
           <Card title="Invoices" pad={false}>
             {!p.invoices.length ? (
               <Empty title="No invoices for this project yet." />
@@ -450,8 +491,11 @@ export default function ProjectDetail({ params }: { params: Promise<{ id: string
       )}
       {allocating && <AllocateExpense project={p} onClose={() => setAllocating(false)} onDone={reload} />}
       {budget && <BudgetEdit project={p} onClose={() => setBudget(false)} onDone={reload} />}
+      {/* Allocate popup. */}
       {msOpen && (
+        // Budget popup.
         <Modal
+          // New milestone popup.
           title="Add milestone"
           onClose={() => setMsOpen(false)}
           footer={

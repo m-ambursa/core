@@ -1,22 +1,32 @@
 /** The description of the hardware addresses, served to signed-in management at /hardware/openapi.json. */
 
+// The request types used.
 type Method = 'get' | 'post' | 'patch' | 'delete';
 
+// The list of addresses, built below.
 const paths: Record<string, Partial<Record<Method, { summary: string; security?: object[] }>>> = {};
+// add: describe one address.
 const add = (method: Method, path: string, summary: string, publicKey = false) => {
+  // Public ones need an API key.
   (paths[path] ??= {})[method] = { summary, ...(publicKey ? { security: [{ apiKey: [] }] } : {}) };
 };
 
+// Start of the public addresses.
 const PUBLIC = '/public/v1/hardware';
+// Public: categories.
 add('get', `${PUBLIC}/categories`, 'Public categories', true);
+// Public: product list.
 add('get', `${PUBLIC}/products`, 'Public products. Query: category (slug), search, page', true);
+// Public: one product.
 add(
   'get',
   `${PUBLIC}/products/{slug}`,
   'One public product. price is null when it is "Request a quote"',
   true,
 );
+// Public: an image.
 add('get', `${PUBLIC}/images/{id}`, 'An image of a public product. No key needed');
+// Public: send an enquiry.
 add(
   'post',
   `${PUBLIC}/enquiries`,
@@ -24,6 +34,7 @@ add(
   true,
 );
 
+// Staff: enquiries, quotations, orders, documents, reports and catalogue follow.
 add('get', '/hardware/enquiries', 'List enquiries');
 add('post', '/hardware/enquiries', 'Add an enquiry');
 add('patch', '/hardware/enquiries/{id}', 'Change an enquiry');
@@ -63,20 +74,25 @@ add('get', '/hardware/categories', 'Category tree');
 add('get', '/hardware/suppliers', 'Suppliers');
 add('get', '/hardware/api-clients', 'Website API keys');
 
+// The finished description.
 export const openapi = {
   openapi: '3.0.3',
+  // Its title and version.
   info: {
     title: 'NexCove Ledger: hardware',
     version: '1.0.0',
     description:
       'Addresses under /public use an X-API-Key header. All others need a signed-in session, and the API enforces the role on each.',
   },
+  // The two ways of proving identity.
   components: {
     securitySchemes: {
       apiKey: { type: 'apiKey', in: 'header', name: 'X-API-Key' },
       session: { type: 'apiKey', in: 'cookie', name: 'nc_token' },
     },
   },
+  // Signed in unless stated otherwise.
   security: [{ session: [] }],
+  // The addresses above.
   paths,
 };

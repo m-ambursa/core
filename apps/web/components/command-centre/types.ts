@@ -1,7 +1,10 @@
 // What GET /command-centre returns.
+// A dashboard section: its data, or why it could not load.
 export type Block<T> =
   { ok: true; updatedAt: string; data: T } | { ok: false; updatedAt: null; error: string };
+// A list, and whether there are more.
 export type Rows<T> = { rows: T[]; more: boolean };
+// Something waiting for the founder.
 export interface Decision {
   id: string;
   action: string | null;
@@ -19,6 +22,7 @@ export interface Decision {
   missing: string[];
   version: string;
 }
+// A task.
 export interface Task {
   id: string;
   title: string | null;
@@ -28,6 +32,7 @@ export interface Task {
   due: string | null;
   notes: string | null;
 }
+// A sales lead.
 export interface Lead {
   id: string;
   name: string | null;
@@ -42,6 +47,7 @@ export interface Lead {
   market: string | null;
   source: string | null;
 }
+// A project.
 export interface Project {
   id: string;
   name: string | null;
@@ -53,6 +59,7 @@ export interface Project {
   deadline: string | null;
   ledgerProject: string | null;
 }
+// The agents: switch, departments and latest runs.
 export interface AgentsData {
   paused: boolean;
   departments: { name: string; on: boolean }[];
@@ -66,6 +73,7 @@ export interface AgentsData {
     error: string | null;
   }[];
 }
+// The money figures.
 export interface MoneyData {
   sampleData: boolean;
   provisional: boolean;
@@ -88,6 +96,7 @@ export interface MoneyData {
     marginPercent: number | string | null;
   }[];
 }
+// Notification settings.
 export interface NotifyData {
   botReady: boolean;
   connected: boolean;
@@ -101,6 +110,7 @@ export interface Overview {
   today: string;
   notionConnected: boolean;
   decisions: Block<Rows<Decision>>;
+  // The whole command centre.
   tasks: Block<Rows<Task>>;
   leads: Block<Rows<Lead>>;
   projects: Block<Rows<Project>>;

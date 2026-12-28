@@ -1,6 +1,7 @@
 // A stand-in for Notion and Telegram with made-up records. It applies the same filters Notion would, and refuses property names or types that are not in the real lists.
 import { createServer } from 'node:http';
 
+// Each Notion list: its id and property types.
 const DBS = {
   approvals: [
     '4414e473865e8165a820ffe7b925b994',
@@ -82,11 +83,15 @@ const DBS = {
     { Setting: 'title', On: 'checkbox', Type: 'select', Value: 'rich_text' },
   ],
 };
+// Look a list up by its id.
 const byId = Object.fromEntries(Object.entries(DBS).map(([k, [id, schema]]) => [id, { name: k, schema }]));
+// bare: an id without dashes.
 const bare = (s) => s.replace(/-/g, '');
+// day: a date some days from today, in Lagos.
 export const day = (n) =>
   new Date(Date.now() + n * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
 
+// enc: a plain value in Notion's shape.
 const enc = (type, v) => {
   if (type === 'checkbox') return { type, checkbox: !!v };
   if (v === undefined || v === null)
@@ -96,6 +101,7 @@ const enc = (type, v) => {
   if (type === 'date') return { type, date: { start: v } };
   return { type, [type]: v };
 };
+// raw: a Notion property back to a plain value.
 const raw = (p) => {
   const v = p[p.type];
   return p.type === 'title' || p.type === 'rich_text'
@@ -103,7 +109,9 @@ const raw = (p) => {
     : (v?.name ?? v?.start ?? v);
 };
 
+// fakeStudio: start the stand-in server.
 export async function fakeStudio(port = 0) {
+  // What it holds and records, plus switches to fake failures.
   const s = {
     pages: new Map(),
     writes: [],
@@ -115,7 +123,9 @@ export async function fakeStudio(port = 0) {
     calls: 0,
     pageSize: 100,
   };
+  // Used to number pages.
   let n = 0;
+  // add: create a record.
   s.add = (db, values) => {
     const [dbId, schema] = DBS[db];
     const id = `${String(++n).padStart(8, '0')}-0000-4000-8000-000000000000`;
@@ -129,12 +139,15 @@ export async function fakeStudio(port = 0) {
     });
     return id;
   };
+  // set: change one property.
   s.set = (id, k, v) => {
     const p = s.pages.get(bare(id));
     p.properties[k] = enc(p.properties[k].type, v);
   };
+  // get: read one property.
   s.get = (id, k) => raw(s.pages.get(bare(id)).properties[k]) ?? null;
 
+  // match: apply a Notion query filter to a record.
   const match = (f, p, schema) => {
     if (!f) return true;
     if (f.and) return f.and.every((x) => match(x, p, schema));
@@ -149,14 +162,17 @@ export async function fakeStudio(port = 0) {
     throw Object.assign(new Error('unknown filter'), { status: 400 });
   };
 
+  // Answer the requests the app makes.
   const server = createServer((req, res) => {
     let body = '';
     req.on('data', (c) => (body += c));
     req.on('end', () => {
+      // send: reply with JSON.
       const send = (status, o) =>
         res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(o));
       const data = body ? JSON.parse(body) : {};
       try {
+        // Telegram calls.
         const tg = req.url.match(/^\/bot([^/]+)\/(\w+)$/);
         if (tg) {
           if (s.telegramStatus !== 200) return send(s.telegramStatus, { ok: false });
@@ -168,9 +184,11 @@ export async function fakeStudio(port = 0) {
             return send(200, { ok: true, result: {} });
           }
         }
+        // Everything else is Notion.
         s.calls++;
         if (s.notionStatus !== 200) return send(s.notionStatus, {});
         if (req.headers.authorization !== 'Bearer test-studio-token') return send(401, {});
+        // Query a list.
         let m = req.url.match(/^\/v1\/databases\/(\w+)\/query$/);
         if (m) {
           const db = byId[m[1]];
@@ -178,6 +196,7 @@ export async function fakeStudio(port = 0) {
           let rows = [...s.pages.values()].filter(
             (p) => p.parent.database_id === m[1] && match(data.filter, p, db.schema),
           );
+          // Apply the sorting.
           for (const x of data.sorts ?? []) {
             if (!db.schema[x.property]) return send(400, {});
             const v = (p) => raw(p.properties[x.property]) ?? '9999';
@@ -185,6 +204,7 @@ export async function fakeStudio(port = 0) {
               (a, b) => (v(a) < v(b) ? -1 : v(a) > v(b) ? 1 : 0) * (x.direction === 'descending' ? -1 : 1),
             );
           }
+          // Return one page of results.
           const from = Number(data.start_cursor ?? 0);
           const to = from + Math.min(data.page_size ?? 100, s.pageSize);
           return send(200, {
@@ -193,6 +213,7 @@ export async function fakeStudio(port = 0) {
             next_cursor: to < rows.length ? String(to) : null,
           });
         }
+        // Read or change a single record.
         m = req.url.match(/^\/v1\/pages\/(\w{32})$/);
         const page = m && s.pages.get(m[1]);
         if (!page) return send(404, {});
@@ -211,6 +232,7 @@ export async function fakeStudio(port = 0) {
       }
     });
   });
+  // Start listening.
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
   s.url = `http://127.0.0.1:${server.address().port}`;
   s.close = () => server.close();

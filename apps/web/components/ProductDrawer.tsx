@@ -9,6 +9,7 @@ import { useToast } from './Toast';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /** Create or edit a catalogue product. Selling prices are changed separately (with a reason) on the product page. */
+// The product panel.
 export function ProductDrawer({
   role,
   product,
@@ -20,9 +21,13 @@ export function ProductDrawer({
   onClose: () => void;
   onSaved: (p: any) => void;
 }) {
+  // Messages.
   const toast = useToast();
+  // Categories.
   const { data: tree } = useApi<CatNode[]>('/hardware/categories');
+  // As a flat list.
   const cats = flatCategories(tree);
+  // Form values.
   const [f, setF] = useState({
     name: product?.name ?? '',
     brand: product?.brand ?? '',
@@ -36,19 +41,26 @@ export function ProductDrawer({
     sellingPrice: '',
     internalNotes: product?.internalNotes ?? '',
   });
+  // Error.
   const [error, setError] = useState<string | null>(null);
+  // Saving.
   const [busy, setBusy] = useState(false);
+  // set: change one field.
   const set =
     (k: keyof typeof f) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
       setF({ ...f, [k]: e.target.value });
 
+  // save: check and send.
   const save = async (e?: FormEvent) => {
     e?.preventDefault();
+    // Name is required.
     if (!f.name.trim()) return setError('Enter the product name.');
+    // Category is required.
     if (!f.categoryId) return setError('Choose a category.');
     setBusy(true);
     setError(null);
+    // What to send.
     const body: Record<string, unknown> = {
       name: f.name.trim(),
       brand: f.brand.trim(),
@@ -58,12 +70,16 @@ export function ProductDrawer({
       specs: textToSpecs(f.specs),
       availability: f.availability,
     };
+    // A code is set only when new.
     if (!product && f.sku.trim()) body.sku = f.sku.trim();
+    // Notes only for those who see costs.
     if (hwCosts(role)) body.internalNotes = f.internalNotes.trim();
+    // A price only when new, for those who set prices.
     if (!product && hwPrice(role)) {
       body.currency = f.currency;
       if (f.sellingPrice) body.sellingPrice = Number(f.sellingPrice);
     }
+    // Update or create.
     try {
       const saved = product
         ? await patch<any>(`/hardware/products/${product.id}`, body)
@@ -77,10 +93,12 @@ export function ProductDrawer({
     }
   };
 
+  // The panel.
   return (
     <Drawer
       title={product ? `Edit ${product.name}` : 'New product'}
       onClose={onClose}
+      // Buttons.
       footer={
         <>
           <button className="btn" onClick={onClose}>
@@ -98,6 +116,7 @@ export function ProductDrawer({
             {error}
           </div>
         )}
+        {/* Main details. */}
         <div className="form-grid">
           <div className="field full">
             <label htmlFor="p-name">Product name *</label>
@@ -129,6 +148,7 @@ export function ProductDrawer({
               ))}
             </select>
           </div>
+          {/* Product code. */}
           {!product && (
             <div className="field">
               <label htmlFor="p-sku">SKU</label>
@@ -141,6 +161,7 @@ export function ProductDrawer({
               />
             </div>
           )}
+          {/* Availability. */}
           <div className={`field ${product ? 'full' : ''}`}>
             <label htmlFor="p-av">Availability</label>
             <select id="p-av" className="input" value={f.availability} onChange={set('availability')}>
@@ -151,6 +172,7 @@ export function ProductDrawer({
               ))}
             </select>
           </div>
+          {/* Description. */}
           <div className="field full">
             <label htmlFor="p-desc">Description</label>
             <textarea
@@ -161,6 +183,7 @@ export function ProductDrawer({
               onChange={set('description')}
             />
           </div>
+          {/* Specifications. */}
           <div className="field full">
             <label htmlFor="p-spec">Specifications</label>
             <textarea
@@ -174,6 +197,7 @@ export function ProductDrawer({
             <span className="small muted">One specification per line, written as “Name: value”.</span>
           </div>
         </div>
+        {/* Price, for new products. */}
         {!product && hwPrice(role) && (
           <>
             <div className="eyebrow mt8">Selling price</div>
@@ -205,6 +229,7 @@ export function ProductDrawer({
             </div>
           </>
         )}
+        {/* Internal notes. */}
         {hwCosts(role) && (
           <>
             <div className="eyebrow mt8">Internal</div>
