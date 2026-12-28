@@ -665,7 +665,8 @@ p {
 /* Label and value list. */
 .kv {
   display: grid;
-  grid-template-columns: 140px 1fr;
+  /* Labels take 140px, less in a narrow card; values may shrink below their longest word. */
+  grid-template-columns: minmax(0, min(140px, 36%)) minmax(0, 1fr);
   gap: 8px 12px;
   font-size: 13px;
 }
@@ -676,6 +677,8 @@ p {
 /* Values. */
 .kv dd {
   margin: 0;
+  /* Break a long email or web address instead of spilling out of the card. */
+  overflow-wrap: anywhere;
 }
 
 /* KPI tiles */
@@ -1938,7 +1941,7 @@ table.t {
   }
   /* Label and value list. */
   .kv {
-    grid-template-columns: 110px 1fr;
+    grid-template-columns: minmax(0, 110px) minmax(0, 1fr);
   }
 }
 
