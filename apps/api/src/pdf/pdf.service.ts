@@ -5,7 +5,7 @@ import { config } from '../config';
 import { PrismaService } from '../core/prisma.service';
 import { SettingsService } from '../core/settings.service';
 import { balanceOf } from '../common/invoice-utils';
-import { D, fmtPdf } from '../common/money';
+import { D, fmtPdf, sum } from '../common/money';
 import { fmtDate } from '../common/dates';
 
 // The N emblem's outline.
@@ -16,6 +16,12 @@ const INK = '#171717';
 const MUTED = '#6B6B66';
 // Line colour.
 const LINE = '#E4E4DF';
+// Shaded box background.
+const SHADE = '#F5F5F2';
+// White, for text on the dark panel.
+const PAPER = '#FFFFFF';
+// Soft text on the dark panel.
+const FAINT = '#B9B9B2';
 
 // A PDF being drawn.
 type Doc = PDFKit.PDFDocument;
@@ -409,51 +415,150 @@ export class PdfService {
 
   // receipt: the receipt PDF.
   async receipt(paymentId: string): Promise<Buffer> {
-    // Load the payment.
+    // Load the payment, with what it paid towards.
     const p = await this.prisma.payment.findUnique({
       where: { id: paymentId },
-      include: { invoice: true, client: true, hardwareOrder: true },
+      include: {
+        invoice: true,
+        client: true,
+        hardwareOrder: { include: { payments: true, refunds: true } },
+      },
     });
     // Successful payments only.
     if (!p || p.status !== 'SUCCESSFUL') throw new NotFoundException('Receipt not found.');
     // Extra details saved with it.
     const meta = (p.metadata ?? {}) as Record<string, unknown>;
-    return this.render(async (doc) => {
-      // Header.
-      await this.header(doc, 'Receipt', p.receiptNumber ?? '');
-      // Who paid.
-      this.label(doc, 'Received from', 48, 166);
-      doc
-        .font('Helvetica-Bold')
-        .fontSize(10)
-        .fillColor(INK)
-        .text(p.client.legalName || p.client.name, 48, 178, { width: 240 });
-      // The amount, large.
-      doc
-        .font('Helvetica-Bold')
-        .fontSize(24)
-        .fillColor(INK)
-        .text(fmtPdf(p.amount, p.currency), 48, 214, { width: 499 });
-      // Details of the payment.
-      this.kv(
-        doc,
+    // Company details, without the [PLACEHOLDERS] nobody has filled in yet.
+    const org = await this.settings.get('org');
+    // clean: drop bracketed placeholders.
+    const clean = (s?: string | null) => (s ?? '').replace(/\[[^\]]*\]/g, '').trim();
+    // The invoice if there is one, otherwise the order.
+    const order = p.hardwareOrder;
+    // What it is called and numbered.
+    const kind = p.invoice ? 'Invoice' : 'Order';
+    const number = p.invoice?.number ?? order!.number;
+    // The full amount asked for.
+    const total = D(p.invoice?.total ?? order!.total);
+    // What is still owed today.
+    const balance = p.invoice
+      ? balanceOf(p.invoice)
+      : order!.stage === 'CANCELLED'
+        ? D(0)
+        : // Total, less payments, plus refunds paid back.
+          total
+            .minus(sum(order!.payments.filter((x) => x.status === 'SUCCESSFUL').map((x) => x.amount)))
+            .plus(sum(order!.refunds.filter((x) => x.status === 'PAID').map((x) => x.amount)));
+    // Nothing left to pay?
+    const settled = !balance.greaterThan(0);
+    // How it was paid, in words.
+    const method =
+      p.method
+        .replace('_', ' ')
+        .toLowerCase()
+        .replace(/^./, (c) => c.toUpperCase()) + (meta.last4 ? ` ending ${meta.last4}` : '');
+    // money: an amount in this payment's currency.
+    const money = (v: Parameters<typeof fmtPdf>[0]) => fmtPdf(v, p.currency);
+
+    return this.render((doc) => {
+      // text: one piece of text in a given style.
+      const text = (
+        value: string,
+        x: number,
+        y: number,
+        style: { size?: number; bold?: boolean; color?: string } & PDFKit.Mixins.TextOptions = {},
+      ) => {
+        const { size = 9, bold, color = INK, ...options } = style;
+        doc
+          .font(bold ? 'Helvetica-Bold' : 'Helvetica')
+          .fontSize(size)
+          .fillColor(color)
+          .text(value, x, y, options);
+      };
+      // rule: a thin line across the page.
+      const rule = (y: number) => doc.moveTo(48, y).lineTo(547, y).lineWidth(0.6).strokeColor(LINE).stroke();
+
+      // Logo on the left, title and number on the right.
+      this.logo(doc, 48, 48);
+      text('RECEIPT', 347, 46, { size: 18, bold: true, width: 200, align: 'right', characterSpacing: 3 });
+      text(p.receiptNumber ?? '', 347, 70, { color: MUTED, width: 200, align: 'right' });
+
+      // The dark panel holding the amount.
+      doc.roundedRect(48, 104, 499, 136, 12).fill(INK);
+      text('AMOUNT RECEIVED', 72, 126, { size: 8, color: FAINT, characterSpacing: 1.4, lineBreak: false });
+      text(money(p.amount), 72, 146, { size: 34, bold: true, color: PAPER, lineBreak: false });
+      text(`Paid on ${fmtDate(p.paidAt)}  ·  ${method}`, 72, 201, { color: FAINT, width: 450 });
+      // A badge saying whether anything is left to pay.
+      const badge = settled ? 'PAID IN FULL' : 'PART PAYMENT';
+      doc.font('Helvetica-Bold').fontSize(7.5);
+      const w = doc.widthOfString(badge, { characterSpacing: 1 }) + 22;
+      doc.roundedRect(523 - w, 122, w, 20, 10).fill(PAPER);
+      text(badge, 534 - w, 129, { size: 7.5, bold: true, characterSpacing: 1, lineBreak: false });
+
+      // Who paid, and who was paid.
+      this.label(doc, 'Received from', 48, 268, 230);
+      this.label(doc, 'Received by', 310, 268, 230);
+      text(p.client.legalName || p.client.name, 48, 282, { size: 11, bold: true, width: 236 });
+      text([p.client.address, p.client.city, p.client.email].filter(Boolean).join('\n'), 48, doc.y + 3, {
+        color: MUTED,
+        width: 236,
+        lineGap: 2,
+      });
+      // Where the left column ended.
+      const left = doc.y;
+      text(clean(org.legalName) || org.name, 310, 282, { size: 11, bold: true, width: 237 });
+      text(
         [
-          [p.invoice ? 'Invoice' : 'Order', p.invoice?.number ?? p.hardwareOrder!.number],
-          ['Paid on', fmtDate(p.paidAt)],
-          ['Method', p.method.replace('_', ' ').toLowerCase() + (meta.last4 ? ` ending ${meta.last4}` : '')],
-          ['Reference', p.providerRef ?? (meta.reference as string) ?? '—'],
-          ...((p.invoice
-            ? [
-                ['Invoice total', fmtPdf(p.invoice.total, p.currency)],
-                ['Balance remaining', fmtPdf(balanceOf(p.invoice), p.currency)],
-              ]
-            : [['Order total', fmtPdf(p.hardwareOrder!.total, p.currency)]]) as [string, string][]),
-        ],
-        48,
-        260,
+          clean(org.address),
+          [clean(org.city), clean(org.country)].filter(Boolean).join(', '),
+          [clean(org.rcNumber) && `RC ${clean(org.rcNumber)}`, clean(org.tin) && `TIN ${clean(org.tin)}`]
+            .filter(Boolean)
+            .join('  ·  '),
+          clean(org.email),
+          clean(org.website),
+        ]
+          .filter(Boolean)
+          .join('\n'),
+        310,
+        doc.y + 3,
+        { color: MUTED, width: 237, lineGap: 2 },
       );
-      // Small print.
-      this.footer(doc, 'Thank you. Keep this receipt for your records.');
+
+      // Details of the payment, one per line.
+      let y = Math.max(left, doc.y) + 28;
+      rule(y);
+      for (const [k, v] of [
+        [kind, number],
+        ['Payment method', method],
+        ['Reference', p.providerRef ?? (meta.reference as string) ?? '—'],
+        ['Date paid', fmtDate(p.paidAt)],
+      ]) {
+        text(k, 48, y + 10, { color: MUTED, width: 150 });
+        text(v, 200, y + 10, { width: 347, align: 'right' });
+        // Below the value, however many lines it took.
+        y = doc.y + 9;
+        rule(y);
+      }
+
+      // The sums, in a shaded box.
+      y += 24;
+      doc.roundedRect(48, y, 499, 108, 10).fill(SHADE);
+      text(`${kind} total`, 70, y + 18, { color: MUTED });
+      text(money(total), 300, y + 18, { width: 225, align: 'right' });
+      text('Paid so far', 70, y + 38, { color: MUTED });
+      text(money(total.minus(balance)), 300, y + 38, { width: 225, align: 'right' });
+      doc
+        .moveTo(70, y + 60)
+        .lineTo(525, y + 60)
+        .lineWidth(0.6)
+        .strokeColor(LINE)
+        .stroke();
+      text('Balance remaining', 70, y + 76, { size: 12, bold: true });
+      text(money(balance), 300, y + 75, { size: 14, bold: true, width: 225, align: 'right' });
+
+      // Thanks and small print at the bottom.
+      rule(728);
+      text('Thank you for your business.', 48, 744, { size: 11, bold: true, width: 499, align: 'center' });
+      this.footer(doc, 'Keep this receipt for your records.');
     });
   }
 }

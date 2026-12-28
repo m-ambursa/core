@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { IBM_Plex_Mono, Inter } from 'next/font/google';
 import './globals.css';
+import { FileViewer } from '@/components/FileViewer';
 
 // Main font.
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
@@ -30,7 +31,11 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-GB" className={`${inter.variable} ${plex.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* Shows files in the home-screen app. */}
+        <FileViewer />
+      </body>
     </html>
   );
 }
