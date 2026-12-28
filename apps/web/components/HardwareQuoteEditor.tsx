@@ -33,12 +33,17 @@ export function HardwareQuoteEditor({
   enquiryId,
   onSaved,
   onCancel,
+  saveLabel = 'Save quotation',
+  extra,
 }: {
   quote?: any;
   clientId?: string;
   enquiryId?: string;
   onSaved: (q: any) => void;
   onCancel: () => void;
+  saveLabel?: string;
+  /** Shown above the buttons, for choices made at the moment of saving. */
+  extra?: React.ReactNode;
 }) {
   const { user } = useUser();
   const costs = hwCosts(user.role);
@@ -205,9 +210,10 @@ export function HardwareQuoteEditor({
           <strong>{money(goods + n(delivery) - n(discount))}</strong> <span className="muted">before VAT</span>
         </p>
       </Card>
+      {extra}
       <div className="row">
         <button className="btn primary" disabled={busy} onClick={save}>
-          {busy ? 'Saving…' : 'Save quotation'}
+          {busy ? 'Saving…' : saveLabel}
         </button>
         <button className="btn" onClick={onCancel}>
           Cancel

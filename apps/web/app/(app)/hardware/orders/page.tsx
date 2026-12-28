@@ -6,6 +6,9 @@ import { qs } from '@/lib/api';
 import { date, money } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
 import { payLabel, stageLabel } from '@/lib/sales';
+import { hwSell } from '@/lib/roles';
+import { useUser } from '@/lib/user';
+import { Icon } from '@/components/Icon';
 import { Page } from '@/components/Page';
 import { Status } from '@/components/SalesBits';
 import { Card, Chip, Empty, ErrorBox, Skeleton } from '@/components/ui';
@@ -22,10 +25,23 @@ function Flags({ o }: { o: any }) {
 
 export default function OrdersPage() {
   const router = useRouter();
+  const { user } = useUser();
   const [stage, setStage] = useState('');
   const { data, error, loading, reload } = useApi<any[]>(`/hardware/orders${qs({ stage })}`);
   return (
-    <Page title="Hardware orders" eyebrow="Hardware" sub="Orders start from an accepted quotation.">
+    <Page
+      title="Hardware orders"
+      eyebrow="Hardware"
+      sub="Create an order here, or turn an accepted quotation into one."
+      actions={
+        hwSell(user.role) && (
+          <Link className="btn primary" href="/hardware/orders/new">
+            <Icon name="plus" />
+            New order
+          </Link>
+        )
+      }
+    >
       <div className="seg" role="group" aria-label="Stage">
         {[
           ['', 'All'],

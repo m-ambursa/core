@@ -31,5 +31,9 @@
   "description": "NexCove Studio in one project: Ledger, the Command centre and the AI agents.",
   "devDependencies": {
     "prettier": "^3.10.3"
+  },
+  "dependencies": {
+    "@neon/config": "^1.20.0",
+    "@neon/env": "^2.2.1"
   }
 }

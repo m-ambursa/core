@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './env';
 
 function bool(v: string | undefined, def: boolean): boolean {
   if (v === undefined || v === '') return def;

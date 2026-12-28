@@ -17,6 +17,8 @@ NexCove's internal system: **Ledger** (quotes, invoices, payments, expenses, acc
 
 Run from the repository root. Setup is in `docs/GETTING-STARTED.md`.
 
+**Which database a local run uses** (`apps/api/src/env.ts`): `DATABASE_URL` if set, else `apps/api/.env`, else `.env.local` from `neon deploy`, which points at the `main` branch of the Neon project `nexcove-ledger`. Tests never read `.env.local`. Migrations use `DATABASE_URL_UNPOOLED` when it is set.
+
 ```bash
 npm install
 npm run db:up && npm run db:migrate && npm run db:seed

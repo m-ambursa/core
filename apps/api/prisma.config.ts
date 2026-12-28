@@ -1,6 +1,9 @@
-import 'dotenv/config';
+import './src/env';
 import path from 'node:path';
 import { defineConfig } from 'prisma/config';
+
+// Neon gives two addresses: the app uses the pooled one, migrations need the direct one.
+if (process.env.DATABASE_URL_UNPOOLED) process.env.DATABASE_URL = process.env.DATABASE_URL_UNPOOLED;
 
 export default defineConfig({
   schema: path.join('prisma', 'schema.prisma'),
